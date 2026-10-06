@@ -1,0 +1,43 @@
+import type { LoadedImage } from './images/types'
+import type { ProjectFile } from './project/projectFile'
+import type { OpenedProject, ProjectPatch } from './project/projectStore'
+import type { RecentProject } from './project/recents'
+
+export type { OpenedProject, ProjectPatch }
+
+// Request/response contract between the renderer and the core utility process,
+// carried over a MessagePort. Keeping it in one typed table means a future
+// Rust core only has to implement these messages.
+
+export type CoreMethods = {
+  scanFolder: { params: { root: string }; result: { root: string; paths: string[] } }
+  createProject: {
+    params: { projectDir: string; dataRoot: string; name: string; settings: unknown }
+    result: OpenedProject
+  }
+  openProject: { params: { projectDir: string }; result: OpenedProject }
+  /** The project must be open in this core; returns the saved file. */
+  updateProject: { params: { projectDir: string; patch: ProjectPatch }; result: ProjectFile }
+  /**
+   * Decodes every channel of one image. Pixel arrays are structured-cloned
+   * over the port (~8 MB per 2k×2k 16-bit channel), once per image.
+   */
+  loadImage: { params: { projectDir: string; imageId: string }; result: LoadedImage }
+  listRecent: { params: Record<string, never>; result: RecentProject[] }
+  forgetRecent: { params: { projectDir: string }; result: null }
+}
+
+export type CoreMethod = keyof CoreMethods
+
+export type CoreRequest = {
+  [M in CoreMethod]: { id: number; method: M; params: CoreMethods[M]['params'] }
+}[CoreMethod]
+
+export type CoreResponse =
+  | { id: number; ok: true; result: unknown }
+  | { id: number; ok: false; error: string }
+
+/** Main → core control messages on the utility process's parent port. */
+export type CoreControlMessage =
+  | { type: 'connect' } // carries a MessagePortMain for one renderer
+  | { type: 'grant'; path: string } // a folder the user picked in a native dialog

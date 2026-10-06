@@ -1,0 +1,14 @@
+import { contextBridge, ipcRenderer } from 'electron'
+
+// The renderer has no filesystem or Node access. It gets two things:
+// 1. a MessagePort to the core process, forwarded into the page's main world
+//    (contextBridge cannot pass ports, window.postMessage can);
+// 2. a native folder picker that returns the chosen path.
+ipcRenderer.on('core-port', (event) => {
+  window.postMessage('organoid:core-port', '*', event.ports)
+})
+
+contextBridge.exposeInMainWorld('organoid', {
+  chooseFolder: (title: string): Promise<string | null> =>
+    ipcRenderer.invoke('dialog:chooseFolder', title),
+})

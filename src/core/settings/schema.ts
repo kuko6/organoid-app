@@ -1,0 +1,206 @@
+import { z } from 'zod'
+
+// Workflow settings: everything specific to one lab protocol lives here, never
+// in code. A template is a saved Settings object; a project copies one at
+// creation so later template edits never change finished projects.
+//
+// Bump SETTINGS_VERSION on any breaking change and add a migration in
+// loadSettings() so existing projects and shared template files keep opening.
+export const SETTINGS_VERSION = 1
+
+const regexString = z.string().refine(
+  (source) => {
+    try {
+      new RegExp(source)
+      return true
+    } catch {
+      return false
+    }
+  },
+  { message: 'Not a valid regular expression' },
+)
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a #rrggbb colour')
+
+const InputsSchema = z.object({
+  // "filename" matches the bare name; "relativePath" matches the path below the
+  // data folder with "/" separators, so folder-per-well or multi-plate layouts
+  // can carry metadata in directory names.
+  matchOn: z.enum(['filename', 'relativePath']).default('filename'),
+  extensions: z.array(z.string()).default(['.tif', '.tiff']),
+  include: regexString.optional(),
+  exclude: regexString.optional(),
+  // Named groups become metadata fields. A "channel" group means one file per
+  // channel; without it each file is one (possibly multichannel) image whose
+  // channel names come from the file itself (e.g. OME-XML).
+  pattern: regexString,
+  // Groups whose values identify one image. Empty = every matched file
+  // belongs to a single image.
+  imageKey: z.array(z.string()),
+  // Display name built from fields, e.g. "{sample}ROI{roi}". Also used for the
+  // per-image GeoJSON file name. Defaults to the key values joined by "_".
+  imageName: z.string().optional(),
+  // Optional header reader for cross-checks and pixel size.
+  header: z.enum(['gen5', 'ome']).optional(),
+})
+
+const ChannelSchema = z.object({
+  // Case-insensitive regex tested against the channel text from the file name
+  // (or the embedded channel name). The first matching rule wins.
+  match: regexString,
+  label: z.string().min(1),
+  color: hexColor,
+  visible: z.boolean().default(true),
+  // Images missing a required channel are reported as incomplete.
+  required: z.boolean().default(true),
+  roles: z.array(z.enum(['segmentation', 'measure'])).default([]),
+})
+
+export const METRICS = [
+  'area',
+  'mean',
+  'median',
+  'std',
+  'min',
+  'max',
+  'sum',
+  // Pixels below the threshold count as zero; the denominator is all object
+  // pixels. This is the Kami protocol's "score".
+  'thresholded_mean',
+  'fraction_above',
+  'mean_above',
+  // Raw-domain metrics, independent of the conversion setting.
+  'mean_raw',
+  'background_subtracted_mean',
+] as const
+
+const SegmentationSchema = z.object({
+  model: z.string().min(1),
+  // Model input slot -> channel label.
+  inputs: z.record(z.string(), z.string()),
+  classes: z.array(z.string().min(1)).min(1).default(['Object']),
+  // What happens when a new outline overlaps existing ones: clip it so earlier
+  // objects keep their pixels, allow the overlap, or refuse the commit.
+  overlap: z.enum(['clip', 'allow', 'block']).default('clip'),
+  // "key": prompts only collect until S (napari pattern); "prompt": run the
+  // decoder after every prompt.
+  segmentOn: z.enum(['key', 'prompt']).default('key'),
+})
+
+const MeasurementSchema = z.object({
+  // imagej-8bit reproduces ImageJ / if-analysis `to_uint8`: each plane is
+  // stretched by its own min/max. fixed-8bit divides by 256 for every image.
+  conversion: z.enum(['raw', 'imagej-8bit', 'fixed-8bit']).default('raw'),
+  metrics: z.array(z.enum(METRICS)).min(1),
+  thresholds: z
+    .object({
+      scope: z.enum(['none', 'global', 'field', 'image']).default('none'),
+      field: z.string().optional(),
+      channels: z.array(z.string()).default([]),
+    })
+    .default({ scope: 'none', channels: [] }),
+  background: z.enum(['median-outside', 'none']).default('median-outside'),
+})
+
+const ExportSchema = z.object({
+  // Column renames, e.g. { "thresholded_mean": "score" } so a template can
+  // keep the column names downstream notebooks already expect.
+  columns: z.record(z.string(), z.string()).default({}),
+  // Each entry is one summary sheet grouped by these fields.
+  summaries: z.array(z.array(z.string())).default([]),
+})
+
+const NavigatorSchema = z.object({
+  groupBy: z.string().optional(),
+})
+
+const SettingsShape = z.object({
+  version: z.literal(SETTINGS_VERSION),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  inputs: InputsSchema,
+  channels: z.array(ChannelSchema).min(1),
+  segmentation: SegmentationSchema,
+  measurement: MeasurementSchema,
+  export: ExportSchema.default({ columns: {}, summaries: [] }),
+  navigator: NavigatorSchema.default({}),
+})
+
+export type Settings = z.infer<typeof SettingsShape>
+export type ChannelSettings = Settings['channels'][number]
+export type Metric = (typeof METRICS)[number]
+
+/**
+ * Names of the named capture groups in a pattern. Matching the empty string
+ * against `(?:pattern)|` always succeeds through the empty branch, and the
+ * resulting groups object lists every name (with undefined values).
+ */
+export function patternGroupNames(pattern: string): string[] {
+  const match = new RegExp(`(?:${pattern})|`).exec('')
+  return Object.keys(match?.groups ?? {})
+}
+
+/** Cross-field checks that a per-field schema cannot express. */
+export const SettingsSchema = SettingsShape.superRefine((settings, ctx) => {
+  let groups: string[] = []
+  try {
+    groups = patternGroupNames(settings.inputs.pattern)
+  } catch {
+    return // The pattern itself already failed validation.
+  }
+  const fields = groups.filter((name) => name !== 'channel')
+  const labels = settings.channels.map((channel) => channel.label)
+
+  const issue = (path: (string | number)[], message: string) =>
+    ctx.addIssue({ code: 'custom', path, message })
+
+  settings.inputs.imageKey.forEach((name, index) => {
+    if (!fields.includes(name)) {
+      issue(['inputs', 'imageKey', index], `Pattern has no group named "${name}"`)
+    }
+  })
+  for (const [index, placeholder] of placeholders(settings.inputs.imageName).entries()) {
+    if (!fields.includes(placeholder)) {
+      issue(['inputs', 'imageName'], `Unknown field "{${placeholder}}" (#${index + 1})`)
+    }
+  }
+  if (new Set(labels).size !== labels.length) {
+    issue(['channels'], 'Channel labels must be unique')
+  }
+  for (const [slot, label] of Object.entries(settings.segmentation.inputs)) {
+    if (!labels.includes(label)) {
+      issue(['segmentation', 'inputs', slot], `Unknown channel "${label}"`)
+    }
+  }
+  const { thresholds } = settings.measurement
+  if (thresholds.scope === 'field' && !fields.includes(thresholds.field ?? '')) {
+    issue(['measurement', 'thresholds', 'field'], 'Pick a pattern field for the threshold scope')
+  }
+  thresholds.channels.forEach((label, index) => {
+    if (!labels.includes(label)) {
+      issue(['measurement', 'thresholds', 'channels', index], `Unknown channel "${label}"`)
+    }
+  })
+  const groupBy = settings.navigator.groupBy
+  if (groupBy !== undefined && !fields.includes(groupBy)) {
+    issue(['navigator', 'groupBy'], `Pattern has no group named "${groupBy}"`)
+  }
+  settings.export.summaries.forEach((summary, index) => {
+    for (const field of summary) {
+      if (!fields.includes(field)) {
+        issue(['export', 'summaries', index], `Pattern has no group named "${field}"`)
+      }
+    }
+  })
+})
+
+/** Field names referenced as `{name}` in an image-name template. */
+export function placeholders(template: string | undefined): string[] {
+  if (!template) return []
+  return [...template.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1])
+}
+
+/** Validate untrusted JSON (a project file or a shared template). */
+export function loadSettings(json: unknown): Settings {
+  return SettingsSchema.parse(json)
+}

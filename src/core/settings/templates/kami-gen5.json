@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "name": "Kami organoids (Gen5)",
+  "description": "BioTek Gen5 single-channel TIFFs named like A1ROI1_..._[Confocal DAPI 405,442]_001.tif. Reproduces if-analysis: ImageJ-style 8-bit conversion, thresholded mean score, per-patient GFP/TRITC thresholds.",
+  "inputs": {
+    "matchOn": "filename",
+    "extensions": [".tif", ".tiff"],
+    "pattern": "^(?<sample>(?<treatment>[A-Za-z]+)(?<patient>\\d+))ROI(?<roi>\\d+)(?<channel>.+?)(?:\\.tiff?)?$",
+    "imageKey": ["sample", "roi"],
+    "imageName": "{sample}ROI{roi}",
+    "header": "gen5"
+  },
+  "channels": [
+    { "match": "bright field", "label": "BF", "color": "#d9d9d9", "required": false },
+    { "match": "dapi", "label": "DAPI", "color": "#4c8dff", "roles": ["segmentation"] },
+    { "match": "gfp", "label": "GFP", "color": "#3ddc84", "roles": ["measure"] },
+    { "match": "tritc", "label": "TRITC", "color": "#ff5a5a", "roles": ["measure"] }
+  ],
+  "segmentation": {
+    "model": "vit_t_lm",
+    "inputs": { "image": "DAPI" },
+    "classes": ["Organoid"],
+    "overlap": "clip",
+    "segmentOn": "key"
+  },
+  "measurement": {
+    "conversion": "imagej-8bit",
+    "metrics": ["area", "thresholded_mean", "mean_raw", "background_subtracted_mean"],
+    "thresholds": { "scope": "field", "field": "patient", "channels": ["GFP", "TRITC"] },
+    "background": "median-outside"
+  },
+  "export": {
+    "columns": { "thresholded_mean": "score", "object": "segmentation" },
+    "summaries": [["sample", "roi"], ["sample"], ["patient", "treatment"]]
+  },
+  "navigator": { "groupBy": "sample" }
+}

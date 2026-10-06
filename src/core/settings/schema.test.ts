@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { loadSettings, patternGroupNames, SettingsSchema } from './schema'
+import { BUILT_IN_TEMPLATES } from './templates'
+import kamiGen5 from './templates/kami-gen5.json'
+
+describe('patternGroupNames', () => {
+  it('lists named groups, ignoring lookbehinds and unnamed groups', () => {
+    expect(patternGroupNames('^(?<a>x)(?:y)(?<=y)(?<b>\\d+)(z)?$')).toEqual(['a', 'b'])
+  })
+})
+
+describe('built-in templates', () => {
+  it('all validate', () => {
+    expect(BUILT_IN_TEMPLATES.map((template) => template.name)).toEqual([
+      'Kami organoids (Gen5)',
+      'OME-TIFF multichannel',
+      'One file per channel',
+    ])
+  })
+
+  it('fill defaults', () => {
+    const kami = BUILT_IN_TEMPLATES[0]
+    expect(kami.channels.find((channel) => channel.label === 'BF')?.required).toBe(false)
+    expect(kami.channels.find((channel) => channel.label === 'GFP')?.visible).toBe(true)
+  })
+})
+
+describe('cross-field validation', () => {
+  const errors = (json: unknown) =>
+    SettingsSchema.safeParse(json).error?.issues.map((issue) => issue.message) ?? []
+
+  it('rejects image keys that are not pattern groups', () => {
+    const json = { ...kamiGen5, inputs: { ...kamiGen5.inputs, imageKey: ['sample', 'well'] } }
+    expect(errors(json)).toContain('Pattern has no group named "well"')
+  })
+
+  it('rejects unknown threshold fields and channels', () => {
+    const json = {
+      ...kamiGen5,
+      measurement: {
+        ...kamiGen5.measurement,
+        thresholds: { scope: 'field', field: 'donor', channels: ['Cy5'] },
+      },
+    }
+    expect(errors(json)).toEqual(
+      expect.arrayContaining([
+        'Pick a pattern field for the threshold scope',
+        'Unknown channel "Cy5"',
+      ]),
+    )
+  })
+
+  it('rejects invalid regexes and duplicate labels', () => {
+    const json = {
+      ...kamiGen5,
+      inputs: { ...kamiGen5.inputs, pattern: '(?<sample>' },
+      channels: [kamiGen5.channels[0], kamiGen5.channels[0]],
+    }
+    expect(errors(json)).toContain('Not a valid regular expression')
+    expect(() => loadSettings(json)).toThrow()
+  })
+
+  it('rejects a different schema version', () => {
+    expect(errors({ ...kamiGen5, version: 2 }).length).toBeGreaterThan(0)
+  })
+})

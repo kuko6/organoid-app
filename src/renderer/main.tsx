@@ -1,0 +1,7 @@
+import { createRoot } from 'react-dom/client'
+import { App } from './App'
+import './app.css'
+
+// React StrictMode stays OFF: its dev-only double mount breaks the persistent
+// Viv viewer's single-mount contract (see CLAUDE.md, deck.gl notes).
+createRoot(document.getElementById('root')!).render(<App />)

@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest'
+import { BUILT_IN_TEMPLATES } from '../settings/templates'
+import { groupFiles, type GroupingSettings } from './groupFiles'
+
+const [kami, omeMultichannel, oneFilePerChannel] = BUILT_IN_TEMPLATES
+
+// Gen5 ZProj naming, as in kami/if-analysis/data/#26A0153843_ZProj.
+const zproj = (roi: string, channel: string, index: number) =>
+  `${roi}_-2_${index}_1_ZProj[${channel}]_001.tif`
+const fullRoi = (roi: string) => [
+  zproj(roi, 'Bright Field-High Contrast', 1),
+  zproj(roi, 'Confocal DAPI 405,442', 2),
+  zproj(roi, 'Confocal GFP 472,520', 3),
+  zproj(roi, 'Confocal TRITC 556,600', 4),
+]
+
+// Gen5 z-slice naming without brackets, as in roi-analysis/data.
+const slice = (roi: string, z: string, channel: string, index: number) =>
+  `${roi}_02_${index}_1${z}_Confocal ${channel}_001.tif`
+const slicedRoi = (roi: string) =>
+  ['Z4', 'Z6'].flatMap((z) => [
+    slice(roi, z, 'DAPI', 2),
+    slice(roi, z, 'GFP', 3),
+    slice(roi, z, 'TRITC', 4),
+  ])
+
+describe('Kami Gen5 template', () => {
+  it('groups ZProj files into images with metadata, in natural order', () => {
+    const result = groupFiles(
+      [...fullRoi('A2ROI10'), ...fullRoi('A2ROI9'), ...fullRoi('B3ROI4'), 'notes.txt'],
+      kami,
+    )
+    expect(result.issues).toEqual([])
+    expect(result.ignored).toBe(1)
+    expect(result.images.map((image) => image.name)).toEqual(['A2ROI9', 'A2ROI10', 'B3ROI4'])
+
+    const b3 = result.images[2]
+    expect(b3.fields).toEqual({ sample: 'B3', treatment: 'B', patient: '3', roi: '4' })
+    expect(b3.files.map((file) => file.channel)).toEqual(['BF', 'DAPI', 'GFP', 'TRITC'])
+    expect(b3.missing).toEqual([])
+  })
+
+  it('treats brightfield as optional but reports missing required channels', () => {
+    const [bf, dapi, , tritc] = fullRoi('A1ROI1')
+    const result = groupFiles([dapi, tritc, ...fullRoi('A1ROI2').slice(1)], kami)
+    expect(result.issues).toEqual([{ kind: 'incomplete', image: 'A1ROI1', missing: ['GFP'] }])
+    expect(result.images[1].files).toHaveLength(3)
+    expect(bf).toContain('Bright Field')
+  })
+
+  it('reports unmatched files and channels no rule recognises', () => {
+    const odd = zproj('A1ROI1', 'Confocal Cy5 640,700', 5)
+    const result = groupFiles([...fullRoi('A1ROI1'), odd, 'thumbnail.tif'], kami)
+    expect(result.issues).toEqual([
+      { kind: 'unknown-channel', path: odd, rawChannel: '_-2_5_1_ZProj[Confocal Cy5 640,700]_001' },
+      { kind: 'unmatched', path: 'thumbnail.tif' },
+    ])
+    expect(result.images[0].files).toHaveLength(4)
+  })
+
+  it('flags z-slices that collide when the key has no z', () => {
+    const result = groupFiles(slicedRoi('A1ROI1'), kami)
+    expect(result.images).toHaveLength(1)
+    expect(result.issues.filter((issue) => issue.kind === 'duplicate-channel')).toHaveLength(3)
+  })
+
+  it('handles z-slices with an include filter or a z field in the key', () => {
+    const files = slicedRoi('A1ROI1')
+    const filtered = groupFiles(files, { ...kami, inputs: { ...kami.inputs, include: 'Z6' } })
+    expect(filtered.issues).toEqual([])
+    expect(filtered.ignored).toBe(3)
+
+    const withZ: GroupingSettings = {
+      ...kami,
+      inputs: {
+        ...kami.inputs,
+        pattern:
+          '^(?<sample>[A-Za-z]+\\d+)ROI(?<roi>\\d+)_\\d+_\\d+_\\d+(?<z>Z\\d+)_(?<channel>.+?)_\\d+\\.tiff?$',
+        imageKey: ['sample', 'roi', 'z'],
+        imageName: '{sample}ROI{roi} {z}',
+      },
+    }
+    const sliced = groupFiles(files, withZ)
+    expect(sliced.issues).toEqual([])
+    expect(sliced.images.map((image) => image.name)).toEqual(['A1ROI1 Z4', 'A1ROI1 Z6'])
+  })
+})
+
+describe('other layouts', () => {
+  it('reads folder-per-well layouts from relative paths, including Windows separators', () => {
+    const settings: GroupingSettings = {
+      ...oneFilePerChannel,
+      inputs: {
+        ...oneFilePerChannel.inputs,
+        matchOn: 'relativePath',
+        pattern: '^(?<plate>[^/]+)/(?<well>[^/]+)/(?<field>[^/]+)/(?<channel>[^/]+)\\.tiff?$',
+        imageKey: ['plate', 'well', 'field'],
+        imageName: '{plate} {well} f{field}',
+      },
+    }
+    const result = groupFiles(
+      ['plate1\\B03\\1\\DAPI.tif', 'plate1/B03/1/GFP.tif', 'plate1/B03/2/DAPI.tif'],
+      settings,
+    )
+    expect(result.issues).toEqual([])
+    expect(result.images.map((image) => [image.name, image.files.length])).toEqual([
+      ['plate1 B03 f1', 2],
+      ['plate1 B03 f2', 1],
+    ])
+    expect(result.images[0].files[0].path).toBe('plate1/B03/1/DAPI.tif')
+  })
+
+  it('groups single-channel OME files into one image when the key is empty', () => {
+    const settings: GroupingSettings = {
+      ...oneFilePerChannel,
+      inputs: {
+        ...oneFilePerChannel.inputs,
+        extensions: ['.ome.tif'],
+        pattern: '^ch(?<index>\\d+)_(?<channel>[^.]+)\\.ome\\.tif$',
+        imageKey: [],
+        imageName: undefined,
+      },
+    }
+    const result = groupFiles(['ch0000_dapi.ome.tif', 'ch0001_gfp.ome.tif'], settings)
+    // "index" is outside the key and differs between the channel files.
+    expect(result.issues).toEqual([
+      { kind: 'conflicting-field', image: 'image', field: 'index', values: ['0000', '0001'] },
+    ])
+    expect(result.images[0].files.map((file) => file.channel)).toEqual(['Nuclei', 'Green'])
+  })
+
+  it('treats multichannel OME-TIFFs as one image per file', () => {
+    const result = groupFiles(['A-2.ome.tiff', 'B-1.ome.tif', 'plain.tif'], omeMultichannel)
+    expect(result.issues).toEqual([])
+    expect(result.ignored).toBe(1)
+    expect(result.images.map((image) => [image.name, image.files[0].channel, image.missing])).toEqual([
+      ['A-2', null, []],
+      ['B-1', null, []],
+    ])
+  })
+
+  it('reports image names that collide', () => {
+    const settings: GroupingSettings = { ...kami, inputs: { ...kami.inputs, imageName: '{sample}' } }
+    const result = groupFiles([...fullRoi('A1ROI1'), ...fullRoi('A1ROI2')], settings)
+    expect(result.issues).toEqual([{ kind: 'duplicate-name', name: 'A1', count: 2 }])
+  })
+})

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "One file per channel",
+  "description": "Files named <image>_<channel>.tif, e.g. well3_DAPI.tif and well3_GFP.tif.",
+  "inputs": {
+    "matchOn": "filename",
+    "extensions": [".tif", ".tiff"],
+    "pattern": "^(?<image>.+)[_ -](?<channel>[^_ -]+?)\\.tiff?$",
+    "imageKey": ["image"],
+    "imageName": "{image}"
+  },
+  "channels": [
+    { "match": "dapi|hoechst|nuclei", "label": "Nuclei", "color": "#4c8dff", "required": false, "roles": ["segmentation"] },
+    { "match": "gfp|fitc|488", "label": "Green", "color": "#3ddc84", "required": false, "roles": ["measure"] },
+    { "match": "tritc|cy3|rfp|555|568", "label": "Red", "color": "#ff5a5a", "required": false, "roles": ["measure"] },
+    { "match": "cy5|647", "label": "Far red", "color": "#e05cff", "required": false, "roles": ["measure"] },
+    { "match": "bright|bf|phase|dic|trans", "label": "Brightfield", "color": "#d9d9d9", "required": false }
+  ],
+  "segmentation": {
+    "model": "vit_t_lm",
+    "inputs": { "image": "Nuclei" },
+    "classes": ["Object"]
+  },
+  "measurement": {
+    "conversion": "raw",
+    "metrics": ["area", "mean", "median", "sum", "background_subtracted_mean"]
+  },
+  "navigator": {}
+}

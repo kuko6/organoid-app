@@ -1,0 +1,87 @@
+import {
+  IconCheck,
+  IconClick,
+  IconPlayerTrackNext,
+  IconPointer2,
+  IconPolygon,
+  IconSketching,
+  type IconProps,
+} from '@tabler/icons-react'
+import type { ComponentType } from 'react'
+import { TOOLS } from '../annotations/tools'
+import type { AnnotationTool } from '../annotations/useAnnotationTools'
+import { keyLabel } from '../commands'
+
+type Icon = ComponentType<IconProps>
+
+const TOOL_ICONS: Record<AnnotationTool, Icon> = {
+  edit: IconPointer2,
+  prompt: IconClick,
+  freehand: IconSketching,
+  polygon: IconPolygon,
+}
+
+function DockIcon({ icon: Icon }: { icon: Icon }) {
+  return <Icon aria-hidden="true" size={19} stroke={1.6} />
+}
+
+/**
+ * The floating bar at the bottom of the image, styled after the WSI viewer's
+ * annotation toolbar: tools, then the workflow actions.
+ */
+export function Dock(props: {
+  tool: AnnotationTool
+  onToolChange: (tool: AnnotationTool) => void
+  /** False while the image's annotations load (or failed to). */
+  annotationsReady: boolean
+  hasDraft: boolean
+  onCommit: () => void
+  onDoneAndNext: () => void
+}) {
+  return (
+    // Clicking a dock button must not leave keyboard focus on it: Enter and
+    // Space would then press it again instead of reaching the shortcuts.
+    <nav className="dock" aria-label="Tools" onMouseDown={(event) => event.preventDefault()}>
+      {TOOLS.map((tool) => {
+        const disabled = !props.annotationsReady || tool.unavailable !== undefined
+        const title = tool.unavailable ?? `${tool.label} (${keyLabel(tool.key)}): ${tool.hint}`
+        return (
+          <button
+            key={tool.id}
+            type="button"
+            className={`dock-button${props.tool === tool.id ? ' selected' : ''}`}
+            aria-pressed={props.tool === tool.id}
+            disabled={disabled}
+            title={title}
+            onClick={() => props.onToolChange(tool.id)}
+          >
+            <DockIcon icon={TOOL_ICONS[tool.id]} />
+            <span>{tool.label}</span>
+          </button>
+        )
+      })}
+
+      <div className="dock-separator" aria-hidden="true" />
+      <button
+        type="button"
+        className="dock-button"
+        disabled={!props.hasDraft}
+        title={props.hasDraft ? 'Commit the draft (C or ↵)' : 'Nothing to commit: draw an outline first'}
+        onClick={props.onCommit}
+      >
+        <DockIcon icon={IconCheck} />
+        <span>Commit</span>
+      </button>
+      <button
+        type="button"
+        className="dock-button"
+        disabled={!props.annotationsReady}
+        title="Mark this image done and open the next unfinished one (N); an open draft is committed first"
+        onClick={props.onDoneAndNext}
+      >
+        <DockIcon icon={IconPlayerTrackNext} />
+        <span>Done</span>
+      </button>
+    </nav>
+  )
+}

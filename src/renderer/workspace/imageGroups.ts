@@ -28,3 +28,30 @@ export function neighbour(order: readonly GroupedImage[], id: string | null, ste
   if (index < 0) return order[0] ?? null
   return order[index + step] ?? null
 }
+
+/**
+ * The first unfinished image after `id` in `order`, wrapping around to the
+ * start; null when every other image is finished.
+ */
+export function nextUnfinished(
+  order: readonly GroupedImage[],
+  id: string | null,
+  isDone: (image: GroupedImage) => boolean,
+): GroupedImage | null {
+  const start = order.findIndex((image) => image.id === id)
+  for (let offset = 1; offset <= order.length; offset++) {
+    const candidate = order[(start + offset) % order.length]
+    if (candidate.id !== id && !isDone(candidate)) return candidate
+  }
+  return null
+}
+
+/** Image name -> status, as in project.json; absent means not done. */
+export type Statuses = Record<string, 'done'>
+
+/** Marks one image done or not done. */
+export function setDone(statuses: Statuses, name: string, done: boolean): Statuses {
+  if (done) return { ...statuses, [name]: 'done' }
+  const { [name]: _removed, ...rest } = statuses
+  return rest
+}

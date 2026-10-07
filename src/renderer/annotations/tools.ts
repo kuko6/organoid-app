@@ -1,0 +1,40 @@
+import type { KeyBinding } from '../commands'
+import type { AnnotationTool } from './useAnnotationTools'
+
+/** The annotation tools as data: the dock renders them, the keymap binds them. */
+export type ToolDefinition = {
+  id: AnnotationTool
+  label: string
+  key: KeyBinding
+  hint: string
+  /** Why the tool can't be used yet, if it can't. */
+  unavailable?: string
+}
+
+export const TOOLS: ToolDefinition[] = [
+  {
+    id: 'edit',
+    label: 'Select',
+    key: { code: 'KeyV' },
+    hint: 'Select and edit: drag inside to move, drag a vertex to reshape, click an edge to add a vertex, Option-click a vertex to delete it',
+  },
+  {
+    id: 'prompt',
+    label: 'Click',
+    key: { code: 'KeyA' },
+    hint: 'Click inside the object, then S to segment',
+    unavailable: 'Prompt segmentation comes with the segmentation model',
+  },
+  {
+    id: 'freehand',
+    label: 'Freehand',
+    key: { code: 'KeyF' },
+    hint: 'Draw around the object; hold Space to pan',
+  },
+  {
+    id: 'polygon',
+    label: 'Polygon',
+    key: { code: 'KeyP' },
+    hint: 'Click to place points; double-click, Enter or the first point finishes',
+  },
+]

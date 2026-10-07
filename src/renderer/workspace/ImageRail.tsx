@@ -1,15 +1,19 @@
 import { useState } from 'react'
-import type { ImageGroup } from './imageGroups'
+import type { ImageGroup, Statuses } from './imageGroups'
 
-type Statuses = Record<string, 'done'>
-
-/** The image list, grouped by the project's navigator field. */
+/**
+ * The image list, grouped by the project's navigator field. Each row shows
+ * its status (● done, ○ not done; click to toggle) and object count.
+ */
 export function ImageRail(props: {
   groups: ImageGroup[]
   grouped: boolean
   statuses: Statuses
+  /** Committed objects per image name. */
+  counts: Record<string, number>
   selectedId: string | null
   onSelect: (id: string) => void
+  onSetDone: (name: string, done: boolean) => void
 }) {
   const [unfinishedOnly, setUnfinishedOnly] = useState(false)
   const isDone = (name: string) => props.statuses[name] === 'done'
@@ -34,9 +38,12 @@ export function ImageRail(props: {
               </h3>
             )}
             <ul>
-              {shown.map((image) => (
-                <li key={image.id}>
-                  <button
+              {shown.map((image) => {
+                const done = isDone(image.name)
+                const count = props.counts[image.name] ?? 0
+                return (
+                  <li
+                    key={image.id}
                     className={[
                       'rail-item',
                       image.id === props.selectedId && 'selected',
@@ -44,13 +51,22 @@ export function ImageRail(props: {
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    onClick={() => props.onSelect(image.id)}
                   >
-                    <span className="status">{isDone(image.name) ? '●' : '○'}</span>
-                    {image.name}
-                  </button>
-                </li>
-              ))}
+                    <button
+                      className="rail-status"
+                      aria-pressed={done}
+                      title={done ? 'Done: click to mark as not done' : 'Not done: click to mark as done'}
+                      onClick={() => props.onSetDone(image.name, !done)}
+                    >
+                      {done ? '●' : '○'}
+                    </button>
+                    <button className="rail-name" onClick={() => props.onSelect(image.id)}>
+                      {image.name}
+                      {count > 0 && <span className="count">{count}</span>}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         )

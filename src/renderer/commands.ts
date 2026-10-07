@@ -7,49 +7,80 @@ import { useEffect, useRef } from 'react'
 // Commands are plain data so a keymap editor and the shortcut sheet can list
 // them later; per-user overrides only need to replace `keys`.
 
-export type KeyBinding = { code: string; shift?: boolean }
+/** `mod` is Cmd on macOS and Ctrl elsewhere. */
+export type KeyBinding = { code: string; shift?: boolean; mod?: boolean }
 
 export type Command = {
   id: string
   label: string
   keys: KeyBinding[]
-  run: () => void
+  /**
+   * Returning false means "nothing to do": the next command bound to the same
+   * key gets a turn, and if none acts the key event is left alone.
+   */
+  run: () => boolean | void
 }
 
-/** Runs commands on key presses outside text fields. Cmd/Ctrl/Alt chords are left to the app menu. */
+const IS_MAC = navigator.userAgent.includes('Mac')
+
+function matches(binding: KeyBinding, event: KeyboardEvent): boolean {
+  const mod = IS_MAC ? event.metaKey : event.ctrlKey
+  const otherMod = IS_MAC ? event.ctrlKey : event.metaKey
+  return (
+    binding.code === event.code &&
+    Boolean(binding.shift) === event.shiftKey &&
+    Boolean(binding.mod) === mod &&
+    !otherMod &&
+    !event.altKey
+  )
+}
+
+/**
+ * Runs commands on key presses outside text fields (where Cmd+Z and friends
+ * keep their text-editing meaning). Unbound chords reach the app menu.
+ */
 export function useKeyboardCommands(commands: readonly Command[]): void {
   const current = useRef(commands)
   current.current = commands
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || isTyping(event.target)) return
-      const command = current.current.find((candidate) =>
-        candidate.keys.some((key) => key.code === event.code && Boolean(key.shift) === event.shiftKey),
-      )
-      if (!command) return
-      event.preventDefault()
-      command.run()
+      if (event.repeat || isTyping(event.target)) return
+      for (const command of current.current) {
+        if (!command.keys.some((key) => matches(key, event)) || command.run() === false) continue
+        event.preventDefault()
+        return
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 }
 
-function isTyping(target: EventTarget | null): boolean {
+/** True when the event target edits text, so shortcuts should stay out of the way. */
+export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   if (target.isContentEditable) return true
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
   return target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'color'].includes(target.type)
 }
 
-const KEY_NAMES: Record<string, string> = { BracketLeft: '[', BracketRight: ']', Space: 'Space', Escape: 'Esc' }
+const KEY_NAMES: Record<string, string> = {
+  BracketLeft: '[',
+  BracketRight: ']',
+  Space: 'Space',
+  Escape: 'Esc',
+  Enter: '↵',
+  Backspace: '⌫',
+  Delete: 'Del',
+}
 
-/** Short label for buttons and the shortcut sheet, e.g. "⇧1" or "]". */
+/** Short label for buttons and the shortcut sheet, e.g. "⇧1", "]" or "⌘Z". */
 export function keyLabel(binding: KeyBinding): string {
   const name =
     KEY_NAMES[binding.code] ?? binding.code.replace(/^Digit/, '').replace(/^Key/, '').replace(/^Numpad/, '')
-  return `${binding.shift ? '⇧' : ''}${name}`
+  const mod = binding.mod ? (IS_MAC ? '⌘' : 'Ctrl+') : ''
+  return `${binding.shift ? '⇧' : ''}${mod}${name}`
 }
 
 /** Digit keys 1-9, for commands that address the n-th item. */

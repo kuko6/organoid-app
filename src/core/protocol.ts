@@ -1,3 +1,4 @@
+import type { AnnotationObject } from './annotations/types'
 import type { LoadedImage } from './images/types'
 import type { ProjectFile } from './project/projectFile'
 import type { OpenedProject, ProjectPatch } from './project/projectStore'
@@ -23,6 +24,13 @@ export type CoreMethods = {
    * over the port (~8 MB per 2k×2k 16-bit channel), once per image.
    */
   loadImage: { params: { projectDir: string; imageId: string }; result: LoadedImage }
+  /** The image's committed objects (none when it has no annotation file yet). */
+  loadAnnotations: { params: { projectDir: string; imageId: string }; result: AnnotationObject[] }
+  /** Replaces the image's annotation file with these objects. */
+  saveAnnotations: {
+    params: { projectDir: string; imageId: string; objects: AnnotationObject[] }
+    result: null
+  }
   listRecent: { params: Record<string, never>; result: RecentProject[] }
   forgetRecent: { params: { projectDir: string }; result: null }
 }

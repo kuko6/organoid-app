@@ -41,11 +41,13 @@ src/core/          Node side; everything except process/ is pure or plain fs
   settings/        schema, validation, channel rules, built-in templates
   grouping/        groupFiles (pure) and scanFolder (fs)
   images/          TIFF decoding (readTiff), plane layout (OME/ImageJ), pixel helpers, loadImage
+  annotations/     object type, polygon geometry, per-image GeoJSON files (if-analysis/QuPath shape)
   project/         project.json, recents, ProjectStore (open projects, serialised saves)
   process/         the utility process: bootstrap/transport, handlers, folder access
   protocol.ts      the typed renderer ↔ core method table
 src/renderer/      React UI (browser only, no Node)
-  viewer/          the persistent Viv viewer and its pixel source
+  viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
+  annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
   workspace/       rail, channel bar, project/image hooks and their pure helpers
   wizard/, start/  new-project wizard and start screen
   commands.ts      keyboard commands (physical-key bindings)
@@ -107,7 +109,10 @@ together. No `deck.gl` meta package: import from `@deck.gl/core` etc.
   `zoom` when present: normalise every view state (`normalizeOrthoViewState`).
 - deck.gl ≥9.3.4 delays `onClick` by the double-click window: pass
   `eventRecognizerOptions: { click: { interval: 1 } }` in `deckProps`.
-  Re-check whether 9.4 still needs it when click tools land.
+  `InteractiveDetailView` also turns double-click zoom off (double-click
+  finishes a polygon; the drawing hook detects it itself).
+- Overlay layer ids must contain `-#detail#` (`overlayLayerId`): VivViewer's
+  `layerFilter` hides layers without their view's tag.
 - React StrictMode stays off (its double mount breaks the single-mount viewer).
 - `VivViewer` hardcodes `getCursor` (crosshair); drive cursors from CSS.
 - Keep one viewer mounted for the app's lifetime; with no image it shows

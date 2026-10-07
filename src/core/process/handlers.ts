@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { AnnotationObjectSchema } from '../annotations/types'
 import { scanFolder } from '../grouping/scanFolder'
 import { loadImage } from '../images/loadImage'
 import { createProject } from '../project/projectFile'
@@ -54,6 +56,14 @@ export function createHandlers(deps: {
     async loadImage({ projectDir, imageId }) {
       const { dataRoot, image, settings } = projects.image(projectDir, imageId)
       return loadImage(dataRoot, image, settings.channels)
+    },
+    async loadAnnotations({ projectDir, imageId }) {
+      return projects.readAnnotations(projectDir, imageId)
+    },
+    async saveAnnotations({ projectDir, imageId, objects }) {
+      // Objects come from the renderer: validate before they reach disk.
+      await projects.writeAnnotations(projectDir, imageId, z.array(AnnotationObjectSchema).parse(objects))
+      return null
     },
     async listRecent() {
       return recents.list()

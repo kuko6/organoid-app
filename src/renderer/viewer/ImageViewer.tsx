@@ -1,6 +1,8 @@
-import { DETAIL_VIEW_ID, DetailView, VivViewer } from '@hms-dbmi/viv'
+import { DETAIL_VIEW_ID, VivViewer } from '@hms-dbmi/viv'
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import type { LoadedImage } from '../../core/images/types'
+import { InteractiveDetailView } from './InteractiveDetailView'
+import type { ViewerOverlay } from './overlay'
 import { BLANK_SOURCE, createPixelSource } from './pixelSource'
 import { ReadyColorPaletteExtension } from './ReadyColorPaletteExtension'
 import { fitViewState, normalizeOrthoViewState, type Size, type ViewState } from './viewState'
@@ -30,12 +32,17 @@ export function ImageViewer(props: {
   image: LoadedImage | null
   /** One entry per image channel, in the image's channel order. */
   channels: ChannelLayer[]
+  /** Tool layers and pointer handlers drawn over the image. */
+  overlay?: ViewerOverlay
   ref?: Ref<ImageViewerHandle>
 }) {
-  const { image } = props
+  const { image, overlay } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const size = useElementSize(containerRef)
   const [viewState, setViewState] = useState<ViewState | null>(null)
+  // deck's controller is moving the camera (not a tool drag): CSS shows a
+  // grabbing hand, since VivViewer's own cursor is overridden (see app.css).
+  const [panning, setPanning] = useState(false)
   const shownSize = useRef<Size | null>(null)
 
   useImperativeHandle(
@@ -64,9 +71,13 @@ export function ImageViewer(props: {
     [image],
   )
   const extensions = useMemo(() => [new ReadyColorPaletteExtension()], [])
+  const blockDragPan = overlay?.blockDragPan ?? false
   const view = useMemo(
-    () => (size ? new DetailView({ id: DETAIL_VIEW_ID, width: size.width, height: size.height }) : null),
-    [size],
+    () =>
+      size
+        ? new InteractiveDetailView({ id: DETAIL_VIEW_ID, width: size.width, height: size.height, blockDragPan })
+        : null,
+    [size, blockDragPan],
   )
 
   const shown = image ? props.channels : []
@@ -81,7 +92,10 @@ export function ImageViewer(props: {
   }
 
   return (
-    <div className="image-viewer" ref={containerRef}>
+    <div
+      className={['image-viewer', overlay?.className, panning && 'is-panning'].filter(Boolean).join(' ')}
+      ref={containerRef}
+    >
       {view && (
         <VivViewer
           layerProps={[layerProps]}
@@ -92,9 +106,17 @@ export function ImageViewer(props: {
           }}
           deckProps={{
             // deck.gl 9.3.4+ (#10384) delays onClick by the double-click
-            // window while double-click zoom is on, which Viv's view enables.
-            // Recognise clicks at once; double-click keeps its own recognizer.
+            // window while double-click zoom is on. InteractiveDetailView
+            // turns that zoom off, which may already avoid the delay in 9.4;
+            // recognising clicks at once is harmless either way.
             eventRecognizerOptions: { click: { interval: 1 } },
+            onInteractionStateChange: (state: { isPanning?: boolean }) => setPanning(Boolean(state.isPanning)),
+            layers: image ? (overlay?.layers ?? []) : [],
+            onClick: overlay?.onClick,
+            onHover: overlay?.onHover,
+            onDragStart: overlay?.onDragStart,
+            onDrag: overlay?.onDrag,
+            onDragEnd: overlay?.onDragEnd,
           }}
           // Viv defaults to device pixels, which quadruples texture memory on
           // Retina screens for no visible gain at microscopy zoom levels.

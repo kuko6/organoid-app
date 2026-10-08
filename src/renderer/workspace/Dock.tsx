@@ -74,11 +74,14 @@ export function Dock(props: {
 
       <div className="dock-separator" aria-hidden="true" />
       {props.segmentation && (
+        <>
         <ModelInputPicker
           inputs={props.segmentation.inputs}
           options={props.segmentation.options}
           onChange={props.segmentation.onInputChange}
         />
+      <div className="dock-separator" aria-hidden="true" />
+      </>
       )}
       {props.segmentation && (
         <button
@@ -102,6 +105,7 @@ export function Dock(props: {
         <DockIcon icon={IconCheck} />
         <span>Commit</span>
       </button>
+      <div className="dock-separator" aria-hidden="true" />
       <button
         type="button"
         className="dock-button"

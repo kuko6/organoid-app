@@ -1,0 +1,281 @@
+import { polygonArea, simplifyOutline } from '../annotations/geometry'
+import type { Point } from '../annotations/types'
+
+// Turns a model's binary mask into one editable outline: keep the connected
+// piece the user pointed at, fill its holes (the editor has one exterior
+// ring), optionally smooth it, trace its boundary and simplify it. Pure, so
+// it is unit-tested.
+
+/** Row-major, 1 inside. */
+export type BinaryMask = { data: Uint8Array; width: number; height: number }
+
+/** Outlines from masks get the same vertex budget as freehand outlines. */
+const OUTLINE_TOLERANCE = 1
+const OUTLINE_MAX_VERTICES = 160
+/** The traced level: halfway between outside (0) and inside (1). */
+const LEVEL = 0.5
+
+/**
+ * The outline of the mask piece containing the first seed that hits it (or
+ * of the largest piece), in viewer coordinates (pixel x spans [x, x + 1)).
+ * `smoothing` is a Gaussian sigma in pixels applied to that piece before
+ * tracing; 0 follows the mask exactly. Null for an empty mask.
+ */
+export function maskToOutline(
+  mask: BinaryMask,
+  seeds: readonly Point[],
+  options: { smoothing: number } = { smoothing: 0 },
+): Point[] | null {
+  const radius = kernelRadius(options.smoothing)
+  const piece = selectComponent(mask, seeds, radius + 1)
+  if (!piece) return null
+  fillHoles(piece)
+  const field = radius > 0 ? gaussianBlur(piece, options.smoothing) : Float32Array.from(piece.data)
+  const rings = traceIsolines({ ...piece, data: field })
+  // Blurring can pinch a thin bridge into two loops: keep the largest.
+  const outer = rings.reduce<Point[] | null>(
+    (best, ring) => (best === null || polygonArea(ring) > polygonArea(best) ? ring : best),
+    null,
+  )
+  return outer && simplifyOutline(outer, { tolerance: OUTLINE_TOLERANCE, maxVertices: OUTLINE_MAX_VERTICES })
+}
+
+/**
+ * A crop around one piece with an empty border `margin` pixels wide; crop
+ * pixel (0, 0) is image pixel (x0, y0).
+ */
+type Crop = BinaryMask & { x0: number; y0: number }
+
+/** The 4-connected piece under a seed, or the largest piece, cropped to its bounds plus `margin`. */
+export function selectComponent(mask: BinaryMask, seeds: readonly Point[], margin = 1): Crop | null {
+  const { data, width, height } = mask
+  const labels = new Int32Array(width * height)
+  const queue = new Int32Array(width * height)
+
+  // Flood-fills one piece from `start`; returns its pixel count and bounds.
+  const fill = (start: number, label: number) => {
+    let head = 0
+    let tail = 0
+    queue[tail++] = start
+    labels[start] = label
+    let minX = width
+    let minY = height
+    let maxX = -1
+    let maxY = -1
+    const visit = (next: number) => {
+      if (data[next] && !labels[next]) {
+        labels[next] = label
+        queue[tail++] = next
+      }
+    }
+    while (head < tail) {
+      const index = queue[head++]
+      const x = index % width
+      const y = (index - x) / width
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+      if (x > 0) visit(index - 1)
+      if (x < width - 1) visit(index + 1)
+      if (y > 0) visit(index - width)
+      if (y < height - 1) visit(index + width)
+    }
+    return { size: tail, minX, minY, maxX, maxY }
+  }
+
+  let chosen: { label: number; minX: number; minY: number; maxX: number; maxY: number } | null = null
+  for (const [x, y] of seeds) {
+    const px = Math.floor(x)
+    const py = Math.floor(y)
+    if (px < 0 || py < 0 || px >= width || py >= height || !data[py * width + px]) continue
+    chosen = { label: 1, ...fill(py * width + px, 1) }
+    break
+  }
+  if (!chosen) {
+    let best = 0
+    let label = 0
+    for (let index = 0; index < data.length; index++) {
+      if (!data[index] || labels[index]) continue
+      const piece = fill(index, ++label)
+      if (piece.size > best) {
+        best = piece.size
+        chosen = { label, ...piece }
+      }
+    }
+  }
+  if (!chosen) return null
+
+  const x0 = chosen.minX - margin
+  const y0 = chosen.minY - margin
+  const cropWidth = chosen.maxX - chosen.minX + 1 + 2 * margin
+  const cropHeight = chosen.maxY - chosen.minY + 1 + 2 * margin
+  const crop = new Uint8Array(cropWidth * cropHeight)
+  for (let y = chosen.minY; y <= chosen.maxY; y++) {
+    for (let x = chosen.minX; x <= chosen.maxX; x++) {
+      if (labels[y * width + x] === chosen.label) crop[(y - y0) * cropWidth + (x - x0)] = 1
+    }
+  }
+  return { data: crop, width: cropWidth, height: cropHeight, x0, y0 }
+}
+
+/** Fills every background region not 4-connected to the crop's border. */
+export function fillHoles(crop: BinaryMask): void {
+  const { data, width, height } = crop
+  const outside = new Uint8Array(width * height)
+  const queue = new Int32Array(width * height)
+  let tail = 0
+  // The crop's border is always background, so (0, 0) reaches all outside pixels.
+  outside[0] = 1
+  queue[tail++] = 0
+  const visit = (next: number) => {
+    if (!data[next] && !outside[next]) {
+      outside[next] = 1
+      queue[tail++] = next
+    }
+  }
+  for (let head = 0; head < tail; head++) {
+    const index = queue[head]
+    const x = index % width
+    const y = (index - x) / width
+    if (x > 0) visit(index - 1)
+    if (x < width - 1) visit(index + 1)
+    if (y > 0) visit(index - width)
+    if (y < height - 1) visit(index + width)
+  }
+  for (let index = 0; index < data.length; index++) if (!outside[index]) data[index] = 1
+}
+
+// --- smoothing -------------------------------------------------------------------
+
+/** Kernel half-width: three sigmas hold all but 0.3% of the Gaussian. */
+function kernelRadius(sigma: number): number {
+  return sigma > 0 ? Math.ceil(3 * sigma) : 0
+}
+
+/**
+ * Separable Gaussian blur of a 0/1 crop. Its 0.5 level runs where the edge
+ * was on straight stretches, cuts across small bumps and fills small notches.
+ * The crop's margin is at least the kernel radius, so nothing leaks off it.
+ */
+export function gaussianBlur(crop: BinaryMask, sigma: number): Float32Array {
+  const { data, width, height } = crop
+  const radius = kernelRadius(sigma)
+  const kernel = new Float64Array(2 * radius + 1)
+  let total = 0
+  for (let offset = -radius; offset <= radius; offset++) {
+    total += kernel[offset + radius] = Math.exp(-(offset * offset) / (2 * sigma * sigma))
+  }
+  for (let index = 0; index < kernel.length; index++) kernel[index] /= total
+
+  const rows = new Float32Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let sum = 0
+      for (let offset = -radius; offset <= radius; offset++) {
+        const sx = x + offset
+        if (sx >= 0 && sx < width) sum += data[y * width + sx] * kernel[offset + radius]
+      }
+      rows[y * width + x] = sum
+    }
+  }
+  const out = new Float32Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let sum = 0
+      for (let offset = -radius; offset <= radius; offset++) {
+        const sy = y + offset
+        if (sy >= 0 && sy < height) sum += rows[sy * width + x] * kernel[offset + radius]
+      }
+      out[y * width + x] = sum
+    }
+  }
+  return out
+}
+
+// --- tracing ---------------------------------------------------------------------
+//
+// Marching squares at level 0.5 over pixel centres, like skimage's
+// find_contours (which if-analysis uses to export masks). On a 0/1 field the
+// line runs exactly halfway between inside and outside centres, so
+// re-rasterising it gives the same pixels back; on a smoothed field each
+// point is interpolated along its cell edge. Saddles separate diagonal
+// foreground unless the cell's centre is above the level (skimage's default
+// for 0/1 data, where the centre is exactly 0.5).
+//
+// Cell corners: tl = 8, tr = 4, br = 2, bl = 1. Edges T, R, B, L. Each case
+// lists directed segments with the foreground on their left.
+
+type Edge = 'T' | 'R' | 'B' | 'L'
+const SEGMENTS: Record<number, [Edge, Edge][]> = {
+  1: [['B', 'L']],
+  2: [['R', 'B']],
+  3: [['R', 'L']],
+  4: [['T', 'R']],
+  5: [['T', 'R'], ['B', 'L']],
+  6: [['T', 'B']],
+  7: [['T', 'L']],
+  8: [['L', 'T']],
+  9: [['B', 'T']],
+  10: [['L', 'T'], ['R', 'B']],
+  11: [['R', 'T']],
+  12: [['L', 'R']],
+  13: [['B', 'R']],
+  14: [['L', 'B']],
+}
+/** Saddles whose centre is inside: the foreground joins and the background corners are cut off. */
+const JOINED_SADDLES: Record<number, [Edge, Edge][]> = {
+  5: [['T', 'L'], ['B', 'R']],
+  10: [['R', 'T'], ['L', 'B']],
+}
+
+/** Every closed level-0.5 line of a crop's field, in viewer coordinates. */
+export function traceIsolines(crop: { data: Float32Array; width: number; height: number; x0: number; y0: number }): Point[][] {
+  const { data, width, height, x0, y0 } = crop
+  // Edges are identified by the pixel they start at: horizontal edges run to
+  // the right neighbour, vertical edges to the one below.
+  const horizontal = (x: number, y: number) => 2 * (y * width + x)
+  const vertical = (x: number, y: number) => 2 * (y * width + x) + 1
+  const edgeId = (edge: Edge, x: number, y: number) =>
+    edge === 'T' ? horizontal(x, y) : edge === 'B' ? horizontal(x, y + 1) : edge === 'L' ? vertical(x, y) : vertical(x + 1, y)
+
+  const next = new Map<number, number>()
+  for (let y = 0; y < height - 1; y++) {
+    for (let x = 0; x < width - 1; x++) {
+      const index = y * width + x
+      const [tl, tr, br, bl] = [data[index], data[index + 1], data[index + width + 1], data[index + width]]
+      const code = (+(tl >= LEVEL) << 3) | (+(tr >= LEVEL) << 2) | (+(br >= LEVEL) << 1) | +(bl >= LEVEL)
+      const joined = (code === 5 || code === 10) && (tl + tr + br + bl) / 4 > LEVEL
+      for (const [from, to] of (joined ? JOINED_SADDLES : SEGMENTS)[code] ?? []) {
+        next.set(edgeId(from, x, y), edgeId(to, x, y))
+      }
+    }
+  }
+
+  // Where the line crosses an edge, by linear interpolation between its two
+  // pixel centres; pixel centres sit at +0.5 in viewer coordinates.
+  const crossing = (id: number): Point => {
+    const pixel = id >> 1
+    const x = pixel % width
+    const y = (pixel - x) / width
+    const a = data[pixel]
+    const b = id & 1 ? data[pixel + width] : data[pixel + 1]
+    const t = (LEVEL - a) / (b - a)
+    return id & 1 ? [x + x0 + 0.5, y + t + y0 + 0.5] : [x + t + x0 + 0.5, y + y0 + 0.5]
+  }
+
+  const rings: Point[][] = []
+  while (next.size > 0) {
+    const start: number = next.keys().next().value!
+    const ring: Point[] = []
+    let id = start
+    do {
+      ring.push(crossing(id))
+      const to = next.get(id)!
+      next.delete(id)
+      id = to
+    } while (id !== start && next.has(id))
+    if (ring.length >= 3) rings.push(ring)
+  }
+  return rings
+}

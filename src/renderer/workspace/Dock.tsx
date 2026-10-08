@@ -5,12 +5,14 @@ import {
   IconPointer2,
   IconPolygon,
   IconSketching,
+  IconWand,
   type IconProps,
 } from '@tabler/icons-react'
 import type { ComponentType } from 'react'
 import { TOOLS } from '../annotations/tools'
 import type { AnnotationTool } from '../annotations/useAnnotationTools'
 import { keyLabel } from '../commands'
+import { ModelInputPicker, type ModelInputOption } from './ModelInputPicker'
 
 type Icon = ComponentType<IconProps>
 
@@ -37,6 +39,15 @@ export function Dock(props: {
   hasDraft: boolean
   onCommit: () => void
   onDoneAndNext: () => void
+  /** Present while the Click tool is selected. */
+  segmentation: {
+    canSegment: boolean
+    onSegment: () => void
+    /** Which channel feeds each model input, and the channels to choose from. */
+    inputs: { slot: string; label: string | undefined }[]
+    options: ModelInputOption[]
+    onInputChange: (slot: string, label: string) => void
+  } | null
 }) {
   return (
     // Clicking a dock button must not leave keyboard focus on it: Enter and
@@ -62,6 +73,25 @@ export function Dock(props: {
       })}
 
       <div className="dock-separator" aria-hidden="true" />
+      {props.segmentation && (
+        <ModelInputPicker
+          inputs={props.segmentation.inputs}
+          options={props.segmentation.options}
+          onChange={props.segmentation.onInputChange}
+        />
+      )}
+      {props.segmentation && (
+        <button
+          type="button"
+          className="dock-button"
+          disabled={!props.segmentation.canSegment}
+          title="Outline the object from the prompts (S)"
+          onClick={props.segmentation.onSegment}
+        >
+          <DockIcon icon={IconWand} />
+          <span>Segment</span>
+        </button>
+      )}
       <button
         type="button"
         className="dock-button"

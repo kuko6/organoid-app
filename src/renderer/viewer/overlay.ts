@@ -28,6 +28,11 @@ export type ViewerOverlay = {
   onDragStart?: (info: PointerInfo, event: InteractionEvent) => void
   onDrag?: (info: PointerInfo, event: InteractionEvent) => void
   onDragEnd?: (info: PointerInfo, event: InteractionEvent) => void
+  /**
+   * Right-click at an image point. deck.gl doesn't report right-clicks, so the
+   * viewer converts the DOM contextmenu event itself.
+   */
+  onContextMenu?: (point: Point) => void
 }
 
 /**

@@ -3,6 +3,7 @@ import { PathStyleExtension, type PathStyleExtensionProps } from '@deck.gl/exten
 import { PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers'
 import { useMemo } from 'react'
 import type { AnnotationObject, Point } from '../../core/annotations/types'
+import type { PromptPoint } from '../../core/segmentation/prompts'
 import { overlayLayerId, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 import type { Draft } from './annotationDocument'
 import type { InsertionHandle, VertexHandle } from './useShapeEditing'
@@ -20,6 +21,10 @@ const DRAFT: Rgba = [255, 214, 10, 255]
 const HANDLE_FILL: Rgba = [250, 250, 250, 250]
 const HANDLE_OUTLINE: Rgba = [20, 158, 255, 255]
 const TRANSPARENT: Rgba = [0, 0, 0, 0]
+const PROMPT_POSITIVE: Rgba = [61, 220, 132, 255]
+const PROMPT_NEGATIVE: Rgba = [255, 90, 90, 255]
+const PROMPT_OUTLINE: Rgba = [10, 10, 12, 230]
+const PROMPT_BOX: Rgba = [142, 226, 250, 255]
 
 /** Overlays always draw on top of the image and never occlude each other. */
 const OVERLAY_PARAMETERS = { depthCompare: 'always' as const, depthWriteEnabled: false }
@@ -32,9 +37,27 @@ const COMMON = {
 const dashed = [new PathStyleExtension({ dash: true })]
 
 type Path = { path: Point[]; color: Rgba }
+type Box = [number, number, number, number]
+
+const boxPath = ([x0, y0, x1, y1]: Box): Point[] => [
+  [x0, y0],
+  [x1, y0],
+  [x1, y1],
+  [x0, y1],
+  [x0, y0],
+]
 
 /** PathLayer draws open paths; repeat the first point to close an outline. */
 const closed = (points: readonly Point[]): Point[] => [...points, points[0]]
+
+type PromptPointInfo = PointerInfo<{ index: number }>
+export type PromptPointHandlers = {
+  onHover: (info: PromptPointInfo) => void
+  onClick: (info: PromptPointInfo, event: InteractionEvent) => boolean
+  onDragStart: (info: PromptPointInfo, event: InteractionEvent) => boolean
+  onDrag: (info: PointerInfo, event: InteractionEvent) => boolean
+  onDragEnd: (info: PointerInfo, event: InteractionEvent) => boolean
+}
 
 export type EditLayerHandlers = {
   body: { onHover: (info: PointerInfo) => void; onDragStart: (info: PointerInfo, event: InteractionEvent) => boolean }
@@ -55,6 +78,17 @@ export function useAnnotationLayers(args: {
   /** The outline being drawn, and the polygon's next-edge preview point. */
   live: { tool: 'freehand' | 'polygon' | null; points: Point[]; hover: Point | null }
   onPolygonVertexClick: (info: PointerInfo<{ index: number }>, event: InteractionEvent) => boolean
+  /**
+   * Click-tool prompts, the box being dragged, and (while the tool is
+   * active) the hovered point and handlers that make points editable.
+   */
+  prompts: {
+    points: readonly PromptPoint[]
+    box: Box | null
+    liveBox: Box | null
+    hovered: number | null
+    handlers: PromptPointHandlers | null
+  }
   /** Present while the selected outline is editable (Edit tool). */
   editing: {
     shape: { id: string; points: Point[] }
@@ -63,7 +97,7 @@ export function useAnnotationLayers(args: {
     handlers: EditLayerHandlers
   } | null
 }): Layer[] {
-  const { objects, draft, selectedId, live, editing, onPolygonVertexClick } = args
+  const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts } = args
 
   const outlines = useMemo(() => {
     const paths: Path[] = objects.map((object) => ({
@@ -212,5 +246,55 @@ export function useAnnotationLayers(args: {
     return layers
   }, [editing])
 
-  return useMemo(() => [...outlines, ...edit, ...drawing], [outlines, edit, drawing])
+  const { points: promptPoints, box: promptBox, liveBox, hovered: hoveredPrompt, handlers: promptHandlers } = prompts
+  const promptLayers = useMemo(() => {
+    const layers: Layer[] = []
+    const box = liveBox ?? promptBox
+    if (box) {
+      layers.push(
+        new PathLayer<Path, PathStyleExtensionProps<Path>>({
+          ...COMMON,
+          id: overlayLayerId('annotation-prompt-box'),
+          data: [{ path: boxPath(box), color: PROMPT_BOX }],
+          getPath: (datum) => datum.path,
+          getColor: PROMPT_BOX,
+          getWidth: 1.5,
+          widthUnits: 'pixels',
+          getDashArray: [4, 3],
+          extensions: dashed,
+        }),
+      )
+    }
+    if (promptPoints.length > 0) {
+      layers.push(
+        new ScatterplotLayer<PromptPoint & { index: number }>({
+          ...COMMON,
+          id: overlayLayerId('annotation-prompt-points'),
+          data: promptPoints.map((point, index) => ({ ...point, index })),
+          getPosition: (point) => [point.x, point.y],
+          // The hovered point grows: it will be grabbed, not a new one added.
+          getRadius: (point) => (point.index === hoveredPrompt ? 6.5 : 5),
+          updateTriggers: { getRadius: hoveredPrompt },
+          radiusUnits: 'pixels',
+          pickable: promptHandlers !== null,
+          onHover: promptHandlers?.onHover,
+          onClick: promptHandlers?.onClick,
+          onDragStart: promptHandlers?.onDragStart,
+          onDrag: promptHandlers?.onDrag,
+          onDragEnd: promptHandlers?.onDragEnd,
+          stroked: true,
+          getFillColor: (point) => (point.positive ? PROMPT_POSITIVE : PROMPT_NEGATIVE),
+          getLineColor: PROMPT_OUTLINE,
+          lineWidthUnits: 'pixels',
+          getLineWidth: 1.5,
+        }),
+      )
+    }
+    return layers
+  }, [promptPoints, promptBox, liveBox, hoveredPrompt, promptHandlers])
+
+  return useMemo(
+    () => [...outlines, ...edit, ...drawing, ...promptLayers],
+    [outlines, edit, drawing, promptLayers],
+  )
 }

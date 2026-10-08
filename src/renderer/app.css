@@ -448,6 +448,14 @@ tr.incomplete td {
   cursor: move !important;
 }
 
+.image-viewer.tool-grab canvas {
+  cursor: grab !important;
+}
+
+.image-viewer.tool-grabbing canvas {
+  cursor: grabbing !important;
+}
+
 .image-viewer.tool-vertex canvas {
   cursor: pointer !important;
 }
@@ -532,6 +540,41 @@ tr.incomplete td {
   flex: none;
   margin: 0 3px;
   background: rgba(255, 255, 255, 0.1);
+}
+
+/* A dock group whose menu opens above the dock, centred on the group. */
+.dock-group {
+  position: relative;
+  display: flex;
+  gap: 2px;
+}
+
+.dock-popover {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-floating);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  backdrop-filter: var(--blur);
+  animation: dock-rise 100ms ease-out;
+}
+
+.dock-menu {
+  display: grid;
+  min-width: 150px;
+  gap: 2px;
+}
+
+.dock-menu .dock-button {
+  width: 100%;
+}
+
+.dock-menu .dock-button[aria-checked='true'] {
+  color: var(--text);
 }
 
 /* Panels floating over the image, in the dock's style. */
@@ -665,6 +708,7 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .dock,
+  .dock-popover,
   .floating-panel,
   .side-popover {
     animation: none;

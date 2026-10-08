@@ -2,20 +2,29 @@ import path from 'node:path'
 import { ProjectStore } from '../project/projectStore'
 import { RecentProjects } from '../project/recents'
 import type { CoreControlMessage, CoreRequest, CoreResponse } from '../protocol'
+import { Segmenter } from '../segmentation/segmenter'
 import { FolderAccess } from './folderAccess'
 import { createHandlers } from './handlers'
 
-// The core utility process: filesystem, image decoding and (later) model
-// inference live here, off the main process's event loop. Electron starts it
+// The core utility process: filesystem, image decoding and model inference
+// live here, off the main process's event loop. Electron starts it
 // with utilityProcess.fork and hands it one MessagePort per renderer. This
 // file is only bootstrap and transport; the methods live in handlers.ts.
 
-const userDataArgument = process.argv.find((arg) => arg.startsWith('--user-data='))
-const userData = userDataArgument?.slice('--user-data='.length) ?? process.cwd()
+/** A `--name=value` argument from electron/main.ts. */
+function argument(name: string, fallback: string): string {
+  const prefix = `--${name}=`
+  return process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length) ?? fallback
+}
+
+const userData = argument('user-data', process.cwd())
+const modelsDir = argument('models-dir', path.join(process.cwd(), 'models'))
 
 const recents = new RecentProjects(path.join(userData, 'recent-projects.json'))
 const access = new FolderAccess(async () => (await recents.list()).map((entry) => entry.projectDir))
-const handlers = createHandlers({ access, recents, projects: new ProjectStore() })
+// Model packages live in <modelsDir>/<settings.segmentation.model>/.
+const segmenter = new Segmenter(modelsDir)
+const handlers = createHandlers({ access, recents, segmenter, projects: new ProjectStore() })
 
 async function handle(request: CoreRequest): Promise<CoreResponse> {
   try {

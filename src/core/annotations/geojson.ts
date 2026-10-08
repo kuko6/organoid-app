@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PromptsSchema, type Prompts } from '../segmentation/prompts'
 import { AnnotationObjectSchema, type AnnotationObject, type Point } from './types'
 
 // Per-image annotation files: a GeoJSON FeatureCollection with one Polygon
@@ -18,8 +19,17 @@ export const ANNOTATION_FILE_VERSION = 1
 const COORDINATE_DECIMALS = 2
 const COORDINATE_SCALE = 10 ** COORDINATE_DECIMALS
 
+const round = (value: number) => Math.round(value * COORDINATE_SCALE) / COORDINATE_SCALE
+
 function roundPoint([x, y]: Point): Point {
-  return [Math.round(x * COORDINATE_SCALE) / COORDINATE_SCALE, Math.round(y * COORDINATE_SCALE) / COORDINATE_SCALE]
+  return [round(x), round(y)]
+}
+
+function roundPrompts(prompts: Prompts): Prompts {
+  return {
+    points: prompts.points.map((point) => ({ x: round(point.x), y: round(point.y), positive: point.positive })),
+    box: prompts.box && [round(prompts.box[0]), round(prompts.box[1]), round(prompts.box[2]), round(prompts.box[3])],
+  }
 }
 
 export type AnnotationFile = {
@@ -37,6 +47,7 @@ type AnnotationFeature = {
     classification: { name: string }
     index: number
     source: AnnotationObject['source']
+    prompts?: Prompts
     createdAt: string
     updatedAt: string
   }
@@ -58,6 +69,7 @@ export function toFeatureCollection(image: string, objects: readonly AnnotationO
           classification: { name: object.class },
           index: object.index,
           source: object.source,
+          ...(object.prompts ? { prompts: roundPrompts(object.prompts) } : {}),
           createdAt: object.createdAt,
           updatedAt: object.updatedAt,
         },
@@ -99,6 +111,8 @@ export function fromFeatureCollection(json: unknown, defaultClass: string): Anno
       index: typeof properties.index === 'number' ? properties.index : order + 1,
       class: typeof classification?.name === 'string' ? classification.name : defaultClass,
       source: properties.source ?? 'polygon',
+      // Prompts are provenance: keep them when valid, never fail a file over them.
+      prompts: PromptsSchema.safeParse(properties.prompts).data,
       // Drop the closing point and any z values.
       points: exterior.slice(0, -1).map(([x, y]) => [x, y]),
       createdAt: typeof properties.createdAt === 'string' ? properties.createdAt : now,

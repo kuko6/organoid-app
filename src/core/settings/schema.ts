@@ -85,6 +85,10 @@ const SegmentationSchema = z.object({
   // "key": prompts only collect until S (napari pattern); "prompt": run the
   // decoder after every prompt.
   segmentOn: z.enum(['key', 'prompt']).default('key'),
+  // Gaussian smoothing (sigma, image px) of a model's mask before its outline
+  // is traced: removes pixel steps and nucleus-sized bumps. 0 traces the mask
+  // exactly. Optional with a default, so older settings files still load.
+  smoothing: z.number().min(0).max(20).default(2),
 })
 
 const MeasurementSchema = z.object({

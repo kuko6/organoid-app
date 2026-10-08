@@ -10,6 +10,7 @@ export type WorkspaceActions = {
   toggleChannel: (index: number) => void
   soloChannel: (index: number) => void
   setTool: (tool: AnnotationTool) => void
+  segment: () => boolean
   commit: () => boolean
   doneAndNext: () => void
   toggleDone: () => void
@@ -42,6 +43,7 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
       keys: [{ code: 'Backspace' }, { code: 'Delete' }],
       run: actions.removeLast,
     },
+    { id: 'prompt.segment', label: 'Segment from the prompts', keys: [{ code: 'KeyS' }], run: actions.segment },
     // Enter finishes a polygon in progress; otherwise it falls through to commit.
     { id: 'polygon.finish', label: 'Finish polygon', keys: [{ code: 'Enter' }, { code: 'NumpadEnter' }], run: actions.finishPolygon },
     {

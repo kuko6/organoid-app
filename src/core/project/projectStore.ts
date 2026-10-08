@@ -19,8 +19,9 @@ export type OpenedProject = {
 /**
  * The parts of project.json the workspace changes while working. Each key
  * present replaces that whole value (e.g. the full `display` record).
+ * `settings` may not change file grouping or channels (see update()).
  */
-export type ProjectPatch = Partial<Pick<ProjectFile, 'display' | 'statuses' | 'lastImage' | 'thresholds'>>
+export type ProjectPatch = Partial<Pick<ProjectFile, 'display' | 'statuses' | 'lastImage' | 'thresholds' | 'settings'>>
 
 type OpenProject = OpenedProject & {
   images: Map<string, GroupedImage>
@@ -82,6 +83,10 @@ export class ProjectStore {
   /** Applies a patch, validates the result and saves it atomically. */
   async update(projectDir: string, patch: ProjectPatch): Promise<ProjectFile> {
     const project = this.get(projectDir)
+    if (patch.settings && changesGrouping(project.file.settings, patch.settings)) {
+      // The open project's image list was grouped with the old settings.
+      throw new Error('Changing file grouping or channels needs the project settings, not the workspace.')
+    }
     const next = ProjectFileSchema.parse({ ...project.file, ...patch })
     project.file = next
     project.saving = project.saving
@@ -111,6 +116,14 @@ export class ProjectStore {
     if (!project) throw new Error('Open the project first.')
     return project
   }
+}
+
+/** Whether new settings would group the data folder's files differently. */
+function changesGrouping(before: Settings, after: Settings): boolean {
+  return (
+    JSON.stringify(before.inputs) !== JSON.stringify(after.inputs) ||
+    JSON.stringify(before.channels) !== JSON.stringify(after.channels)
+  )
 }
 
 /** Objects read from files without a class get the project's first class. */

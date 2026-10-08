@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PromptsSchema } from '../segmentation/prompts'
 
 // One outlined object (an organoid, spheroid, …) in one image. Node-free and
 // validated with zod, because objects cross from the renderer to the core.
@@ -21,6 +22,8 @@ export const AnnotationObjectSchema = z.object({
   source: z.enum(ANNOTATION_SOURCES),
   /** Exterior ring, not closed (the first point is not repeated). */
   points: z.array(PointSchema).min(3),
+  /** The prompts a model outline came from (kept for training data). */
+  prompts: PromptsSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OpenedProject } from '../../core/protocol'
+import { segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
+import { cachedLoader } from '../../core/util/promiseCache'
 import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
 import { useAnnotationTools, type AnnotationTool } from '../annotations/useAnnotationTools'
 import { useImageAnnotations } from '../annotations/useImageAnnotations'
+import { usePromptSegmentation } from '../annotations/usePromptSegmentation'
 import { hexToRgb } from '../color'
 import { useKeyboardCommands } from '../commands'
 import { callCore } from '../coreClient'
@@ -10,7 +13,6 @@ import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewe
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
 import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
-import { ImageCache } from './imageCache'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
 import { useLoadedImage } from './useLoadedImage'
@@ -36,7 +38,9 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
   const selected = images.find((image) => image.id === selectedId) ?? null
 
   const cache = useMemo(
-    () => new ImageCache((imageId) => callCore('loadImage', { projectDir, imageId })),
+    // The current image plus prefetched neighbours: ~30 MB each for four 2k
+    // 16-bit channels.
+    () => cachedLoader((imageId) => callCore('loadImage', { projectDir, imageId }), 3),
     [projectDir],
   )
   const { image, error: imageError, loading } = useLoadedImage(cache, dataRoot ? selectedId : null)
@@ -103,12 +107,34 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     objectClass,
   })
 
-  const commit = () => annotationDocument?.commitDraft(objectClass) != null
+  // The model sees the channels the settings map to its inputs; the dock
+  // switches them (saved with the project). Only configured channels qualify.
+  const modelInputs = file.settings.segmentation.inputs
+  const configuredLabels = new Set(file.settings.channels.map((channel) => channel.label))
+  const modelInputOptions = channels
+    .filter((channel) => configuredLabels.has(channel.label))
+    .map(({ label, color }) => ({ label, color }))
+  const setModelInput = (slot: string, label: string) =>
+    update((current) => ({ settings: setSegmentationInput(current.settings, slot, label) }))
+
+  const segmentation = usePromptSegmentation({
+    projectDir,
+    imageId: annotationDocument && image ? image.id : null,
+    nextImageId: neighbour(order, selectedId, 1)?.id ?? null,
+    active: tool === 'prompt',
+    prompts: tools.prompts,
+    inputs: modelInputs,
+    promptEdits: tools.promptEdits,
+    hasPromptDraft: ready?.state?.draft?.source === 'prompt',
+    segmentOn: file.settings.segmentation.segmentOn,
+    onResult: tools.showPromptResult,
+  })
+
   const setImageDone = (name: string, done: boolean) =>
     update((current) => ({ statuses: setDone(current.statuses, name, done) }))
   const doneAndNext = () => {
     if (!annotationDocument || !selected) return
-    annotationDocument.commitDraft(objectClass)
+    tools.commitDraft()
     const statuses = setDone(file.statuses, selected.name, true)
     update({ statuses })
     const next = nextUnfinished(order, selected.id, (candidate) => statuses[candidate.name] === 'done')
@@ -123,7 +149,8 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       toggleChannel,
       soloChannel: soloChannelAt,
       setTool,
-      commit,
+      segment: segmentation.segment,
+      commit: tools.commitDraft,
       doneAndNext,
       toggleDone: () => {
         if (selected) setImageDone(selected.name, file.statuses[selected.name] !== 'done')
@@ -174,14 +201,14 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       <section className="stage">
         <ImageViewer ref={viewer} image={image} channels={layers} overlay={annotationDocument ? tools.overlay : undefined} />
         <StageMessage
-          message={
+          error={
             !dataRoot
               ? `The data folder can't be found (${file.dataFolder.absolute}).`
               : images.length === 0
                 ? "No images matched this project's settings."
-                : (imageError ?? annotations.error)
+                : (imageError ?? annotations.error ?? segmentation.error)
           }
-          loading={loading}
+          status={loading ? 'Loading…' : segmentation.busy ? 'Segmenting…' : segmentation.notice}
         />
         {image && <ChannelList channels={channels} onToggle={toggleChannel} onChange={changeChannel} />}
         {image && (
@@ -190,8 +217,19 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
             onToolChange={setTool}
             annotationsReady={annotationDocument !== null}
             hasDraft={Boolean(ready?.state?.draft)}
-            onCommit={commit}
+            onCommit={tools.commitDraft}
             onDoneAndNext={doneAndNext}
+            segmentation={
+              tool === 'prompt'
+                ? {
+                    canSegment: segmentation.canSegment && !segmentation.busy,
+                    onSegment: segmentation.segment,
+                    inputs: segmentationSlots(file.settings).map((slot) => ({ slot, label: modelInputs[slot] })),
+                    options: modelInputOptions,
+                    onInputChange: setModelInput,
+                  }
+                : null
+            }
           />
         )}
       </section>
@@ -211,8 +249,8 @@ function ImageFields(props: { fields: Record<string, string> }) {
   )
 }
 
-function StageMessage(props: { message: string | null; loading: boolean }) {
-  if (props.message) return <p className="stage-message error">{props.message}</p>
-  if (props.loading) return <p className="stage-message muted">Loading…</p>
+function StageMessage(props: { error: string | null; status: string | null }) {
+  if (props.error) return <p className="stage-message error">{props.error}</p>
+  if (props.status) return <p className="stage-message muted">{props.status}</p>
   return null
 }

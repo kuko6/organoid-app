@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { removeChannel, renameChannel } from '../../core/settings/edit'
+import { removeChannel, renameChannel, segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
 import type { ChannelSettings, Settings } from '../../core/settings/schema'
 import type { Grouping } from './NewProjectWizard'
 
@@ -9,8 +9,7 @@ export function ChannelsStep(props: {
   onChange: (settings: Settings) => void
 }) {
   const { settings } = props
-  const slots = Object.keys(settings.segmentation.inputs)
-  const modelSlots = slots.length > 0 ? slots : ['image']
+  const modelSlots = segmentationSlots(settings)
 
   // Every channel text found in the file names, and what it maps to now.
   const seen = useMemo(() => {
@@ -34,11 +33,7 @@ export function ChannelsStep(props: {
   const rename = (index: number, label: string) =>
     props.onChange(renameChannel(settings, settings.channels[index].label, label))
 
-  const setModelInput = (slot: string, label: string) =>
-    props.onChange({
-      ...settings,
-      segmentation: { ...settings.segmentation, inputs: { ...settings.segmentation.inputs, [slot]: label } },
-    })
+  const setModelInput = (slot: string, label: string) => props.onChange(setSegmentationInput(settings, slot, label))
 
   const toggleMeasured = (index: number) => {
     const channel = settings.channels[index]

@@ -13,6 +13,16 @@ export default defineConfig({
           main: 'electron/main.ts',
           core: 'src/core/process/coreProcess.ts',
         },
+        vite: {
+          build: {
+            rolldownOptions: {
+              // Native addon (.node binary + dylib): loaded from node_modules
+              // at runtime, never bundled. Packaging it is the distribution
+              // milestone's job.
+              external: ['onnxruntime-node'],
+            },
+          },
+        },
       },
       preload: {
         input: path.join(import.meta.dirname, 'electron/preload.ts'),

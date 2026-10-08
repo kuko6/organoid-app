@@ -22,8 +22,7 @@ export const TOOLS: ToolDefinition[] = [
     id: 'prompt',
     label: 'Click',
     key: { code: 'KeyA' },
-    hint: 'Click inside the object, then S to segment',
-    unavailable: 'Prompt segmentation comes with the segmentation model',
+    hint: 'Click inside the object; Shift-click or right-click outside it; Shift-drag a box; then S to segment. Drag a point to move it, click it to flip it, Option-click to delete it',
   },
   {
     id: 'freehand',

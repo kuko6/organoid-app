@@ -75,6 +75,16 @@ describe('GeoJSON', () => {
     ])
   })
 
+  it('keeps the prompts a model outline came from', () => {
+    const prompted = {
+      ...object(1),
+      source: 'prompt' as const,
+      prompts: { points: [{ x: 5.123456, y: 5, positive: true }], box: [0, 0, 10.004, 10] as [number, number, number, number] },
+    }
+    const [read] = fromFeatureCollection(JSON.parse(JSON.stringify(toFeatureCollection('A1ROI1', [prompted]))), 'Object')
+    expect(read.prompts).toEqual({ points: [{ x: 5.12, y: 5, positive: true }], box: [0, 0, 10, 10] })
+  })
+
   it('reads plain polygon features from other tools, dropping holes', () => {
     const foreign = {
       type: 'FeatureCollection',

@@ -23,7 +23,12 @@ function sendToCore(message: CoreControlMessage, transfer?: Electron.MessagePort
 }
 
 function startCore() {
-  core = utilityProcess.fork(path.join(here, 'core.js'), [`--user-data=${app.getPath('userData')}`], {
+  // Model packages live in the repo's git-ignored models/ during development.
+  // A packaged app will ship them as a resource beside the asar (the
+  // distribution milestone).
+  const modelsDir = app.isPackaged ? path.join(process.resourcesPath, 'models') : path.join(app.getAppPath(), 'models')
+  const args = [`--user-data=${app.getPath('userData')}`, `--models-dir=${modelsDir}`]
+  core = utilityProcess.fork(path.join(here, 'core.js'), args, {
     serviceName: 'Organoid core',
   })
   core.on('exit', (code) => {

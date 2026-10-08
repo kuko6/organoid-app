@@ -11,7 +11,10 @@ const MIN_POLYGON_AREA = 1
 const FREEHAND_MAX_VERTICES = 160
 const FREEHAND_SIMPLIFY_TOLERANCE = 2
 /** Bounds simplification work for very long strokes. */
-const FREEHAND_SIMPLIFY_INPUT_LIMIT = 4096
+const SIMPLIFY_INPUT_LIMIT = 4096
+/** How fast the tolerance grows while an outline is over its vertex budget (1.5^12 ≈ 130×). */
+const TOLERANCE_GROWTH = 1.5
+const MAX_TOLERANCE_STEPS = 12
 
 export function polygonArea(points: readonly Point[]): number {
   if (points.length < 3) return 0
@@ -59,14 +62,33 @@ export function preparePolygon(points: readonly Point[]): Point[] | null {
  * null when it encloses no area.
  */
 export function prepareFreehand(points: readonly Point[]): Point[] | null {
+  return simplifyOutline(points, { tolerance: FREEHAND_SIMPLIFY_TOLERANCE, maxVertices: FREEHAND_MAX_VERTICES })
+}
+
+/**
+ * Cleans a closed outline and simplifies it to an editable number of
+ * vertices (Ramer-Douglas-Peucker, with a growing tolerance while over
+ * budget); null when it encloses no area.
+ */
+export function simplifyOutline(
+  points: readonly Point[],
+  options: { tolerance: number; maxVertices: number },
+): Point[] | null {
   const cleaned = cleanRing(points)
   if (!cleaned || !isUsable(cleaned)) return null
-  const bounded = capVertices(cleaned, FREEHAND_SIMPLIFY_INPUT_LIMIT)
-  const simplified = simplify(bounded, FREEHAND_SIMPLIFY_TOLERANCE)
-  const result = capVertices(simplified.length >= 3 ? simplified : bounded, FREEHAND_MAX_VERTICES)
+  const bounded = capVertices(cleaned, SIMPLIFY_INPUT_LIMIT)
+  // Over budget, simplify harder rather than dropping points evenly: even
+  // thinning cuts straight across bumps and leaves a chopped outline.
+  let tolerance = options.tolerance
+  let simplified = simplify(bounded, tolerance)
+  for (let step = 0; simplified.length > options.maxVertices && step < MAX_TOLERANCE_STEPS; step++) {
+    tolerance *= TOLERANCE_GROWTH
+    simplified = simplify(bounded, tolerance)
+  }
+  const result = capVertices(simplified.length >= 3 ? simplified : bounded, options.maxVertices)
   if (isUsable(result)) return result
   // Simplifying can collapse a very thin but valid loop; fall back to sampling.
-  const fallback = capVertices(cleaned, FREEHAND_MAX_VERTICES)
+  const fallback = capVertices(cleaned, options.maxVertices)
   return isUsable(fallback) ? fallback : null
 }
 

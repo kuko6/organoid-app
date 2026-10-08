@@ -1,4 +1,5 @@
 import type { AnnotationObject, AnnotationSource, Point } from '../../core/annotations/types'
+import type { Prompts } from '../../core/segmentation/prompts'
 
 // One image's annotations while it is being worked on: the committed objects
 // plus at most one draft, with undo/redo over both. A plain store
@@ -18,6 +19,8 @@ export type Draft = {
   id: string
   points: Point[]
   source: AnnotationSource
+  /** The prompts a model outline came from; committed with it. */
+  prompts?: Prompts
   createdAt: string
 }
 
@@ -33,7 +36,7 @@ export type AnnotationDocument = {
   getSnapshot(): AnnotationDocumentState
   subscribe(listener: () => void): () => void
   /** Makes `points` the draft, replacing any existing one. */
-  setDraft(points: Point[], source: AnnotationSource): string
+  setDraft(points: Point[], source: AnnotationSource, prompts?: Prompts): string
   discardDraft(): void
   /** Turns the draft into an object of `className`; returns it, or null without a draft. */
   commitDraft(className: string): AnnotationObject | null
@@ -119,8 +122,8 @@ export function createAnnotationDocument(
       return () => listeners.delete(listener)
     },
 
-    setDraft(points, source) {
-      const draft = { id: newId(), points, source, createdAt: now() }
+    setDraft(points, source, prompts) {
+      const draft: Draft = { id: newId(), points, source, ...(prompts ? { prompts } : {}), createdAt: now() }
       record({ ...contents, draft })
       return draft.id
     },
@@ -141,6 +144,7 @@ export function createAnnotationDocument(
         class: className,
         source: draft.source,
         points: draft.points,
+        ...(draft.prompts ? { prompts: draft.prompts } : {}),
         createdAt: draft.createdAt,
         updatedAt: timestamp,
       }

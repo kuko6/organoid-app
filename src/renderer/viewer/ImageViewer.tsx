@@ -1,3 +1,4 @@
+import { OrthographicViewport } from '@deck.gl/core'
 import { DETAIL_VIEW_ID, VivViewer } from '@hms-dbmi/viv'
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import type { LoadedImage } from '../../core/images/types'
@@ -95,6 +96,14 @@ export function ImageViewer(props: {
     <div
       className={['image-viewer', overlay?.className, panning && 'is-panning'].filter(Boolean).join(' ')}
       ref={containerRef}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        if (!overlay?.onContextMenu || !viewState || !size) return
+        const bounds = event.currentTarget.getBoundingClientRect()
+        const viewport = new OrthographicViewport({ ...size, target: viewState.target, zoom: viewState.zoom })
+        const [x, y] = viewport.unproject([event.clientX - bounds.left, event.clientY - bounds.top])
+        overlay.onContextMenu([x, y])
+      }}
     >
       {view && (
         <VivViewer

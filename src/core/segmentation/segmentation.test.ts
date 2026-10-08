@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest'
+import { pointInPolygon, polygonArea } from '../annotations/geometry'
+import type { Point } from '../annotations/types'
+import { fillHoles, maskToOutline, selectComponent, traceIsolines, type BinaryMask } from './maskOutline'
+import { candidateOrder, chooseMask, decoderPoints, roundHalfEven, validatePrompts } from './samPrompts'
+
+function mask(rows: string[]): BinaryMask {
+  const height = rows.length
+  const width = rows[0].length
+  const data = new Uint8Array(width * height)
+  rows.forEach((row, y) => [...row].forEach((cell, x) => (data[y * width + x] = cell === '#' ? 1 : 0)))
+  return { data, width, height }
+}
+
+/** The single traced ring of an unsmoothed crop. */
+function trace(piece: NonNullable<ReturnType<typeof selectComponent>>): Point[] {
+  const rings = traceIsolines({ ...piece, data: Float32Array.from(piece.data) })
+  expect(rings).toHaveLength(1)
+  return rings[0]
+}
+
+/** Pixels whose centre (viewer coordinates: x + 0.5) lies inside the ring. */
+function rasterise(ring: Point[], width: number, height: number): string[] {
+  return Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) => (pointInPolygon([x + 0.5, y + 0.5], ring) ? '#' : '.')).join(''),
+  )
+}
+
+describe('SAM prompts', () => {
+  it('rounds halves to even like Python', () => {
+    expect([0.5, 1.5, 2.5, -0.5, 2.4, 2.6].map(roundHalfEven)).toEqual([0, 2, 2, 0, 2, 3])
+  })
+
+  it('pads point prompts, adds box corners, and shifts to pixel centres', () => {
+    const original = { width: 2000, height: 1000 }
+    const input = { width: 1024, height: 512 }
+    const points = decoderPoints({ points: [{ x: 100.5, y: 50.5, positive: true }], box: null }, original, input)
+    expect([...points.labels]).toEqual([1, -1])
+    expect([...points.coords]).toEqual([Math.fround(100 * 0.512), Math.fround(50 * 0.512), 0, 0])
+
+    const boxed = decoderPoints(
+      { points: [{ x: 10.5, y: 10.5, positive: false }], box: [300.5, 200.5, 100.5, 20.5] },
+      original,
+      input,
+    )
+    expect([...boxed.labels]).toEqual([0, 2, 3])
+    expect([...boxed.coords].slice(2)).toEqual([100, 20, 300, 200].map((value) => Math.fround(value * 0.512)))
+  })
+
+  it('orders candidates like SAM: multimask for one click, the single mask for more', () => {
+    const scores = Float32Array.from([0.99, 0.5, 0.8, 0.9])
+    const tokens = { multimask: [1, 2, 3], single: 0 }
+    expect(candidateOrder(2, scores, tokens)).toEqual([3, 2, 1, 0]) // one click + padding
+    expect(candidateOrder(3, scores, tokens)).toEqual([0, 3, 2, 1]) // two clicks + padding, or click + box
+  })
+
+  it('takes the first candidate agreeing with every point, else the closest', () => {
+    // Four 2×2 masks, one per decoder token.
+    const masks = Float32Array.from([
+      -1, -1, -1, -1, // token 0: nothing
+      1, -1, -1, -1, // token 1: top-left only
+      1, 1, -1, -1, // token 2: top row
+      1, 1, 1, 1, // token 3: everything
+    ])
+    const options = { threshold: 0, width: 2, height: 2 }
+    const inside = { x: 0.5, y: 0.5, positive: true }
+    const outsideBottom = { x: 0.5, y: 1.5, positive: false }
+    expect(chooseMask(masks, [3, 2, 1], { ...options, points: [inside] })).toEqual({ token: 3, disagreements: 0 })
+    expect(chooseMask(masks, [3, 2, 1], { ...options, points: [inside, outsideBottom] })).toEqual({ token: 2, disagreements: 0 })
+    // Nothing honours a positive click on the top-right *and* a negative one
+    // there: the closest candidates (1 and 2) each ignore one point, and the
+    // tie goes to the earlier one in SAM's order.
+    const contradiction = [inside, { x: 1.5, y: 0.5, positive: true }, { x: 1.5, y: 0.5, positive: false }]
+    expect(chooseMask(masks, [0, 1, 2, 3], { ...options, points: contradiction })).toEqual({ token: 1, disagreements: 1 })
+  })
+
+  it('rejects points off the image and empty prompts', () => {
+    const size = { width: 10, height: 10 }
+    expect(() => validatePrompts({ points: [{ x: 10, y: 5, positive: true }], box: null }, size)).toThrow(/on the image/)
+    expect(() => validatePrompts({ points: [], box: null }, size)).toThrow(/point or a box/)
+    expect(() => validatePrompts({ points: [], box: [0, 0, 5, 5] }, size)).not.toThrow()
+  })
+})
+
+describe('mask outlines', () => {
+  it('traces a boundary that re-rasterises to the same pixels', () => {
+    const rows = ['.......', '..###..', '.#####.', '.##.##.', '.#####.', '...#...', '.......']
+    const piece = selectComponent(mask(rows), [])!
+    const holeFilled = ['.......', '..###..', '.#####.', '.#####.', '.#####.', '...#...', '.......']
+    fillHoles(piece)
+    const ring = trace(piece)
+    expect(rasterise(ring, 7, 7)).toEqual(holeFilled)
+    // Halfway between pixel centres, as skimage's find_contours places it.
+    expect(ring.every(([x, y]) => (x * 2) % 1 === 0 && (y * 2) % 1 === 0)).toBe(true)
+  })
+
+  it('keeps the piece under the seed, else the largest piece', () => {
+    const rows = ['##.....', '##.....', '.......', '...####', '...####', '...####']
+    const seeded = selectComponent(mask(rows), [[0.5, 0.5]])!
+    expect([seeded.x0, seeded.y0, seeded.width, seeded.height]).toEqual([-1, -1, 4, 4])
+    const largest = selectComponent(mask(rows), [[6.5, 0.5]])! // seed on background
+    expect([largest.x0, largest.y0]).toEqual([2, 2])
+  })
+
+  it('separates pieces that only touch diagonally (4-connectivity)', () => {
+    const rows = ['##..', '##..', '..##', '..##']
+    const piece = selectComponent(mask(rows), [[3.5, 3.5]])!
+    expect(rasterise(trace(piece), 4, 4)).toEqual(['....', '....', '..##', '..##'])
+  })
+
+  it('returns a simplified outline in viewer coordinates', () => {
+    const size = 60
+    const data = new Uint8Array(size * size)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if ((x - 30) ** 2 + (y - 30) ** 2 <= 400) data[y * size + x] = 1
+    const outline = maskToOutline({ data, width: size, height: size }, [[30.5, 30.5]], { smoothing: 0 })!
+    expect(outline.length).toBeLessThanOrEqual(160)
+    // About π·20² pixels; the outline runs through their boundary.
+    expect(Math.abs(polygonArea(outline) - Math.PI * 400) / (Math.PI * 400)).toBeLessThan(0.05)
+    expect(maskToOutline({ data: new Uint8Array(4), width: 2, height: 2 }, [])).toBeNull()
+  })
+
+  it('smooths a ragged mask into a cleaner outline of the same object', () => {
+    // A disc of radius 40 with 3-pixel bumps every few degrees, like nuclei on
+    // an organoid's edge.
+    const size = 120
+    const data = new Uint8Array(size * size)
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const angle = Math.atan2(y - 60, x - 60)
+        const radius = 40 + 3 * (Math.sin(angle * 36) > 0 ? 1 : 0)
+        if ((x - 60) ** 2 + (y - 60) ** 2 <= radius ** 2) data[y * size + x] = 1
+      }
+    }
+    const raw = maskToOutline({ data, width: size, height: size }, [[60.5, 60.5]], { smoothing: 0 })!
+    const smooth = maskToOutline({ data, width: size, height: size }, [[60.5, 60.5]], { smoothing: 3 })!
+    expect(smooth.length).toBeLessThan(raw.length / 2)
+    // The same object: area within 10% of the raw outline, centred in place.
+    expect(Math.abs(polygonArea(smooth) - polygonArea(raw)) / polygonArea(raw)).toBeLessThan(0.1)
+    const centre = smooth.reduce(([sx, sy], [x, y]) => [sx + x / smooth.length, sy + y / smooth.length], [0, 0])
+    expect(Math.hypot(centre[0] - 60.5, centre[1] - 60.5)).toBeLessThan(1.5)
+  })
+
+  it('keeps big outlines within budget by simplifying, not thinning', () => {
+    const size = 900
+    const data = new Uint8Array(size * size)
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const angle = Math.atan2(y - 450, x - 450)
+        const radius = 400 + 2 * Math.sin(angle * 150)
+        if ((x - 450) ** 2 + (y - 450) ** 2 <= radius ** 2) data[y * size + x] = 1
+      }
+    }
+    const outline = maskToOutline({ data, width: size, height: size }, [[450.5, 450.5]], { smoothing: 0 })!
+    expect(outline.length).toBeLessThanOrEqual(160)
+    // Simplification keeps vertices on the edge (radius 398-402), so the
+    // outline never cuts deep into the object.
+    const deepest = Math.min(...outline.map(([x, y]) => Math.hypot(x - 450.5, y - 450.5)))
+    expect(deepest).toBeGreaterThan(395)
+  })
+})

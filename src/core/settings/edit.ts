@@ -49,3 +49,20 @@ export function removeChannel(settings: Settings, label: string): Settings {
     },
   }
 }
+
+/** Point one model input slot at another channel. */
+export function setSegmentationInput(settings: Settings, slot: string, label: string): Settings {
+  return {
+    ...settings,
+    segmentation: { ...settings.segmentation, inputs: { ...settings.segmentation.inputs, [slot]: label } },
+  }
+}
+
+/**
+ * The model's input slots named by the settings; SAM packages take a single
+ * "image" input, which is assumed when the settings name none.
+ */
+export function segmentationSlots(settings: Settings): string[] {
+  const slots = Object.keys(settings.segmentation.inputs)
+  return slots.length > 0 ? slots : ['image']
+}

@@ -1,11 +1,22 @@
+import { z } from 'zod'
+import { AnnotationObjectSchema } from '../annotations/types'
 import { scanFolder } from '../grouping/scanFolder'
 import { loadImage } from '../images/loadImage'
+import type { LoadedImage } from '../images/types'
 import { createProject } from '../project/projectFile'
 import type { ProjectStore } from '../project/projectStore'
 import type { RecentProjects } from '../project/recents'
 import type { CoreMethods } from '../protocol'
+import { PromptsSchema } from '../segmentation/prompts'
+import type { SegmentationImage, Segmenter } from '../segmentation/segmenter'
 import { loadSettings } from '../settings/schema'
+import { PromiseCache } from '../util/promiseCache'
 import type { FolderAccess } from './folderAccess'
+
+const SegmentationInputsSchema = z.record(z.string(), z.string())
+
+/** Decoded images kept in the core for segmentation (and repeated loads): ~30 MB each. */
+const IMAGE_CACHE_SIZE = 2
 
 export type Handlers = {
   [M in keyof CoreMethods]: (params: CoreMethods[M]['params']) => Promise<CoreMethods[M]['result']>
@@ -16,8 +27,35 @@ export function createHandlers(deps: {
   access: FolderAccess
   projects: ProjectStore
   recents: RecentProjects
+  segmenter: Segmenter
 }): Handlers {
-  const { access, projects, recents } = deps
+  const { access, projects, recents, segmenter } = deps
+  const images = new PromiseCache<LoadedImage>(IMAGE_CACHE_SIZE)
+
+  function decodedImage(projectDir: string, imageId: string): Promise<LoadedImage> {
+    const { dataRoot, image, settings } = projects.image(projectDir, imageId)
+    return images.get(`${dataRoot}\n${imageId}`, () => loadImage(dataRoot, image, settings.channels))
+  }
+
+  /** The image as the project's model sees it, with channels mapped to model slots. */
+  async function segmentationImage(projectDir: string, imageId: string, inputs: Record<string, string>) {
+    const { model, smoothing } = projects.image(projectDir, imageId).settings.segmentation
+    const image = await decodedImage(projectDir, imageId)
+    const request: SegmentationImage = {
+      key: `${projectDir}\n${imageId}\n${JSON.stringify(inputs)}`,
+      width: image.width,
+      height: image.height,
+      planes: (slots) =>
+        slots.map((slot) => {
+          const label = inputs[slot]
+          if (!label) throw new Error(`No channel is chosen for the model input "${slot}".`)
+          const channel = image.channels.find((candidate) => candidate.label === label)
+          if (!channel) throw new Error(`The model input channel "${label}" isn't in this image.`)
+          return channel.data
+        }),
+    }
+    return { model, smoothing, request }
+  }
 
   async function openProject(projectDir: string) {
     const opened = await projects.open(projectDir)
@@ -52,8 +90,24 @@ export function createHandlers(deps: {
       return projects.update(projectDir, patch)
     },
     async loadImage({ projectDir, imageId }) {
-      const { dataRoot, image, settings } = projects.image(projectDir, imageId)
-      return loadImage(dataRoot, image, settings.channels)
+      return decodedImage(projectDir, imageId)
+    },
+    async prepareSegmentation({ projectDir, imageId, inputs }) {
+      const { model, request } = await segmentationImage(projectDir, imageId, SegmentationInputsSchema.parse(inputs))
+      await segmenter.prepare(model, request)
+      return null
+    },
+    async segment({ projectDir, imageId, inputs, prompts }) {
+      const { model, smoothing, request } = await segmentationImage(projectDir, imageId, SegmentationInputsSchema.parse(inputs))
+      return segmenter.segment(model, request, PromptsSchema.parse(prompts), { smoothing })
+    },
+    async loadAnnotations({ projectDir, imageId }) {
+      return projects.readAnnotations(projectDir, imageId)
+    },
+    async saveAnnotations({ projectDir, imageId, objects }) {
+      // Objects come from the renderer: validate before they reach disk.
+      await projects.writeAnnotations(projectDir, imageId, z.array(AnnotationObjectSchema).parse(objects))
+      return null
     },
     async listRecent() {
       return recents.list()

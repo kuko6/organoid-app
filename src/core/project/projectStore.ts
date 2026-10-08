@@ -1,4 +1,6 @@
 import path from 'node:path'
+import { AnnotationFiles } from '../annotations/annotationFiles'
+import type { AnnotationObject } from '../annotations/types'
 import { groupFiles, type GroupedImage, type GroupingResult } from '../grouping/groupFiles'
 import { scanFolder } from '../grouping/scanFolder'
 import type { Settings } from '../settings/schema'
@@ -10,13 +12,16 @@ export type OpenedProject = {
   dataRoot: string | null
   file: ProjectFile
   grouping: GroupingResult | null
+  /** Committed object count per image name, for images that have an annotation file. */
+  annotationCounts: Record<string, number>
 }
 
 /**
  * The parts of project.json the workspace changes while working. Each key
  * present replaces that whole value (e.g. the full `display` record).
+ * `settings` may not change file grouping or channels (see update()).
  */
-export type ProjectPatch = Partial<Pick<ProjectFile, 'display' | 'statuses' | 'lastImage' | 'thresholds'>>
+export type ProjectPatch = Partial<Pick<ProjectFile, 'display' | 'statuses' | 'lastImage' | 'thresholds' | 'settings'>>
 
 type OpenProject = OpenedProject & {
   images: Map<string, GroupedImage>
@@ -27,6 +32,9 @@ type OpenProject = OpenedProject & {
 /** Projects opened in this core process, keyed by their resolved folder. */
 export class ProjectStore {
   private readonly projects = new Map<string, OpenProject>()
+  // Kept across reopening a project, so a pending annotation write is still
+  // awaited by the next read.
+  private readonly annotationFiles = new Map<string, AnnotationFiles>()
 
   /** Reads project.json and groups the data folder's files with its settings. */
   async open(projectDir: string): Promise<OpenedProject> {
@@ -37,29 +45,48 @@ export class ProjectStore {
     const grouping = dataRoot
       ? groupFiles(await scanFolder(dataRoot, { skip: [dir] }), file.settings)
       : null
+    const annotationCounts = await this.files(dir).counts(
+      (grouping?.images ?? []).map((image) => image.name),
+      defaultClass(file.settings),
+    )
     this.projects.set(dir, {
       projectDir: dir,
       dataRoot,
       file,
       grouping,
+      annotationCounts,
       images: new Map((grouping?.images ?? []).map((image) => [image.id, image])),
       saving: Promise.resolve(),
     })
-    return { projectDir: dir, dataRoot, file, grouping }
+    return { projectDir: dir, dataRoot, file, grouping, annotationCounts }
   }
 
   /** The files and settings needed to decode one image of an open project. */
   image(projectDir: string, imageId: string): { dataRoot: string; image: GroupedImage; settings: Settings } {
     const project = this.get(projectDir)
     if (!project.dataRoot) throw new Error("The project's data folder can't be found.")
-    const image = project.images.get(imageId)
-    if (!image) throw new Error('This image is no longer part of the project.')
-    return { dataRoot: project.dataRoot, image, settings: project.file.settings }
+    return { dataRoot: project.dataRoot, image: this.groupedImage(project, imageId), settings: project.file.settings }
+  }
+
+  async readAnnotations(projectDir: string, imageId: string): Promise<AnnotationObject[]> {
+    const project = this.get(projectDir)
+    const image = this.groupedImage(project, imageId)
+    return this.files(project.projectDir).read(image.name, defaultClass(project.file.settings))
+  }
+
+  async writeAnnotations(projectDir: string, imageId: string, objects: readonly AnnotationObject[]): Promise<void> {
+    const project = this.get(projectDir)
+    const image = this.groupedImage(project, imageId)
+    await this.files(project.projectDir).write(image.name, objects)
   }
 
   /** Applies a patch, validates the result and saves it atomically. */
   async update(projectDir: string, patch: ProjectPatch): Promise<ProjectFile> {
     const project = this.get(projectDir)
+    if (patch.settings && changesGrouping(project.file.settings, patch.settings)) {
+      // The open project's image list was grouped with the old settings.
+      throw new Error('Changing file grouping or channels needs the project settings, not the workspace.')
+    }
     const next = ProjectFileSchema.parse({ ...project.file, ...patch })
     project.file = next
     project.saving = project.saving
@@ -69,9 +96,37 @@ export class ProjectStore {
     return next
   }
 
+  private groupedImage(project: OpenProject, imageId: string): GroupedImage {
+    const image = project.images.get(imageId)
+    if (!image) throw new Error('This image is no longer part of the project.')
+    return image
+  }
+
+  private files(projectDir: string): AnnotationFiles {
+    let files = this.annotationFiles.get(projectDir)
+    if (!files) {
+      files = new AnnotationFiles(projectDir)
+      this.annotationFiles.set(projectDir, files)
+    }
+    return files
+  }
+
   private get(projectDir: string): OpenProject {
     const project = this.projects.get(path.resolve(projectDir))
     if (!project) throw new Error('Open the project first.')
     return project
   }
+}
+
+/** Whether new settings would group the data folder's files differently. */
+function changesGrouping(before: Settings, after: Settings): boolean {
+  return (
+    JSON.stringify(before.inputs) !== JSON.stringify(after.inputs) ||
+    JSON.stringify(before.channels) !== JSON.stringify(after.channels)
+  )
+}
+
+/** Objects read from files without a class get the project's first class. */
+function defaultClass(settings: Settings): string {
+  return settings.segmentation.classes[0]
 }

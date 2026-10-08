@@ -12,11 +12,14 @@
   },
   "dependencies": {
     "@deck.gl/core": "~9.4.0",
+    "@deck.gl/extensions": "~9.4.0",
     "@deck.gl/layers": "~9.4.0",
     "@deck.gl/react": "~9.4.0",
     "@hms-dbmi/viv": "0.23.0",
     "@luma.gl/core": "~9.4.0",
+    "@tabler/icons-react": "^3.49.0",
     "geotiff": "^3.0.5",
+    "onnxruntime-node": "1.30.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "zod": "^4.6.5"

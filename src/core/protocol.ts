@@ -1,4 +1,7 @@
+import type { AnnotationObject } from './annotations/types'
+import type { Point } from './annotations/types'
 import type { LoadedImage } from './images/types'
+import type { Prompts } from './segmentation/prompts'
 import type { ProjectFile } from './project/projectFile'
 import type { OpenedProject, ProjectPatch } from './project/projectStore'
 import type { RecentProject } from './project/recents'
@@ -23,9 +26,33 @@ export type CoreMethods = {
    * over the port (~8 MB per 2k×2k 16-bit channel), once per image.
    */
   loadImage: { params: { projectDir: string; imageId: string }; result: LoadedImage }
+  /**
+   * Encodes the image for the project's segmentation model in the background,
+   * so the first prompt answers quickly. Errors repeat on `segment`.
+   */
+  prepareSegmentation: { params: { projectDir: string; imageId: string; inputs: SegmentationInputs }; result: null }
+  /** An outline for the prompts (viewer coordinates), from the project's model. */
+  segment: {
+    params: { projectDir: string; imageId: string; inputs: SegmentationInputs; prompts: Prompts }
+    /** `ignoredPoints`: prompts the outline doesn't honour (the closest outline is returned). */
+    result: { points: Point[]; score: number; ignoredPoints: number }
+  }
+  /** The image's committed objects (none when it has no annotation file yet). */
+  loadAnnotations: { params: { projectDir: string; imageId: string }; result: AnnotationObject[] }
+  /** Replaces the image's annotation file with these objects. */
+  saveAnnotations: {
+    params: { projectDir: string; imageId: string; objects: AnnotationObject[] }
+    result: null
+  }
   listRecent: { params: Record<string, never>; result: RecentProject[] }
   forgetRecent: { params: { projectDir: string }; result: null }
 }
+
+/**
+ * Model input slot -> channel label. Sent with each request (rather than read
+ * from the saved settings) so a channel switch applies to the very next one.
+ */
+export type SegmentationInputs = Record<string, string>
 
 export type CoreMethod = keyof CoreMethods
 

@@ -1,0 +1,106 @@
+import type { PromptPoint, Prompts } from './prompts'
+
+// SAM's prompt handling, as SamPredictor and if-analysis' sam_prompt_worker
+// do it. SAM puts pixel centres at integer coordinates; the viewer puts them
+// at +0.5, so prompts shift by half a pixel on the way in.
+
+type Size = { width: number; height: number }
+
+const PIXEL_CENTRE = 0.5
+/** SAM's point labels. */
+const LABEL = { negative: 0, positive: 1, boxTopLeft: 2, boxBottomRight: 3, padding: -1 } as const
+
+/** Python's round(): halves go to the even neighbour. */
+export function roundHalfEven(value: number): number {
+  const floor = Math.floor(value)
+  const fraction = value - floor
+  if (fraction < 0.5) return floor
+  if (fraction > 0.5) return floor + 1
+  return floor % 2 === 0 ? floor : floor + 1
+}
+
+/**
+ * Decoder point inputs: the points, then the box corners or, without a box,
+ * SAM's padding point. Coordinates are scaled to the resized model input.
+ */
+export function decoderPoints(prompts: Prompts, original: Size, input: Size) {
+  const scaleX = input.width / original.width
+  const scaleY = input.height / original.height
+  const coords: number[] = []
+  const labels: number[] = []
+  const add = (x: number, y: number, label: number) => {
+    coords.push((x - PIXEL_CENTRE) * scaleX, (y - PIXEL_CENTRE) * scaleY)
+    labels.push(label)
+  }
+  for (const point of prompts.points) add(point.x, point.y, point.positive ? LABEL.positive : LABEL.negative)
+  if (prompts.box) {
+    const [ax, ay, bx, by] = prompts.box
+    add(Math.min(ax, bx), Math.min(ay, by), LABEL.boxTopLeft)
+    add(Math.max(ax, bx), Math.max(ay, by), LABEL.boxBottomRight)
+  } else {
+    coords.push(0, 0)
+    labels.push(LABEL.padding)
+  }
+  return { coords: Float32Array.from(coords), labels: Float32Array.from(labels), count: labels.length }
+}
+
+/**
+ * The order in which to try the decoder's masks, following SAM itself: one
+ * click is ambiguous, so its three multimask candidates compete on score;
+ * with more prompts SAM means its single-mask token to be used
+ * (SamOnnxModel.select_masks switches the same way: more than two decoder
+ * points, counting the padding point and box corners). The other masks follow
+ * as fallbacks. (if-analysis' batch prompts always pick among tokens 1-3;
+ * interactive prompts follow SAM.)
+ */
+export function candidateOrder(
+  decoderPointCount: number,
+  scores: Float32Array,
+  tokens: { multimask: readonly number[]; single: number },
+): number[] {
+  const byScore = [...tokens.multimask].sort((a, b) => scores[b] - scores[a])
+  return decoderPointCount > 2 ? [tokens.single, ...byScore] : [...byScore, tokens.single]
+}
+
+/**
+ * The first candidate that agrees with every point (positives inside,
+ * negatives outside); failing that, the one that disagrees with the fewest,
+ * so a click the model can't honour yields the closest outline instead of
+ * none; ties go to the earlier candidate. `masks` holds logits, one width × height plane per decoder token.
+ */
+export function chooseMask(
+  masks: Float32Array,
+  candidates: readonly number[],
+  options: { threshold: number; width: number; height: number; points: readonly PromptPoint[] },
+): { token: number; disagreements: number } {
+  const { threshold, width, height, points } = options
+  const plane = width * height
+  let best = { token: candidates[0], disagreements: Infinity }
+  for (const token of candidates) {
+    const disagreements = points.filter((point) => {
+      const x = roundHalfEven(point.x - PIXEL_CENTRE)
+      const y = roundHalfEven(point.y - PIXEL_CENTRE)
+      return (masks[token * plane + y * width + x] > threshold) !== point.positive
+    }).length
+    if (disagreements < best.disagreements) best = { token, disagreements }
+    if (disagreements === 0) break
+  }
+  return best
+}
+
+/** The chosen token's plane as a binary mask. */
+export function binaryMask(masks: Float32Array, token: number, threshold: number, width: number, height: number) {
+  const plane = width * height
+  const data = new Uint8Array(plane)
+  for (let index = 0; index < plane; index++) data[index] = masks[token * plane + index] > threshold ? 1 : 0
+  return { data, width, height }
+}
+
+/** Points must fall on the image; SAM rejects anything else. */
+export function validatePrompts(prompts: Prompts, size: Size): void {
+  const outside = prompts.points.some(
+    ({ x, y }) => x < 0 || y < 0 || x >= size.width || y >= size.height,
+  )
+  if (outside) throw new Error('Every point must lie on the image.')
+  if (prompts.points.length === 0 && !prompts.box) throw new Error('Add a point or a box first.')
+}

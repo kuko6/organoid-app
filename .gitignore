@@ -2,9 +2,13 @@ node_modules
 dist
 dist-electron
 release
+# Model packages (ONNX exports from if-analysis); large and reproducible.
+models/
 *.log
 *.local
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
 .idea
+# Local dev-server preview config for Claude Code.
+.claude/launch.json

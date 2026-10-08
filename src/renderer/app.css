@@ -9,6 +9,9 @@
   --accent-rgb: 142 226 250;
   --accent: rgb(var(--accent-rgb));
   --danger: #ff7a7a;
+  /* Floating chrome, from the WSI viewer's minimal surface. */
+  --surface-floating: rgba(17, 17, 18, 0.96);
+  --blur: blur(16px) saturate(115%);
 }
 
 * {
@@ -368,11 +371,25 @@ tr.incomplete td {
 
 .rail-item {
   display: flex;
-  gap: 8px;
-  width: 100%;
-  padding: 4px 8px;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.rail-item button {
   border: none;
   background: none;
+}
+
+.rail-status {
+  padding: 4px 6px 4px 8px;
+  color: var(--accent);
+}
+
+.rail-name {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  padding: 4px 8px 4px 2px;
   text-align: left;
 }
 
@@ -380,12 +397,14 @@ tr.incomplete td {
   background: rgb(var(--accent-rgb) / 0.14);
 }
 
-.rail-item.incomplete {
+.rail-item.incomplete .rail-name {
   color: var(--muted);
 }
 
-.rail-item .status {
-  color: var(--accent);
+.rail-item .count {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .image-fields {
@@ -398,18 +417,51 @@ tr.incomplete td {
   font-weight: 500;
 }
 
-/* The viewer fills the stage; messages and the channel bar float over it. */
+/* The viewer fills the stage; messages and the dock float over it. */
 .stage {
   position: relative;
   overflow: hidden;
   background: #000;
 }
 
-/* VivViewer sets the canvas cursor itself (crosshair, grabbing while
-   dragging) and ignores getCursor; override it here when tools need to. */
 .image-viewer {
   position: absolute;
   inset: 0;
+}
+
+/* VivViewer hardcodes the canvas cursor (crosshair, grabbing while dragging)
+   and ignores getCursor, so every cursor is set here. The default is the
+   normal arrow; later rules win over earlier ones. */
+.image-viewer canvas {
+  cursor: default !important;
+}
+
+.image-viewer.tool-draw canvas {
+  cursor: crosshair !important;
+}
+
+.image-viewer.tool-pan canvas {
+  cursor: grab !important;
+}
+
+.image-viewer.tool-move canvas {
+  cursor: move !important;
+}
+
+.image-viewer.tool-grab canvas {
+  cursor: grab !important;
+}
+
+.image-viewer.tool-grabbing canvas {
+  cursor: grabbing !important;
+}
+
+.image-viewer.tool-vertex canvas {
+  cursor: pointer !important;
+}
+
+.image-viewer.is-panning canvas {
+  cursor: grabbing !important;
 }
 
 .stage-message {
@@ -424,82 +476,219 @@ tr.incomplete td {
   pointer-events: none;
 }
 
-.channel-bar {
+/* Dock: copied from the WSI viewer's minimal annotation toolbar. */
+.dock {
   position: absolute;
-  bottom: 16px;
+  z-index: 10;
+  bottom: 10px;
   left: 50%;
-  display: grid;
-  gap: 8px;
-  justify-items: center;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+  padding: 4px;
   transform: translateX(-50%);
-}
-
-.channel-pills {
-  display: flex;
-  gap: 6px;
-  padding: 6px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  backdrop-filter: blur(12px);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--surface-floating);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
+  backdrop-filter: var(--blur);
+  animation: dock-rise 120ms ease-out;
 }
 
-.channel-pill {
+.dock-button {
   display: flex;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  color: #c7c7ca;
+  background: transparent;
+  /* The WSI viewer's 0.72rem on its 16px root; this app's root is 13px. */
+  font-size: 11.5px;
+  white-space: nowrap;
+  transition: color 110ms ease, background 110ms ease;
 }
 
-.channel-pill button {
-  border: none;
-  background: none;
+.dock-button:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.dock-button.selected {
+  color: var(--accent);
+  background: rgb(var(--accent-rgb) / 0.07);
+}
+
+.dock-button:disabled {
+  color: #69696e;
+  opacity: 1;
+}
+
+.dock-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dock-separator {
+  width: 1px;
+  height: 20px;
+  flex: none;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* A dock group whose menu opens above the dock, centred on the group. */
+.dock-group {
+  position: relative;
+  display: flex;
+  gap: 2px;
+}
+
+.dock-popover {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-floating);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  backdrop-filter: var(--blur);
+  animation: dock-rise 100ms ease-out;
+}
+
+.dock-menu {
+  display: grid;
+  min-width: 150px;
+  gap: 2px;
+}
+
+.dock-menu .dock-button {
+  width: 100%;
+}
+
+.dock-menu .dock-button[aria-checked='true'] {
+  color: var(--text);
+}
+
+/* Panels floating over the image, in the dock's style. */
+.floating-panel {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--surface-floating);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
+  backdrop-filter: var(--blur);
+  animation: dock-rise 120ms ease-out;
+}
+
+@keyframes dock-rise {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+/* Channels on the right edge, vertically centred; the editor opens to their left. */
+.channel-list {
+  position: absolute;
+  z-index: 10;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 2px;
+  min-width: 150px;
+  padding: 4px;
+}
+
+.channel-row {
+  display: flex;
 }
 
 .channel-toggle {
-  display: flex;
-  gap: 7px;
-  align-items: center;
+  flex: 1;
   padding-right: 6px;
 }
 
-.channel-pill.hidden .channel-toggle {
-  color: var(--muted);
+.channel-label {
+  margin-right: auto;
 }
 
-.channel-pill.hidden .swatch {
+.channel-row.hidden .channel-toggle {
+  color: #69696e;
+}
+
+.channel-row.hidden .swatch {
   opacity: 0.25;
+}
+
+.channel-caret {
+  padding: 0 5px;
 }
 
 .swatch {
   width: 10px;
   height: 10px;
+  flex: none;
   border-radius: 50%;
 }
 
 kbd {
-  padding: 0 4px;
+  min-width: 18px;
+  padding: 1px 4px;
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--muted);
-  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
 }
 
-.channel-edit {
-  padding: 6px 6px;
-  color: var(--muted);
+.side-popover {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 10px);
+  padding: 10px;
+  /* The dock's scale, not the app's 13px base used by the start screen. */
+  font-size: 11.5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-floating);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  backdrop-filter: var(--blur);
+  animation: dock-rise 100ms ease-out;
 }
 
-.channel-edit.active {
-  color: var(--accent);
+.side-popover input:not([type='checkbox']):not([type='color']) {
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+
+.side-popover button:not(.icon) {
+  padding: 4px 9px;
+  border-radius: 5px;
+}
+
+.side-popover button.icon {
+  display: flex;
+  padding: 2px;
+}
+
+.side-popover input[type='color'] {
+  width: 28px;
+  height: 20px;
 }
 
 .channel-editor {
   display: grid;
-  gap: 10px;
-  width: 260px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  backdrop-filter: blur(12px);
+  gap: 8px;
+  width: 210px;
 }
 
 .channel-editor p {
@@ -509,10 +698,23 @@ kbd {
 .contrast-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
 }
 
 .contrast-fields label {
   display: grid;
-  gap: 4px;
+  gap: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock,
+  .dock-popover,
+  .floating-panel,
+  .side-popover {
+    animation: none;
+  }
+
+  .dock-button {
+    transition: none;
+  }
 }

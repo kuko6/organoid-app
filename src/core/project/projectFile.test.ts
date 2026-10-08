@@ -97,6 +97,16 @@ describe('project store', () => {
     expect(saved.display.GFP).toEqual({ visible: false, contrast: [10, 900] })
 
     await expect(store.update(projectDir, { display: { GFP: { color: 'green' } } })).rejects.toThrow()
+
+    // The workspace may switch the model's channel, but not regroup files.
+    const settings = saved.settings
+    const switched = await store.update(projectDir, {
+      settings: { ...settings, segmentation: { ...settings.segmentation, inputs: { image: 'BF' } } },
+    })
+    expect(switched.settings.segmentation.inputs).toEqual({ image: 'BF' })
+    await expect(
+      store.update(projectDir, { settings: { ...settings, inputs: { ...settings.inputs, include: 'ZProj' } } }),
+    ).rejects.toThrow(/file grouping or channels/)
     expect(() => store.image(projectDir, 'missing')).toThrow(/no longer part/)
     await expect(store.update(path.join(root, 'other'), {})).rejects.toThrow(/Open the project/)
   })

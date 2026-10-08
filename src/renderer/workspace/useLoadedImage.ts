@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { LoadedImage } from '../../core/images/types'
 import { errorText } from '../coreClient'
-import type { ImageCache } from './imageCache'
+import type { CachedLoader } from '../../core/util/promiseCache'
 
 /**
  * Loads the image with `id` through the cache. The previous image stays
  * available while the next one loads, so the viewer never flashes empty;
  * results for an image that is no longer selected are ignored.
  */
-export function useLoadedImage(cache: ImageCache, id: string | null) {
+export function useLoadedImage(cache: CachedLoader<LoadedImage>, id: string | null) {
   const [image, setImage] = useState<LoadedImage | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loadingId, setLoadingId] = useState<string | null>(null)

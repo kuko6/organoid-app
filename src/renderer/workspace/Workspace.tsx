@@ -1,22 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OpenedProject } from '../../core/protocol'
+import { segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
+import { cachedLoader } from '../../core/util/promiseCache'
+import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
+import { useAnnotationTools, type AnnotationTool } from '../annotations/useAnnotationTools'
+import { useImageAnnotations } from '../annotations/useImageAnnotations'
+import { usePromptSegmentation } from '../annotations/usePromptSegmentation'
 import { hexToRgb } from '../color'
-import { DIGIT_CODES, useKeyboardCommands, type Command } from '../commands'
+import { useKeyboardCommands } from '../commands'
 import { callCore } from '../coreClient'
 import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewer/ImageViewer'
-import { ChannelBar } from './ChannelBar'
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
-import { ImageCache } from './imageCache'
-import { groupImages, neighbour } from './imageGroups'
+import { ChannelList } from './ChannelList'
+import { Dock } from './Dock'
+import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
 import { useLoadedImage } from './useLoadedImage'
 import { useProjectFile } from './useProjectFile'
+import { workspaceCommands } from './workspaceCommands'
 
-/** One open project: image rail, viewer and channel controls. */
+/** One open project: image rail, viewer, channel list and the tool dock. */
 export function Workspace(props: { project: OpenedProject; onClose: () => void }) {
   const { projectDir, dataRoot, grouping } = props.project
   const { file, update, saveError } = useProjectFile(projectDir, props.project.file)
   const viewer = useRef<ImageViewerHandle>(null)
+
+  // --- images and navigation ------------------------------------------------
 
   const images = useMemo(() => grouping?.images ?? [], [grouping])
   const groupBy = file.settings.navigator.groupBy
@@ -29,10 +38,12 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
   const selected = images.find((image) => image.id === selectedId) ?? null
 
   const cache = useMemo(
-    () => new ImageCache((imageId) => callCore('loadImage', { projectDir, imageId })),
+    // The current image plus prefetched neighbours: ~30 MB each for four 2k
+    // 16-bit channels.
+    () => cachedLoader((imageId) => callCore('loadImage', { projectDir, imageId }), 3),
     [projectDir],
   )
-  const { image, error, loading } = useLoadedImage(cache, dataRoot ? selectedId : null)
+  const { image, error: imageError, loading } = useLoadedImage(cache, dataRoot ? selectedId : null)
 
   // Decode the neighbours in the background so [ and ] feel instant.
   useEffect(() => {
@@ -42,15 +53,6 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       if (next) cache.prefetch(next.id)
     }
   }, [cache, image, order])
-
-  const channels = useMemo(
-    () => (image ? resolveChannels(image, file.settings.channels, file.display) : []),
-    [image, file.settings.channels, file.display],
-  )
-  const layers = useMemo<ChannelLayer[]>(
-    () => channels.map(({ color, contrast, visible }) => ({ color: hexToRgb(color), contrast, visible })),
-    [channels],
-  )
 
   const select = (id: string) => {
     const target = images.find((candidate) => candidate.id === id)
@@ -62,6 +64,17 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     const next = neighbour(order, selectedId, by)
     if (next) select(next.id)
   }
+
+  // --- channels -------------------------------------------------------------
+
+  const channels = useMemo(
+    () => (image ? resolveChannels(image, file.settings.channels, file.display) : []),
+    [image, file.settings.channels, file.display],
+  )
+  const layers = useMemo<ChannelLayer[]>(
+    () => channels.map(({ color, contrast, visible }) => ({ color: hexToRgb(color), contrast, visible })),
+    [channels],
+  )
   const changeChannel = (label: string, patch: ChannelPatch) =>
     update((current) => ({ display: patchChannel(current.display, label, patch) }))
   const toggleChannel = (index: number) => {
@@ -72,18 +85,86 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     if (channels[index]) update((current) => ({ display: soloChannel(current.display, channels, index) }))
   }
 
-  const commands: Command[] = [
-    { id: 'image.previous', label: 'Previous image', keys: [{ code: 'BracketLeft' }], run: () => step(-1) },
-    { id: 'image.next', label: 'Next image', keys: [{ code: 'BracketRight' }], run: () => step(1) },
-    { id: 'view.fit', label: 'Fit image', keys: [{ code: 'Digit0' }], run: () => viewer.current?.fit() },
-    ...DIGIT_CODES.flatMap((code, index) => [
-      { id: `channel.toggle.${index + 1}`, label: `Toggle channel ${index + 1}`, keys: [{ code }], run: () => toggleChannel(index) },
-      { id: `channel.solo.${index + 1}`, label: `Solo channel ${index + 1}`, keys: [{ code, shift: true }], run: () => soloChannelAt(index) },
-    ]),
-  ]
-  useKeyboardCommands(commands)
+  // --- annotations ----------------------------------------------------------
+
+  const { sessions, counts, saveError: annotationSaveError } = useAnnotationSessions(
+    projectDir,
+    images,
+    props.project.annotationCounts,
+  )
+  const annotations = useImageAnnotations(sessions, dataRoot ? selectedId : null)
+  // Tools act only once the shown image and its annotations are the same
+  // image (either can arrive first after switching).
+  const ready = image !== null && annotations.imageId === image.id ? annotations : null
+  const annotationDocument = ready?.document ?? null
+  const objectClass = file.settings.segmentation.classes[0]
+  const [tool, setTool] = useState<AnnotationTool>('edit')
+  const tools = useAnnotationTools({
+    document: annotationDocument,
+    state: ready?.state ?? null,
+    tool,
+    imageKey: selectedId,
+    objectClass,
+  })
+
+  // The model sees the channels the settings map to its inputs; the dock
+  // switches them (saved with the project). Only configured channels qualify.
+  const modelInputs = file.settings.segmentation.inputs
+  const configuredLabels = new Set(file.settings.channels.map((channel) => channel.label))
+  const modelInputOptions = channels
+    .filter((channel) => configuredLabels.has(channel.label))
+    .map(({ label, color }) => ({ label, color }))
+  const setModelInput = (slot: string, label: string) =>
+    update((current) => ({ settings: setSegmentationInput(current.settings, slot, label) }))
+
+  const segmentation = usePromptSegmentation({
+    projectDir,
+    imageId: annotationDocument && image ? image.id : null,
+    nextImageId: neighbour(order, selectedId, 1)?.id ?? null,
+    active: tool === 'prompt',
+    prompts: tools.prompts,
+    inputs: modelInputs,
+    promptEdits: tools.promptEdits,
+    hasPromptDraft: ready?.state?.draft?.source === 'prompt',
+    segmentOn: file.settings.segmentation.segmentOn,
+    onResult: tools.showPromptResult,
+  })
+
+  const setImageDone = (name: string, done: boolean) =>
+    update((current) => ({ statuses: setDone(current.statuses, name, done) }))
+  const doneAndNext = () => {
+    if (!annotationDocument || !selected) return
+    tools.commitDraft()
+    const statuses = setDone(file.statuses, selected.name, true)
+    update({ statuses })
+    const next = nextUnfinished(order, selected.id, (candidate) => statuses[candidate.name] === 'done')
+    if (next) select(next.id)
+  }
+
+  useKeyboardCommands(
+    workspaceCommands({
+      previousImage: () => step(-1),
+      nextImage: () => step(1),
+      fit: () => viewer.current?.fit(),
+      toggleChannel,
+      soloChannel: soloChannelAt,
+      setTool,
+      segment: segmentation.segment,
+      commit: tools.commitDraft,
+      doneAndNext,
+      toggleDone: () => {
+        if (selected) setImageDone(selected.name, file.statuses[selected.name] !== 'done')
+      },
+      cancel: tools.cancel,
+      removeLast: tools.removeLast,
+      finishPolygon: tools.finishPolygon,
+      undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
+      redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
+    }),
+  )
 
   const done = images.filter((candidate) => file.statuses[candidate.name] === 'done').length
+  const problem = saveError ?? annotationSaveError
 
   return (
     <main className="workspace">
@@ -101,7 +182,7 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         </span>
         {selected && <ImageFields fields={selected.fields} />}
         <span className="spacer" />
-        {saveError && <span className="error">Not saved: {saveError}</span>}
+        {problem && <span className="error">Not saved: {problem}</span>}
         <span className="muted">
           {done} / {images.length} done
         </span>
@@ -111,23 +192,46 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         groups={groups}
         grouped={Boolean(groupBy)}
         statuses={file.statuses}
+        counts={counts}
         selectedId={selectedId}
         onSelect={select}
+        onSetDone={setImageDone}
       />
 
       <section className="stage">
-        <ImageViewer ref={viewer} image={image} channels={layers} />
+        <ImageViewer ref={viewer} image={image} channels={layers} overlay={annotationDocument ? tools.overlay : undefined} />
         <StageMessage
-          message={
+          error={
             !dataRoot
               ? `The data folder can't be found (${file.dataFolder.absolute}).`
               : images.length === 0
                 ? "No images matched this project's settings."
-                : error
+                : (imageError ?? annotations.error ?? segmentation.error)
           }
-          loading={loading}
+          status={loading ? 'Loading…' : segmentation.busy ? 'Segmenting…' : segmentation.notice}
         />
-        {image && <ChannelBar channels={channels} onToggle={toggleChannel} onChange={changeChannel} />}
+        {image && <ChannelList channels={channels} onToggle={toggleChannel} onChange={changeChannel} />}
+        {image && (
+          <Dock
+            tool={tool}
+            onToolChange={setTool}
+            annotationsReady={annotationDocument !== null}
+            hasDraft={Boolean(ready?.state?.draft)}
+            onCommit={tools.commitDraft}
+            onDoneAndNext={doneAndNext}
+            segmentation={
+              tool === 'prompt'
+                ? {
+                    canSegment: segmentation.canSegment && !segmentation.busy,
+                    onSegment: segmentation.segment,
+                    inputs: segmentationSlots(file.settings).map((slot) => ({ slot, label: modelInputs[slot] })),
+                    options: modelInputOptions,
+                    onInputChange: setModelInput,
+                  }
+                : null
+            }
+          />
+        )}
       </section>
     </main>
   )
@@ -145,8 +249,8 @@ function ImageFields(props: { fields: Record<string, string> }) {
   )
 }
 
-function StageMessage(props: { message: string | null; loading: boolean }) {
-  if (props.message) return <p className="stage-message error">{props.message}</p>
-  if (props.loading) return <p className="stage-message muted">Loading…</p>
+function StageMessage(props: { error: string | null; status: string | null }) {
+  if (props.error) return <p className="stage-message error">{props.error}</p>
+  if (props.status) return <p className="stage-message muted">{props.status}</p>
   return null
 }

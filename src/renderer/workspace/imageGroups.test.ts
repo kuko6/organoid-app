@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GroupedImage } from '../../core/grouping/groupFiles'
-import { ImageCache } from './imageCache'
-import { groupImages, neighbour } from './imageGroups'
+import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 
 const image = (name: string, sample: string): GroupedImage => ({
   id: name,
@@ -29,28 +28,22 @@ describe('image groups and navigation', () => {
     expect(neighbour(order, 'A2ROI1', 1)).toBeNull()
     expect(neighbour(order, null, 1)?.name).toBe('A1ROI1')
   })
+
+  it('finds the next unfinished image, wrapping around', () => {
+    const done = new Set(['A1ROI2'])
+    const isDone = (candidate: GroupedImage) => done.has(candidate.name)
+    expect(nextUnfinished(images, 'A1ROI1', isDone)?.name).toBe('A2ROI1')
+    expect(nextUnfinished(images, 'A2ROI1', isDone)?.name).toBe('A1ROI1')
+    done.add('A1ROI1')
+    expect(nextUnfinished(images, 'A2ROI1', isDone)).toBeNull()
+  })
 })
 
-describe('image cache', () => {
-  it('shares in-flight loads, evicts the least recently used and retries failures', async () => {
-    const calls: string[] = []
-    let fail = true
-    const cache = new ImageCache(async (id) => {
-      calls.push(id)
-      if (id === 'bad' && fail) throw new Error('nope')
-      return { id, width: 1, height: 1, pixelType: 'Uint8', channels: [] }
-    }, 2)
-
-    await Promise.all([cache.get('a'), cache.get('a')])
-    await cache.get('b')
-    await cache.get('a') // a is now the most recent; b is next to go
-    await cache.get('c')
-    await cache.get('a')
-    await cache.get('b')
-    expect(calls).toEqual(['a', 'b', 'c', 'b'])
-
-    await expect(cache.get('bad')).rejects.toThrow('nope')
-    fail = false
-    await expect(cache.get('bad')).resolves.toMatchObject({ id: 'bad' })
+describe('statuses', () => {
+  it('marks images done and not done', () => {
+    const done = setDone({}, 'A1ROI1', true)
+    expect(done).toEqual({ A1ROI1: 'done' })
+    expect(setDone(done, 'A1ROI1', false)).toEqual({})
+    expect(setDone(done, 'B1ROI1', false)).toEqual(done)
   })
 })

@@ -41,11 +41,15 @@ src/core/          Node side; everything except process/ is pure or plain fs
   settings/        schema, validation, channel rules, built-in templates
   grouping/        groupFiles (pure) and scanFolder (fs)
   images/          TIFF decoding (readTiff), plane layout (OME/ImageJ), pixel helpers, loadImage
+  annotations/     object type, polygon geometry, per-image GeoJSON files (if-analysis/QuPath shape)
+  segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
+  util/            shared helpers (PromiseCache), Node-free
   project/         project.json, recents, ProjectStore (open projects, serialised saves)
   process/         the utility process: bootstrap/transport, handlers, folder access
   protocol.ts      the typed renderer ↔ core method table
 src/renderer/      React UI (browser only, no Node)
-  viewer/          the persistent Viv viewer and its pixel source
+  viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
+  annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
   workspace/       rail, channel bar, project/image hooks and their pure helpers
   wizard/, start/  new-project wizard and start screen
   commands.ts      keyboard commands (physical-key bindings)
@@ -53,6 +57,33 @@ src/renderer/      React UI (browser only, no Node)
 
 The renderer never touches the filesystem; it asks the core by project and
 image id. Pixel planes cross the MessagePort once per image.
+
+### Segmentation models
+
+- A model package is a folder `models/<settings.segmentation.model>/` in
+  this repo (git-ignored; e.g. `models/vit_t_lm`) with `manifest.json`,
+  `encoder.onnx` and `prompt_decoder.onnx`. Main passes the folder to the core
+  (`--models-dir`); a packaged app will read it from its resources. if-analysis
+  writes packages: `uv run --with onnx --with onnxruntime python -m
+  model_export.export_sam_onnx --output <folder>`; `model_export.check_sam_onnx`
+  compares ONNX with PyTorch.
+- The manifest's input recipe must keep matching if-analysis'
+  `sam_prompt_worker.py`: percentile stretch, Pillow bilinear resize, float32
+  normalisation (`segmentation/samPreprocess.ts`, tested against Pillow/numpy
+  references in `fixtures/`). Set `ORGANOID_SAM_FIXTURE` to a
+  `check_sam_onnx --fixture` folder to also test a full real image.
+- `settings.segmentation.inputs` maps model slots to channels; the dock's
+  picker switches them. Requests carry the mapping (not read from the saved
+  file), and workspace settings patches may not change grouping or channels.
+- Mask → outline (`maskOutline.ts`): the piece under the first + point,
+  holes filled, Gaussian-smoothed by `settings.segmentation.smoothing` (px;
+  0 = exact mask), traced at 0.5, simplified to ≤160 vertices by raising the
+  tolerance (never by thinning, which chops outlines).
+- `onnxruntime-node` is a native addon: external in the core bundle
+  (`vite.config.ts`), loaded with `createRequire`.
+- Coordinates: the viewer and stored files put pixel x at [x, x + 1); SAM and
+  skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
+  outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).
 
 ## Commands
 
@@ -107,7 +138,10 @@ together. No `deck.gl` meta package: import from `@deck.gl/core` etc.
   `zoom` when present: normalise every view state (`normalizeOrthoViewState`).
 - deck.gl ≥9.3.4 delays `onClick` by the double-click window: pass
   `eventRecognizerOptions: { click: { interval: 1 } }` in `deckProps`.
-  Re-check whether 9.4 still needs it when click tools land.
+  `InteractiveDetailView` also turns double-click zoom off (double-click
+  finishes a polygon; the drawing hook detects it itself).
+- Overlay layer ids must contain `-#detail#` (`overlayLayerId`): VivViewer's
+  `layerFilter` hides layers without their view's tag.
 - React StrictMode stays off (its double mount breaks the single-mount viewer).
 - `VivViewer` hardcodes `getCursor` (crosshair); drive cursors from CSS.
 - Keep one viewer mounted for the app's lifetime; with no image it shows

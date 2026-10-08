@@ -1,0 +1,66 @@
+import { TOOLS } from '../annotations/tools'
+import type { AnnotationTool } from '../annotations/useAnnotationTools'
+import { DIGIT_CODES, type Command } from '../commands'
+
+/** What the workspace's keyboard commands do. Actions returning false had nothing to do. */
+export type WorkspaceActions = {
+  previousImage: () => void
+  nextImage: () => void
+  fit: () => void
+  toggleChannel: (index: number) => void
+  soloChannel: (index: number) => void
+  setTool: (tool: AnnotationTool) => void
+  segment: () => boolean
+  commit: () => boolean
+  doneAndNext: () => void
+  toggleDone: () => void
+  cancel: () => boolean
+  removeLast: () => boolean
+  finishPolygon: () => boolean
+  undo: () => boolean
+  redo: () => boolean
+}
+
+/** The workspace keymap, as data (see commands.ts). */
+export function workspaceCommands(actions: WorkspaceActions): Command[] {
+  return [
+    { id: 'image.previous', label: 'Previous image', keys: [{ code: 'BracketLeft' }], run: actions.previousImage },
+    { id: 'image.next', label: 'Next image', keys: [{ code: 'BracketRight' }], run: actions.nextImage },
+    { id: 'image.doneAndNext', label: 'Done & next unfinished', keys: [{ code: 'KeyN' }], run: actions.doneAndNext },
+    { id: 'image.toggleDone', label: 'Mark done / not done', keys: [{ code: 'KeyN', shift: true }], run: actions.toggleDone },
+    { id: 'view.fit', label: 'Fit image', keys: [{ code: 'Digit0' }], run: actions.fit },
+    ...DIGIT_CODES.flatMap((code, index): Command[] => [
+      { id: `channel.toggle.${index + 1}`, label: `Toggle channel ${index + 1}`, keys: [{ code }], run: () => actions.toggleChannel(index) },
+      { id: `channel.solo.${index + 1}`, label: `Only channel ${index + 1}`, keys: [{ code, shift: true }], run: () => actions.soloChannel(index) },
+    ]),
+    ...TOOLS.filter((tool) => !tool.unavailable).map(
+      (tool): Command => ({ id: `tool.${tool.id}`, label: tool.label, keys: [tool.key], run: () => actions.setTool(tool.id) }),
+    ),
+    { id: 'edit.cancel', label: 'Cancel drawing, discard draft or deselect', keys: [{ code: 'Escape' }], run: actions.cancel },
+    {
+      id: 'edit.delete',
+      label: 'Remove last polygon point or delete selection',
+      keys: [{ code: 'Backspace' }, { code: 'Delete' }],
+      run: actions.removeLast,
+    },
+    { id: 'prompt.segment', label: 'Segment from the prompts', keys: [{ code: 'KeyS' }], run: actions.segment },
+    // Enter finishes a polygon in progress; otherwise it falls through to commit.
+    { id: 'polygon.finish', label: 'Finish polygon', keys: [{ code: 'Enter' }, { code: 'NumpadEnter' }], run: actions.finishPolygon },
+    {
+      id: 'draft.commit',
+      label: 'Commit draft',
+      keys: [{ code: 'KeyC' }, { code: 'Enter' }, { code: 'NumpadEnter' }],
+      run: actions.commit,
+    },
+    { id: 'edit.undo', label: 'Undo', keys: [{ code: 'KeyZ', mod: true }], run: actions.undo },
+    {
+      id: 'edit.redo',
+      label: 'Redo',
+      keys: [
+        { code: 'KeyZ', mod: true, shift: true },
+        { code: 'KeyY', mod: true },
+      ],
+      run: actions.redo,
+    },
+  ]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadSettings, patternGroupNames, SettingsSchema } from './schema'
+import { loadSettings, patternGroupNames, SETTINGS_VERSION, SettingsSchema } from './schema'
 import { BUILT_IN_TEMPLATES } from './templates'
 import kamiGen5 from './templates/kami-gen5.json'
 
@@ -61,6 +61,15 @@ describe('cross-field validation', () => {
   })
 
   it('rejects a different schema version', () => {
-    expect(errors({ ...kamiGen5, version: 2 }).length).toBeGreaterThan(0)
+    expect(errors({ ...kamiGen5, version: SETTINGS_VERSION + 1 }).length).toBeGreaterThan(0)
+  })
+
+  it('migrates version 1 settings, whose overlap rule could be "block"', () => {
+    const v1 = { ...kamiGen5, version: 1, segmentation: { ...kamiGen5.segmentation, overlap: 'block' } }
+    const migrated = loadSettings(v1)
+    expect(migrated.version).toBe(SETTINGS_VERSION)
+    expect(migrated.segmentation.overlap).toBe('clip')
+    expect(loadSettings({ ...kamiGen5, version: 1 })).toEqual(loadSettings(kamiGen5))
+    expect(errors({ ...kamiGen5, segmentation: { ...kamiGen5.segmentation, overlap: 'block' } }).length).toBeGreaterThan(0)
   })
 })

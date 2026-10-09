@@ -31,7 +31,8 @@ saved Settings object; a **project** copies one at creation.
   grouping like `src/utils.py::_parse_filename`, ImageJ-style `to_uint8`, the
   thresholded-mean score, per-patient thresholds, and its GeoJSON format.
 - Changing the settings shape means bumping `SETTINGS_VERSION` and adding a
-  migration in `loadSettings()`.
+  step to `migrateSettings()` (`SettingsSchema` runs it, so project files
+  migrate too).
 
 ## Layout
 
@@ -78,7 +79,19 @@ image id. Pixel planes cross the MessagePort once per image.
 - Mask → outline (`maskOutline.ts`): the piece under the first + point,
   holes filled, Gaussian-smoothed by `settings.segmentation.smoothing` (px;
   0 = exact mask), traced at 0.5, simplified to ≤160 vertices by raising the
-  tolerance (never by thinning, which chops outlines).
+  tolerance (never by thinning, which chops outlines), then offset (≤1 px,
+  vertices clamped to the image) to enclose the piece's pixel count. A piece the smoothing would erase
+  (under half its area left) keeps its exact outline.
+- Overlap `clip`: one rule for every outline, a polygon difference against
+  the committed objects (`annotations/clip.ts`, `polyclip-ts`); the outline
+  being made or changed yields, and where it would cross a neighbour it runs
+  exactly along its edge. `segment` requests carry the image's outlines:
+  `maskToOutline` first removes their pixels from the mask (pixel-centre
+  rule, `annotations/raster.ts`, so the piece and its pixel count are the new
+  object's own), then cuts the finished outline out of them. A + point inside
+  an existing object is an error. The renderer applies the same cut to drawn
+  outlines, finished edits and on commit. Outlines also stay on the image:
+  drawn ones are clipped to it (`clipToImage`), drags stop at its border.
 - `onnxruntime-node` is a native addon: external in the core bundle
   (`vite.config.ts`), loaded with `createRequire`.
 - Coordinates: the viewer and stored files put pixel x at [x, x + 1); SAM and

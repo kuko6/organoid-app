@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { nearestEdge, translate } from '../../core/annotations/geometry'
+import { clampPoint, nearestEdge, translate, translateWithin, type ImageSize } from '../../core/annotations/geometry'
 import type { Point } from '../../core/annotations/types'
 import { claim, hasAltKey, isSecondaryButton, pointOf, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 
@@ -18,10 +18,13 @@ type Gesture = { shapeId: string; vertex: number | null; start: Point; before: P
  * - Option/Alt-click a vertex deletes it (never below three).
  *
  * Each finished gesture is one undo step; a cancelled one (window blur,
- * selection change) puts the outline back.
+ * selection change) puts the outline back. Dragged vertices stop at the
+ * image's border, and so does a moved outline.
  */
 export function useShapeEditing(args: {
   enabled: boolean
+  /** The open image's size. */
+  image: ImageSize | null
   shapes: readonly EditableShape[]
   selectedId: string | null
   onSelect: (id: string | null) => void
@@ -29,7 +32,7 @@ export function useShapeEditing(args: {
   onCommit: (id: string, before: Point[]) => void
   onRestore: (id: string, before: Point[]) => void
 }) {
-  const { enabled, shapes, selectedId, onSelect, onPreview, onCommit, onRestore } = args
+  const { enabled, image, shapes, selectedId, onSelect, onPreview, onCommit, onRestore } = args
   const gesture = useRef<Gesture | null>(null)
   const [dragging, setDragging] = useState(false)
   const [hover, setHover] = useState<'body' | 'vertex' | null>(null)
@@ -86,13 +89,13 @@ export function useShapeEditing(args: {
 
   const onDrag = (info: PointerInfo, event: InteractionEvent) => {
     const current = gesture.current
-    const point = pointOf(info)
-    if (!current || !point) return false
+    const pointer = pointOf(info)
+    if (!current || !pointer) return false
     claim(event)
     const points =
       current.vertex === null
-        ? translate(current.before, point[0] - current.start[0], point[1] - current.start[1])
-        : current.before.map((original, index): Point => (index === current.vertex ? point : original))
+        ? moveShape(current.before, pointer[0] - current.start[0], pointer[1] - current.start[1], image)
+        : current.before.map((original, index): Point => (index === current.vertex ? onImage(pointer, image) : original))
     onPreview(current.shapeId, points)
     return true
   }
@@ -179,3 +182,8 @@ export function useShapeEditing(args: {
     onDragEnd,
   }
 }
+
+const onImage = (point: Point, image: ImageSize | null): Point => (image ? clampPoint(point, image) : point)
+
+const moveShape = (points: readonly Point[], dx: number, dy: number, image: ImageSize | null): Point[] =>
+  image ? translateWithin(points, dx, dy, image) : translate(points, dx, dy)

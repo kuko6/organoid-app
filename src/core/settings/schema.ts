@@ -4,9 +4,10 @@ import { z } from 'zod'
 // in code. A template is a saved Settings object; a project copies one at
 // creation so later template edits never change finished projects.
 //
-// Bump SETTINGS_VERSION on any breaking change and add a migration in
-// loadSettings() so existing projects and shared template files keep opening.
-export const SETTINGS_VERSION = 1
+// Bump SETTINGS_VERSION on any breaking change and add a step to
+// migrateSettings() so existing projects and shared template files keep
+// opening.
+export const SETTINGS_VERSION = 2
 
 const regexString = z.string().refine(
   (source) => {
@@ -80,8 +81,8 @@ const SegmentationSchema = z.object({
   inputs: z.record(z.string(), z.string()),
   classes: z.array(z.string().min(1)).min(1).default(['Object']),
   // What happens when a new outline overlaps existing ones: clip it so earlier
-  // objects keep their pixels, allow the overlap, or refuse the commit.
-  overlap: z.enum(['clip', 'allow', 'block']).default('clip'),
+  // objects keep their pixels, or allow the overlap.
+  overlap: z.enum(['clip', 'allow']).default('clip'),
   // "key": prompts only collect until S (napari pattern); "prompt": run the
   // decoder after every prompt.
   segmentOn: z.enum(['key', 'prompt']).default('key'),
@@ -145,7 +146,7 @@ export function patternGroupNames(pattern: string): string[] {
 }
 
 /** Cross-field checks that a per-field schema cannot express. */
-export const SettingsSchema = SettingsShape.superRefine((settings, ctx) => {
+const CurrentSettingsSchema = SettingsShape.superRefine((settings, ctx) => {
   let groups: string[] = []
   try {
     groups = patternGroupNames(settings.inputs.pattern)
@@ -204,7 +205,37 @@ export function placeholders(template: string | undefined): string[] {
   return [...template.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1])
 }
 
+/**
+ * Settings of any supported version, migrated to the current one. Project
+ * files embed settings, so they validate through this too.
+ */
+export const SettingsSchema = z.preprocess(migrateSettings, CurrentSettingsSchema)
+
 /** Validate untrusted JSON (a project file or a shared template). */
 export function loadSettings(json: unknown): Settings {
   return SettingsSchema.parse(json)
+}
+
+/**
+ * Brings older settings up to SETTINGS_VERSION, one version at a time.
+ * Anything it doesn't recognise passes through for the schema to reject.
+ */
+function migrateSettings(json: unknown): unknown {
+  if (!isRecord(json)) return json
+  let settings = json
+  if (settings.version === 1) {
+    // 2 removed the overlap rule "block" (never enforced); "clip" also keeps objects apart.
+    const { segmentation } = settings
+    settings = {
+      ...settings,
+      version: 2,
+      segmentation:
+        isRecord(segmentation) && segmentation.overlap === 'block' ? { ...segmentation, overlap: 'clip' } : segmentation,
+    }
+  }
+  return settings
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

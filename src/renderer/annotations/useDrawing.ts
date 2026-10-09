@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { distance, prepareFreehand, preparePolygon } from '../../core/annotations/geometry'
+import { clipToImage, distance, prepareFreehand, preparePolygon, type ImageSize } from '../../core/annotations/geometry'
 import type { Point } from '../../core/annotations/types'
 import {
   claim,
@@ -29,15 +29,19 @@ const DOUBLE_CLICK_SCREEN_DISTANCE = 6
  *   point finishes; Backspace removes the last point; Esc cancels.
  *
  * Changing the tool or `resetKey` (the image) cancels an unfinished outline.
+ * Strokes and points may go off the image; the finished outline is clipped
+ * to it.
  */
 export function useDrawing(args: {
   tool: DrawingTool | null
   /** Space is held: pointer input belongs to panning. */
   panning: boolean
   resetKey: unknown
+  /** The open image's size. */
+  image: ImageSize | null
   onFinish: (points: Point[], tool: DrawingTool) => void
 }) {
-  const { tool, panning, resetKey, onFinish } = args
+  const { tool, panning, resetKey, image, onFinish } = args
   // The authoritative outline lives in a ref: pointer events arrive faster
   // than React should re-render, so the visible copy is published at most
   // once per animation frame.
@@ -101,12 +105,13 @@ export function useDrawing(args: {
 
   const finish = useCallback(
     (finishedTool: DrawingTool) => {
-      const outline = finishedTool === 'freehand' ? prepareFreehand(points.current) : preparePolygon(points.current)
+      const drawn = image ? clipToImage(points.current, image) : points.current
+      const outline = finishedTool === 'freehand' ? prepareFreehand(drawn) : preparePolygon(drawn)
       reset()
       if (outline) onFinish(outline, finishedTool)
       return outline !== null
     },
-    [onFinish, reset],
+    [image, onFinish, reset],
   )
 
   // --- freehand ---------------------------------------------------------------

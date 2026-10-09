@@ -39,7 +39,7 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
     { id: 'edit.cancel', label: 'Cancel drawing, discard draft or deselect', keys: [{ code: 'Escape' }], run: actions.cancel },
     {
       id: 'edit.delete',
-      label: 'Remove last polygon point or delete selection',
+      label: 'Remove the last point or delete the selection',
       keys: [{ code: 'Backspace' }, { code: 'Delete' }],
       run: actions.removeLast,
     },

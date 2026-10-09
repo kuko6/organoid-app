@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "OME-TIFF multichannel",
   "description": "One .ome.tif per image; channel names come from the OME-XML.",
   "inputs": {

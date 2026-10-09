@@ -1,10 +1,13 @@
-import { polygonArea, simplifyOutline } from '../annotations/geometry'
+import { clipOutline } from '../annotations/clip'
+import { offsetToArea, polygonArea, simplifyOutline } from '../annotations/geometry'
+import { rasterise } from '../annotations/raster'
 import type { Point } from '../annotations/types'
 
-// Turns a model's binary mask into one editable outline: keep the connected
-// piece the user pointed at, fill its holes (the editor has one exterior
-// ring), optionally smooth it, trace its boundary and simplify it. Pure, so
-// it is unit-tested.
+// Turns a model's binary mask into one editable outline: drop pixels that
+// existing objects own, keep the connected piece the user pointed at, fill
+// its holes (the editor has one exterior ring), optionally smooth it, trace
+// its boundary, simplify it and give it back the mask's area. Pure, so it is
+// unit-tested.
 
 /** Row-major, 1 inside. */
 export type BinaryMask = { data: Uint8Array; width: number; height: number }
@@ -14,30 +17,75 @@ const OUTLINE_TOLERANCE = 1
 const OUTLINE_MAX_VERTICES = 160
 /** The traced level: halfway between outside (0) and inside (1). */
 const LEVEL = 0.5
+/**
+ * A smoothed outline must keep at least this share of the piece's pixels;
+ * otherwise the piece is narrower than the smoothing and keeps its exact
+ * outline instead of fading away.
+ */
+const MIN_SMOOTHED_SHARE = 0.5
+/** The area correction only makes up for sub-pixel losses (px). */
+const MAX_AREA_OFFSET = 1
+
+export type OutlineOptions = {
+  /** Gaussian sigma (px) applied to the piece before tracing; 0 follows the mask exactly. */
+  smoothing: number
+  /**
+   * Outlines of existing objects the result stays out of. Their pixels
+   * (pixel-centre rule) are removed from the mask first, so the piece and
+   * its pixel count are the new object's own. Smoothing and the area
+   * correction can still reach a little into them, so the finished outline
+   * is cut out of them, which lays it exactly along their edges. A piece
+   * enclosing an object still covers it (one ring has no holes).
+   */
+  avoid?: readonly (readonly Point[])[]
+}
 
 /**
  * The outline of the mask piece containing the first seed that hits it (or
  * of the largest piece), in viewer coordinates (pixel x spans [x, x + 1)).
- * `smoothing` is a Gaussian sigma in pixels applied to that piece before
- * tracing; 0 follows the mask exactly. Null for an empty mask.
+ * The outline encloses as many px² as the piece (holes filled) has pixels
+ * and stays on the image. Null for an empty mask.
  */
 export function maskToOutline(
   mask: BinaryMask,
   seeds: readonly Point[],
-  options: { smoothing: number } = { smoothing: 0 },
+  options: OutlineOptions = { smoothing: 0 },
 ): Point[] | null {
+  const avoid = options.avoid ?? []
+  const taken = avoid.length > 0 ? rasterise(avoid, mask.width, mask.height) : null
   const radius = kernelRadius(options.smoothing)
-  const piece = selectComponent(mask, seeds, radius + 1)
+  const piece = selectComponent(taken ? withoutTaken(mask, taken) : mask, seeds, radius + 1)
   if (!piece) return null
   fillHoles(piece)
-  const field = radius > 0 ? gaussianBlur(piece, options.smoothing) : Float32Array.from(piece.data)
-  const rings = traceIsolines({ ...piece, data: field })
-  // Blurring can pinch a thin bridge into two loops: keep the largest.
-  const outer = rings.reduce<Point[] | null>(
+  const pixels = piece.data.reduce((sum, value) => sum + value, 0)
+  const smoothed = radius > 0 ? largestRing(traceIsolines({ ...piece, data: gaussianBlur(piece, options.smoothing) })) : null
+  const outer =
+    smoothed && polygonArea(smoothed) >= MIN_SMOOTHED_SHARE * pixels
+      ? smoothed
+      : largestRing(traceIsolines({ ...piece, data: Float32Array.from(piece.data) }))
+  const simplified = outer && simplifyOutline(outer, { tolerance: OUTLINE_TOLERANCE, maxVertices: OUTLINE_MAX_VERTICES })
+  if (!simplified) return null
+  // Simplifying cuts chords inside curves, smoothing rounds corners off, and
+  // even the exact trace cuts pixel corners: together 1-2% of a small
+  // object. Measurements rasterise the outline, so it gets the mask's area
+  // back, without leaving the image (the mask covers the whole image).
+  const grown = offsetToArea(simplified, pixels, MAX_AREA_OFFSET, mask)
+  return avoid.length > 0 ? clipOutline(grown, avoid) : grown
+}
+
+/** A copy of the mask without the taken pixels. */
+function withoutTaken(mask: BinaryMask, taken: Uint8Array): BinaryMask {
+  const data = Uint8Array.from(mask.data)
+  for (let index = 0; index < data.length; index++) if (taken[index]) data[index] = 0
+  return { ...mask, data }
+}
+
+/** Blurring can pinch a thin bridge into two loops: keep the largest. */
+function largestRing(rings: Point[][]): Point[] | null {
+  return rings.reduce<Point[] | null>(
     (best, ring) => (best === null || polygonArea(ring) > polygonArea(best) ? ring : best),
     null,
   )
-  return outer && simplifyOutline(outer, { tolerance: OUTLINE_TOLERANCE, maxVertices: OUTLINE_MAX_VERTICES })
 }
 
 /**

@@ -99,12 +99,20 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
   const annotationDocument = ready?.document ?? null
   const objectClass = file.settings.segmentation.classes[0]
   const [tool, setTool] = useState<AnnotationTool>('edit')
+  const width = image?.width
+  const height = image?.height
+  const imageSize = useMemo(
+    () => (width !== undefined && height !== undefined ? { width, height } : null),
+    [width, height],
+  )
   const tools = useAnnotationTools({
     document: annotationDocument,
     state: ready?.state ?? null,
     tool,
     imageKey: selectedId,
+    image: imageSize,
     objectClass,
+    overlap: file.settings.segmentation.overlap,
   })
 
   // The model sees the channels the settings map to its inputs; the dock
@@ -123,6 +131,8 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     nextImageId: neighbour(order, selectedId, 1)?.id ?? null,
     active: tool === 'prompt',
     prompts: tools.prompts,
+    objects: ready?.state?.objects ?? [],
+    objectsRevision: ready?.state?.revision ?? 0,
     inputs: modelInputs,
     promptEdits: tools.promptEdits,
     hasPromptDraft: ready?.state?.draft?.source === 'prompt',

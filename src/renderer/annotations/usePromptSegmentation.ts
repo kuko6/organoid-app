@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Point } from '../../core/annotations/types'
+import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { SegmentationInputs } from '../../core/protocol'
 import { hasPrompts, type Prompts } from '../../core/segmentation/prompts'
 import { callCore, errorText } from '../coreClient'
@@ -22,6 +22,10 @@ export function usePromptSegmentation(args: {
   /** The Click tool is selected. */
   active: boolean
   prompts: Prompts
+  /** The image's committed outlines; the core keeps new outlines out of them when the overlap rule says so. */
+  objects: readonly AnnotationObject[]
+  /** Moves whenever the committed objects change (not during drags). */
+  objectsRevision: number
   /** Which channel feeds each model input. */
   inputs: SegmentationInputs
   segmentOn: 'key' | 'prompt'
@@ -33,7 +37,7 @@ export function usePromptSegmentation(args: {
   hasPromptDraft: boolean
   onResult: (points: Point[], prompts: Prompts) => void
 }) {
-  const { projectDir, imageId, nextImageId, active, prompts, segmentOn } = args
+  const { projectDir, imageId, nextImageId, active, prompts, segmentOn, objectsRevision } = args
   const [running, setRunning] = useState(0)
   const [error, setError] = useState<string | null>(null)
   /** Set when the outline couldn't honour every point (the closest one is shown). */
@@ -46,6 +50,8 @@ export function usePromptSegmentation(args: {
   latestInputs.current = inputsKey
   const onResult = useRef(args.onResult)
   onResult.current = args.onResult
+  const latestObjects = useRef(args.objects)
+  latestObjects.current = args.objects
 
   useEffect(() => {
     setError(null)
@@ -66,7 +72,8 @@ export function usePromptSegmentation(args: {
     if (!imageId || !hasPrompts(asked)) return false
     const current = () => latestPrompts.current === asked && latestInputs.current === askedInputs
     setRunning((count) => count + 1)
-    callCore('segment', { projectDir, imageId, inputs: JSON.parse(askedInputs), prompts: asked })
+    const objects = latestObjects.current.map((object) => object.points)
+    callCore('segment', { projectDir, imageId, inputs: JSON.parse(askedInputs), prompts: asked, objects })
       .then(
         (result) => {
           if (!current()) return
@@ -93,10 +100,13 @@ export function usePromptSegmentation(args: {
     if (promptEdits > 0 && active && segmentOn === 'key' && hasPromptDraft.current) segment()
   }, [promptEdits, active, segmentOn, segment])
 
-  // Segmenting on every prompt also reruns when the input channel changes.
+  // Segmenting on every prompt also reruns when the input channel changes,
+  // and when objects change (a moved or deleted neighbour frees space), in
+  // whichever tool. Not on just returning to the Click tool: nothing the
+  // answer depends on changed, and it would undo hand edits to the draft.
   useEffect(() => {
-    if (segmentOn === 'prompt' && active) segment()
-  }, [segmentOn, active, prompts, inputsKey, segment])
+    if (segmentOn === 'prompt') segment()
+  }, [segmentOn, prompts, inputsKey, objectsRevision, segment])
 
   return {
     segment,

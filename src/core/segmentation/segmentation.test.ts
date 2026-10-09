@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pointInPolygon, polygonArea } from '../annotations/geometry'
+import { rasterise as rasteriseRings } from '../annotations/raster'
 import type { Point } from '../annotations/types'
 import { fillHoles, maskToOutline, selectComponent, traceIsolines, type BinaryMask } from './maskOutline'
 import { candidateOrder, chooseMask, decoderPoints, roundHalfEven, validatePrompts } from './samPrompts'
@@ -119,6 +120,44 @@ describe('mask outlines', () => {
     expect(maskToOutline({ data: new Uint8Array(4), width: 2, height: 2 }, [])).toBeNull()
   })
 
+  it('encloses as many px² as the mask has pixels, smoothed or not, small or large', () => {
+    for (const radius of [6, 10, 20]) {
+      const size = 2 * radius + 20
+      const centre = size / 2
+      const data = new Uint8Array(size * size)
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if ((x - centre) ** 2 + (y - centre) ** 2 <= radius ** 2) data[y * size + x] = 1
+      const pixels = data.reduce((sum, value) => sum + value, 0)
+      for (const smoothing of [0, 2]) {
+        const outline = maskToOutline({ data, width: size, height: size }, [[centre + 0.5, centre + 0.5]], { smoothing })!
+        expect(Math.abs(polygonArea(outline) - pixels) / pixels).toBeLessThan(0.005)
+      }
+    }
+  })
+
+  it('stays on the image where the mask touches its edges, keeping the area', () => {
+    // A disc cut off by the top and left sides, corner included.
+    const size = 60
+    const data = new Uint8Array(size * size)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if ((x - 4) ** 2 + (y - 6) ** 2 <= 20 ** 2) data[y * size + x] = 1
+    const pixels = data.reduce((sum, value) => sum + value, 0)
+    for (const smoothing of [0, 2]) {
+      const outline = maskToOutline({ data, width: size, height: size }, [[10.5, 10.5]], { smoothing })!
+      expect(outline.every(([x, y]) => x >= 0 && y >= 0 && x <= size && y <= size)).toBe(true)
+      expect(Math.abs(polygonArea(outline) - pixels) / pixels).toBeLessThan(0.005)
+    }
+  })
+
+  it('keeps a piece narrower than the smoothing instead of losing it', () => {
+    // Two pixels wide: a sigma-2 blur never reaches 0.5 inside it.
+    const width = 50
+    const height = 10
+    const data = new Uint8Array(width * height)
+    for (let y = 4; y < 6; y++) for (let x = 5; x < 45; x++) data[y * width + x] = 1
+    const outline = maskToOutline({ data, width, height }, [[20.5, 4.5]], { smoothing: 2 })!
+    expect(outline).not.toBeNull()
+    expect(Math.abs(polygonArea(outline) - 80) / 80).toBeLessThan(0.01)
+  })
+
   it('smooths a ragged mask into a cleaner outline of the same object', () => {
     // A disc of radius 40 with 3-pixel bumps every few degrees, like nuclei on
     // an organoid's edge.
@@ -138,6 +177,47 @@ describe('mask outlines', () => {
     expect(Math.abs(polygonArea(smooth) - polygonArea(raw)) / polygonArea(raw)).toBeLessThan(0.1)
     const centre = smooth.reduce(([sx, sy], [x, y]) => [sx + x / smooth.length, sy + y / smooth.length], [0, 0])
     expect(Math.hypot(centre[0] - 60.5, centre[1] - 60.5)).toBeLessThan(1.5)
+  })
+
+  it('stays out of pixels existing objects own', () => {
+    // A new disc overlapping an existing object's outline by a third.
+    const size = 100
+    const existing: Point[] = Array.from({ length: 48 }, (_, index) => {
+      const angle = (index / 48) * 2 * Math.PI
+      return [35 + 20 * Math.cos(angle), 50 + 20 * Math.sin(angle)]
+    })
+    const taken = rasteriseRings([existing], size, size)
+    const data = new Uint8Array(size * size)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if ((x - 62) ** 2 + (y - 50) ** 2 <= 400) data[y * size + x] = 1
+    const free = data.reduce((sum, value, index) => sum + (value && !taken[index] ? 1 : 0), 0)
+    for (const smoothing of [0, 2]) {
+      const outline = maskToOutline({ data, width: size, height: size }, [[70.5, 50.5]], { smoothing, avoid: [existing] })!
+      const pixels = rasteriseRings([outline], size, size)
+      const shared = pixels.reduce((sum, value, index) => sum + (value && taken[index] ? 1 : 0), 0)
+      expect(shared).toBe(0)
+      expect(Math.abs(polygonArea(outline) - free) / free).toBeLessThan(0.03)
+    }
+  })
+
+  it('runs straight along a neighbour\'s diagonal edge instead of tracing its pixel steps', () => {
+    // The existing object is everything above a line of slope 0.56; its
+    // pixels form a staircase the new outline mustn't copy.
+    const size = 100
+    const line = (x: number) => 20 + 0.56 * x
+    const existing: Point[] = [[0, 0], [size, 0], [size, line(size)], [0, line(0)]]
+    const taken = rasteriseRings([existing], size, size)
+    const data = new Uint8Array(size * size)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if ((x - 50) ** 2 + (y - 60) ** 2 <= 30 ** 2) data[y * size + x] = 1
+    for (const smoothing of [0, 2]) {
+      const outline = maskToOutline({ data, width: size, height: size }, [[50.5, 75.5]], { smoothing, avoid: [existing] })!
+      const pixels = rasteriseRings([outline], size, size)
+      expect(pixels.some((value, index) => value === 1 && taken[index] === 1)).toBe(false)
+      // About 55 px of shared edge: a straight run needs a few vertices, steps need dozens.
+      const alongSeam = outline.filter(([x, y]) => Math.abs(y - line(x)) < 2)
+      expect(alongSeam.length).toBeLessThanOrEqual(6)
+      // Never past the neighbour's edge: where it would cross, it is cut along it.
+      expect(outline.every(([x, y]) => y > line(x) - 1e-6)).toBe(true)
+    }
   })
 
   it('keeps big outlines within budget by simplifying, not thinning', () => {

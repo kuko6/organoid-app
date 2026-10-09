@@ -31,9 +31,13 @@ export type CoreMethods = {
    * so the first prompt answers quickly. Errors repeat on `segment`.
    */
   prepareSegmentation: { params: { projectDir: string; imageId: string; inputs: SegmentationInputs }; result: null }
-  /** An outline for the prompts (viewer coordinates), from the project's model. */
+  /**
+   * An outline for the prompts (viewer coordinates), from the project's
+   * model. `objects` are the image's committed outlines: with the overlap
+   * rule "clip" the new outline stays out of them.
+   */
   segment: {
-    params: { projectDir: string; imageId: string; inputs: SegmentationInputs; prompts: Prompts }
+    params: { projectDir: string; imageId: string; inputs: SegmentationInputs; prompts: Prompts; objects: Point[][] }
     /** `ignoredPoints`: prompts the outline doesn't honour (the closest outline is returned). */
     result: { points: Point[]; score: number; ignoredPoints: number }
   }

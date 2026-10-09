@@ -21,7 +21,8 @@ const COORDINATE_SCALE = 10 ** COORDINATE_DECIMALS
 
 const round = (value: number) => Math.round(value * COORDINATE_SCALE) / COORDINATE_SCALE
 
-function roundPoint([x, y]: Point): Point {
+/** Coordinates as files store them. */
+export function roundPoint([x, y]: Point): Point {
   return [round(x), round(y)]
 }
 

@@ -10,11 +10,13 @@ import { hexToRgb } from '../color'
 import { useKeyboardCommands } from '../commands'
 import { callCore } from '../coreClient'
 import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewer/ImageViewer'
+import type { ExportSummary } from './projectExport'
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
 import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
+import { useProjectExport } from './useProjectExport'
 import { useLoadedImage } from './useLoadedImage'
 import { useProjectFile } from './useProjectFile'
 import { workspaceCommands } from './workspaceCommands'
@@ -87,6 +89,7 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
 
   // --- annotations ----------------------------------------------------------
 
+  const projectExport = useProjectExport(projectDir)
   const { sessions, counts, saveError: annotationSaveError } = useAnnotationSessions(
     projectDir,
     images,
@@ -99,12 +102,20 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
   const annotationDocument = ready?.document ?? null
   const objectClass = file.settings.segmentation.classes[0]
   const [tool, setTool] = useState<AnnotationTool>('edit')
+  const width = image?.width
+  const height = image?.height
+  const imageSize = useMemo(
+    () => (width !== undefined && height !== undefined ? { width, height } : null),
+    [width, height],
+  )
   const tools = useAnnotationTools({
     document: annotationDocument,
     state: ready?.state ?? null,
     tool,
     imageKey: selectedId,
+    image: imageSize,
     objectClass,
+    overlap: file.settings.segmentation.overlap,
   })
 
   // The model sees the channels the settings map to its inputs; the dock
@@ -123,6 +134,8 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     nextImageId: neighbour(order, selectedId, 1)?.id ?? null,
     active: tool === 'prompt',
     prompts: tools.prompts,
+    objects: ready?.state?.objects ?? [],
+    objectsRevision: ready?.state?.revision ?? 0,
     inputs: modelInputs,
     promptEdits: tools.promptEdits,
     hasPromptDraft: ready?.state?.draft?.source === 'prompt',
@@ -160,6 +173,10 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       finishPolygon: tools.finishPolygon,
       undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
       redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
+      exportAll: projectExport.exportAll,
+      exportImage: () => {
+        if (selectedId) projectExport.exportImage(selectedId)
+      },
     }),
   )
 
@@ -183,6 +200,14 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         {selected && <ImageFields fields={selected.fields} />}
         <span className="spacer" />
         {problem && <span className="error">Not saved: {problem}</span>}
+        <ExportStatus {...projectExport} />
+        <button
+          title="Export annotations and measurements (⌘E; this image only: ⇧⌘E)"
+          disabled={projectExport.busy}
+          onClick={projectExport.exportAll}
+        >
+          Export…
+        </button>
         <span className="muted">
           {done} / {images.length} done
         </span>
@@ -234,6 +259,23 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         )}
       </section>
     </main>
+  )
+}
+
+function ExportStatus(props: { busy: boolean; summary: ExportSummary | null; error: string | null }) {
+  if (props.busy) return <span className="muted">Exporting…</span>
+  if (props.error) return <span className="error">Export failed: {props.error}</span>
+  if (!props.summary) return null
+  return (
+    <span className="muted" title={props.summary.warnings.join('\n')}>
+      {props.summary.text}
+      {props.summary.warnings.map((warning) => (
+        <span key={warning} className="error">
+          {' '}
+          · {warning}
+        </span>
+      ))}
+    </span>
   )
 }
 

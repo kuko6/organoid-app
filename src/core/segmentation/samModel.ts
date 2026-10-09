@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import type { InferenceSession, Tensor } from 'onnxruntime-node'
+import { pointInPolygon } from '../annotations/geometry'
 import type { Point } from '../annotations/types'
 import type { PixelArray } from '../images/types'
 import { maskToOutline } from './maskOutline'
@@ -20,6 +21,13 @@ type Size = { width: number; height: number }
 
 /** An image as the model encoded it: what every prompt on that image reuses. */
 export type Embedding = { features: Tensor; original: Size; input: Size }
+
+export type SegmentOptions = {
+  /** Gaussian sigma (image px) for the mask before tracing; 0 follows the mask. */
+  smoothing: number
+  /** Outlines the result must stay out of (empty to allow overlap). */
+  avoid: readonly Point[][]
+}
 
 export type SegmentResult = {
   points: Point[]
@@ -72,12 +80,14 @@ export class SamModel {
     return { features: outputs.image_embeddings, original, input: inputSize }
   }
 
-  /**
-   * Runs the prompt decoder and turns the chosen mask into an outline,
-   * smoothed by `smoothing` (Gaussian sigma, image px; 0 follows the mask).
-   */
-  async segment(embedding: Embedding, prompts: Prompts, smoothing: number): Promise<SegmentResult> {
+  /** Runs the prompt decoder and turns the chosen mask into an outline. */
+  async segment(embedding: Embedding, prompts: Prompts, options: SegmentOptions): Promise<SegmentResult> {
     validatePrompts(prompts, embedding.original)
+    const seeds = prompts.points.filter((point) => point.positive).map((point): Point => [point.x, point.y])
+    // The outline can't include a + point that another object owns.
+    if (options.avoid.some((ring) => seeds.some((seed) => pointInPolygon(seed, ring)))) {
+      throw new Error('A + point is inside an existing object. Move it, or delete that object first.')
+    }
     const { Tensor } = loadOrt()
     const { width, height } = embedding.original
     const points = decoderPoints(prompts, embedding.original, embedding.input)
@@ -100,8 +110,10 @@ export class SamModel {
       points: prompts.points,
     })
 
-    const seeds = prompts.points.filter((point) => point.positive).map((point): Point => [point.x, point.y])
-    const outline = maskToOutline(binaryMask(masks, token, maskThreshold, width, height), seeds, { smoothing })
+    const outline = maskToOutline(binaryMask(masks, token, maskThreshold, width, height), seeds, {
+      smoothing: options.smoothing,
+      avoid: options.avoid,
+    })
     if (!outline) throw new Error('The model found nothing there.')
     return { points: outline, score: scores[token], ignoredPoints: disagreements }
   }

@@ -8,11 +8,16 @@ export const ANNOTATIONS_FOLDER = 'annotations'
 const EXTENSION = '.geojson'
 
 /**
- * File name for an image's annotations. Image names come from the settings'
+ * An image's name as a file name stem. Image names come from the settings'
  * name template, so characters no file system accepts are replaced.
  */
+export function imageFileStem(imageName: string): string {
+  return imageName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+}
+
+/** File name for an image's annotations. */
 export function annotationFileName(imageName: string): string {
-  return `${imageName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')}${EXTENSION}`
+  return `${imageFileStem(imageName)}${EXTENSION}`
 }
 
 /**

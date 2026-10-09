@@ -19,6 +19,8 @@ export type WorkspaceActions = {
   finishPolygon: () => boolean
   undo: () => boolean
   redo: () => boolean
+  exportAll: () => void
+  exportImage: () => void
 }
 
 /** The workspace keymap, as data (see commands.ts). */
@@ -39,7 +41,7 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
     { id: 'edit.cancel', label: 'Cancel drawing, discard draft or deselect', keys: [{ code: 'Escape' }], run: actions.cancel },
     {
       id: 'edit.delete',
-      label: 'Remove last polygon point or delete selection',
+      label: 'Remove the last point or delete the selection',
       keys: [{ code: 'Backspace' }, { code: 'Delete' }],
       run: actions.removeLast,
     },
@@ -61,6 +63,13 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
         { code: 'KeyY', mod: true },
       ],
       run: actions.redo,
+    },
+    { id: 'export.project', label: 'Export annotations and measurements…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
+    {
+      id: 'export.image',
+      label: 'Export this image…',
+      keys: [{ code: 'KeyE', mod: true, shift: true }],
+      run: actions.exportImage,
     },
   ]
 }

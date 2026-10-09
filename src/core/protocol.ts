@@ -3,10 +3,11 @@ import type { Point } from './annotations/types'
 import type { LoadedImage } from './images/types'
 import type { Prompts } from './segmentation/prompts'
 import type { ProjectFile } from './project/projectFile'
+import type { ProjectExport } from './project/projectExport'
 import type { OpenedProject, ProjectPatch } from './project/projectStore'
 import type { RecentProject } from './project/recents'
 
-export type { OpenedProject, ProjectPatch }
+export type { OpenedProject, ProjectExport, ProjectPatch }
 
 // Request/response contract between the renderer and the core utility process,
 // carried over a MessagePort. Keeping it in one typed table means a future
@@ -31,9 +32,13 @@ export type CoreMethods = {
    * so the first prompt answers quickly. Errors repeat on `segment`.
    */
   prepareSegmentation: { params: { projectDir: string; imageId: string; inputs: SegmentationInputs }; result: null }
-  /** An outline for the prompts (viewer coordinates), from the project's model. */
+  /**
+   * An outline for the prompts (viewer coordinates), from the project's
+   * model. `objects` are the image's committed outlines: with the overlap
+   * rule "clip" the new outline stays out of them.
+   */
   segment: {
-    params: { projectDir: string; imageId: string; inputs: SegmentationInputs; prompts: Prompts }
+    params: { projectDir: string; imageId: string; inputs: SegmentationInputs; prompts: Prompts; objects: Point[][] }
     /** `ignoredPoints`: prompts the outline doesn't honour (the closest outline is returned). */
     result: { points: Point[]; score: number; ignoredPoints: number }
   }
@@ -43,6 +48,16 @@ export type CoreMethods = {
   saveAnnotations: {
     params: { projectDir: string; imageId: string; objects: AnnotationObject[] }
     result: null
+  }
+  /**
+   * Exports into a new folder inside `parent` (chosen in a dialog): clean
+   * annotation GeoJSON for other tools plus the measurement tables (CSV and
+   * workbook), for `imageIds`, or with null for every image with objects or
+   * marked done.
+   */
+  exportProject: {
+    params: { projectDir: string; parent: string; imageIds: string[] | null }
+    result: ProjectExport
   }
   listRecent: { params: Record<string, never>; result: RecentProject[] }
   forgetRecent: { params: { projectDir: string }; result: null }

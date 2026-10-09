@@ -1,6 +1,7 @@
 // API exposed by electron/preload.ts.
 interface Window {
   organoid: {
-    chooseFolder(title: string): Promise<string | null>
+    /** Opens in `defaultPath` when given. */
+    chooseFolder(title: string, defaultPath?: string): Promise<string | null>
   }
 }

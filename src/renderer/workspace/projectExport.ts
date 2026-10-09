@@ -1,0 +1,27 @@
+import type { ProjectExport } from '../../core/protocol'
+
+/** Warnings beyond this many are counted, not listed. */
+const LISTED_WARNINGS = 3
+
+export type ExportSummary = { text: string; warnings: string[] }
+
+/** What an export did, for the top bar. Pure. */
+export function exportSummary(result: ProjectExport, folderName: string): ExportSummary {
+  if (result.images === 0) {
+    return { text: 'Nothing to export: no image has objects or is marked done.', warnings: [] }
+  }
+  const images = `${result.images} ${result.images === 1 ? 'image' : 'images'}`
+  const objects = `${result.objects} ${result.objects === 1 ? 'object' : 'objects'}`
+  const warnings = [
+    // Other tools take every exported file as a finished review.
+    ...(result.notDone.length > 0 ? [`Not marked done: ${listed(result.notDone)}`] : []),
+    ...(result.problems.length > 0 ? [`if-analysis will refuse: ${listed(result.problems)}`] : []),
+    ...result.warnings,
+  ]
+  return { text: `Exported ${images} (${objects}) to ${folderName}`, warnings }
+}
+
+function listed(items: readonly string[]): string {
+  const shown = items.slice(0, LISTED_WARNINGS).join(', ')
+  return items.length > LISTED_WARNINGS ? `${shown} and ${items.length - LISTED_WARNINGS} more` : shown
+}

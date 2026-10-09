@@ -80,6 +80,12 @@ export class ProjectStore {
     await this.files(project.projectDir).write(image.name, objects)
   }
 
+  /** An open project's file and images, in grouping order. */
+  overview(projectDir: string): { projectDir: string; file: ProjectFile; images: GroupedImage[] } {
+    const project = this.get(projectDir)
+    return { projectDir: project.projectDir, file: project.file, images: [...project.images.values()] }
+  }
+
   /** Applies a patch, validates the result and saves it atomically. */
   async update(projectDir: string, patch: ProjectPatch): Promise<ProjectFile> {
     const project = this.get(projectDir)

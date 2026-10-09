@@ -110,4 +110,5 @@ describe('project store', () => {
     expect(() => store.image(projectDir, 'missing')).toThrow(/no longer part/)
     await expect(store.update(path.join(root, 'other'), {})).rejects.toThrow(/Open the project/)
   })
+
 })

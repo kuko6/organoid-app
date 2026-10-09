@@ -1,8 +1,10 @@
 import { z } from 'zod'
-import { AnnotationObjectSchema } from '../annotations/types'
+import { AnnotationObjectSchema, PointSchema } from '../annotations/types'
 import { scanFolder } from '../grouping/scanFolder'
 import { loadImage } from '../images/loadImage'
 import type { LoadedImage } from '../images/types'
+import { ProjectMeasurements } from '../measurement/projectMeasurements'
+import { exportProject } from '../project/projectExport'
 import { createProject } from '../project/projectFile'
 import type { ProjectStore } from '../project/projectStore'
 import type { RecentProjects } from '../project/recents'
@@ -14,6 +16,7 @@ import { PromiseCache } from '../util/promiseCache'
 import type { FolderAccess } from './folderAccess'
 
 const SegmentationInputsSchema = z.record(z.string(), z.string())
+const OutlinesSchema = z.array(z.array(PointSchema))
 
 /** Decoded images kept in the core for segmentation (and repeated loads): ~30 MB each. */
 const IMAGE_CACHE_SIZE = 2
@@ -36,10 +39,11 @@ export function createHandlers(deps: {
     const { dataRoot, image, settings } = projects.image(projectDir, imageId)
     return images.get(`${dataRoot}\n${imageId}`, () => loadImage(dataRoot, image, settings.channels))
   }
+  const measurements = new ProjectMeasurements(projects, decodedImage)
 
   /** The image as the project's model sees it, with channels mapped to model slots. */
   async function segmentationImage(projectDir: string, imageId: string, inputs: Record<string, string>) {
-    const { model, smoothing } = projects.image(projectDir, imageId).settings.segmentation
+    const { model, smoothing, overlap } = projects.image(projectDir, imageId).settings.segmentation
     const image = await decodedImage(projectDir, imageId)
     const request: SegmentationImage = {
       key: `${projectDir}\n${imageId}\n${JSON.stringify(inputs)}`,
@@ -54,7 +58,7 @@ export function createHandlers(deps: {
           return channel.data
         }),
     }
-    return { model, smoothing, request }
+    return { model, smoothing, overlap, request }
   }
 
   async function openProject(projectDir: string) {
@@ -97,9 +101,15 @@ export function createHandlers(deps: {
       await segmenter.prepare(model, request)
       return null
     },
-    async segment({ projectDir, imageId, inputs, prompts }) {
-      const { model, smoothing, request } = await segmentationImage(projectDir, imageId, SegmentationInputsSchema.parse(inputs))
-      return segmenter.segment(model, request, PromptsSchema.parse(prompts), { smoothing })
+    async segment({ projectDir, imageId, inputs, prompts, objects }) {
+      const { model, smoothing, overlap, request } = await segmentationImage(
+        projectDir,
+        imageId,
+        SegmentationInputsSchema.parse(inputs),
+      )
+      // Only "clip" shapes the outline; "allow" keeps the model's outline.
+      const avoid = overlap === 'clip' ? OutlinesSchema.parse(objects) : []
+      return segmenter.segment(model, request, PromptsSchema.parse(prompts), { smoothing, avoid })
     },
     async loadAnnotations({ projectDir, imageId }) {
       return projects.readAnnotations(projectDir, imageId)
@@ -107,7 +117,12 @@ export function createHandlers(deps: {
     async saveAnnotations({ projectDir, imageId, objects }) {
       // Objects come from the renderer: validate before they reach disk.
       await projects.writeAnnotations(projectDir, imageId, z.array(AnnotationObjectSchema).parse(objects))
+      measurements.scheduleRefresh(projectDir, imageId)
       return null
+    },
+    async exportProject({ projectDir, parent, imageIds }) {
+      const ids = imageIds === null ? null : z.array(z.string()).parse(imageIds)
+      return exportProject({ projects, measurements }, projectDir, await access.resolve(parent), ids)
     },
     async listRecent() {
       return recents.list()

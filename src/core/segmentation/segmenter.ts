@@ -2,7 +2,7 @@ import path from 'node:path'
 import type { PixelArray } from '../images/types'
 import { PromiseCache } from '../util/promiseCache'
 import type { Prompts } from './prompts'
-import { SamModel, type Embedding, type SegmentResult } from './samModel'
+import { SamModel, type Embedding, type SegmentOptions, type SegmentResult } from './samModel'
 
 /** Encoded images kept: the current one and the next, plus one to spare (~4 MB each). */
 const EMBEDDING_CACHE_SIZE = 3
@@ -38,10 +38,10 @@ export class Segmenter {
     modelName: string,
     image: SegmentationImage,
     prompts: Prompts,
-    options: { smoothing: number },
+    options: SegmentOptions,
   ): Promise<SegmentResult> {
     const model = await this.model(modelName)
-    return model.segment(await this.embedding(model, modelName, image), prompts, options.smoothing)
+    return model.segment(await this.embedding(model, modelName, image), prompts, options)
   }
 
   private model(name: string): Promise<SamModel> {

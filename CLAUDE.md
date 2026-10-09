@@ -31,7 +31,8 @@ saved Settings object; a **project** copies one at creation.
   grouping like `src/utils.py::_parse_filename`, ImageJ-style `to_uint8`, the
   thresholded-mean score, per-patient thresholds, and its GeoJSON format.
 - Changing the settings shape means bumping `SETTINGS_VERSION` and adding a
-  migration in `loadSettings()`.
+  step to `migrateSettings()` (`SettingsSchema` runs it, so project files
+  migrate too).
 
 ## Layout
 
@@ -43,6 +44,7 @@ src/core/          Node side; everything except process/ is pure or plain fs
   images/          TIFF decoding (readTiff), plane layout (OME/ImageJ), pixel helpers, loadImage
   annotations/     object type, polygon geometry, per-image GeoJSON files (if-analysis/QuPath shape)
   segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
+  measurement/     conversions, per-object histograms, metrics, export tables, measurements/ working files
   util/            shared helpers (PromiseCache), Node-free
   project/         project.json, recents, ProjectStore (open projects, serialised saves)
   process/         the utility process: bootstrap/transport, handlers, folder access
@@ -78,9 +80,52 @@ image id. Pixel planes cross the MessagePort once per image.
 - Mask → outline (`maskOutline.ts`): the piece under the first + point,
   holes filled, Gaussian-smoothed by `settings.segmentation.smoothing` (px;
   0 = exact mask), traced at 0.5, simplified to ≤160 vertices by raising the
-  tolerance (never by thinning, which chops outlines).
+  tolerance (never by thinning, which chops outlines), then offset (≤1 px,
+  vertices clamped to the image) to enclose the piece's pixel count. A piece the smoothing would erase
+  (under half its area left) keeps its exact outline.
+- Overlap `clip`: one rule for every outline, a polygon difference against
+  the committed objects (`annotations/clip.ts`, `polyclip-ts`); the outline
+  being made or changed yields, and where it would cross a neighbour it runs
+  exactly along its edge. `segment` requests carry the image's outlines:
+  `maskToOutline` first removes their pixels from the mask (pixel-centre
+  rule, `annotations/raster.ts`, so the piece and its pixel count are the new
+  object's own), then cuts the finished outline out of them. A + point inside
+  an existing object is an error. The renderer applies the same cut to drawn
+  outlines, finished edits and on commit. Outlines also stay on the image:
+  drawn ones are clipped to it (`clipToImage`), drags stop at its border.
 - `onnxruntime-node` is a native addon: external in the core bundle
   (`vite.config.ts`), loaded with `createRequire`.
+- Export (`project/projectExport.ts`): a new dated folder
+  (`export-<date>-<time>`) inside a chosen one, laid out like if-analysis'
+  output: `annotations/` (clean GeoJSON, `annotations/export.ts`),
+  `measurements.csv` and `measurements.xlsx`. Features and table rows number
+  objects by index order under the export's object column;
+  `settings.export.annotationCoordinates` picks `edges` (QuPath, the app) or
+  `centres` (if-analysis: shifted −0.5, then cut at 0). Problems if-analysis
+  would refuse (no pixels, shared pixels) and missing thresholds are reported.
+
+### Measurement
+
+- Each image has a working file `measurements/<image>.json`: per object and
+  measured channel (role `measure`) a histogram of converted values plus raw
+  sums, and the image's background (median raw value outside every object,
+  numpy's median). It is stamped with the outlines, conversion and channels
+  it was measured from; a stale or missing one is measured again. Saving
+  annotations refreshes it in the background once saves pause; it is measured
+  from the outlines read back from the saved file (0.01 px), exactly what the
+  export and if-analysis see.
+- `imagej-8bit` is if-analysis `to_uint8` with the same float64 operations in
+  the same order; the score (`thresholded_mean`) sums whole numbers and
+  divides once, as numpy does, so both match bit for bit.
+- Thresholds live in project.json `thresholds` (scope value → channel →
+  cutoff, `*` for global), in the measurement domain and inclusive. No UI yet.
+- Tables (`measurement/tables.ts`) are laid out by `settings.export`:
+  `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
+  and `summaries` (named sheets grouped `by` fields, weighted per object or
+  per image). Summaries carry fields constant within a group (a sample's
+  patient). Rows and groups sort like Python strings (`ROI10` < `ROI2`). The
+  CSV writes numbers like Python's csv module; the workbook (`write-excel-file`)
+  follows the notebook's `write_excel` (frozen header, widths 12-24).
 - Coordinates: the viewer and stored files put pixel x at [x, x + 1); SAM and
   skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
   outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).

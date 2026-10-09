@@ -41,7 +41,10 @@ export type AnnotationDocument = {
   /** Turns the draft into an object of `className`; returns it, or null without a draft. */
   commitDraft(className: string): AnnotationObject | null
   deleteObject(id: string): void
-  /** Live geometry while dragging; not recorded in history. */
+  /**
+   * Geometry not recorded in history: live drags, and an outline's final
+   * shape just before the gesture or commit that records it.
+   */
   previewPoints(id: string, points: Point[]): void
   /** Ends a gesture: records one history entry that undoes back to `before`. */
   commitPoints(id: string, before: Point[]): void

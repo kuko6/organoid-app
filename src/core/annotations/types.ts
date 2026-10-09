@@ -7,7 +7,7 @@ import { PromptsSchema } from '../segmentation/prompts'
 /** [x, y] in level-0 image pixels. */
 export type Point = [number, number]
 
-const PointSchema = z.tuple([z.number().finite(), z.number().finite()])
+export const PointSchema = z.tuple([z.number().finite(), z.number().finite()])
 
 export const ANNOTATION_SOURCES = ['freehand', 'polygon', 'prompt'] as const
 

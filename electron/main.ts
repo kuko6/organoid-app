@@ -75,11 +75,12 @@ function createWindow() {
 
 // Native folder picker. A folder chosen here is granted to the core, which
 // refuses to read anything the user did not pick (or open before).
-ipcMain.handle('dialog:chooseFolder', async (event, title: unknown) => {
+ipcMain.handle('dialog:chooseFolder', async (event, title: unknown, defaultPath: unknown) => {
   const owner = BrowserWindow.fromWebContents(event.sender)
   const options: Electron.OpenDialogOptions = {
     title: typeof title === 'string' ? title : 'Choose a folder',
     properties: ['openDirectory', 'createDirectory'],
+    ...(typeof defaultPath === 'string' ? { defaultPath } : {}),
   }
   const result = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options)
   if (result.canceled || result.filePaths.length === 0) return null

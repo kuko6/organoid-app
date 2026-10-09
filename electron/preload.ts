@@ -9,6 +9,6 @@ ipcRenderer.on('core-port', (event) => {
 })
 
 contextBridge.exposeInMainWorld('organoid', {
-  chooseFolder: (title: string): Promise<string | null> =>
-    ipcRenderer.invoke('dialog:chooseFolder', title),
+  chooseFolder: (title: string, defaultPath?: string): Promise<string | null> =>
+    ipcRenderer.invoke('dialog:chooseFolder', title, defaultPath),
 })

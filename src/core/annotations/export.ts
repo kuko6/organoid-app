@@ -27,16 +27,6 @@ export type ExportCollection = {
   }[]
 }
 
-/**
- * The folder one export creates, from its local start time (no colons:
- * Finder shows them as slashes), e.g. annotations-2026-10-09-143205.
- */
-export function exportFolderName(date: Date): string {
-  const two = (value: number) => String(value).padStart(2, '0')
-  const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
-  return `annotations-${day}-${two(date.getHours())}${two(date.getMinutes())}${two(date.getSeconds())}`
-}
-
 export function toExportCollection(objects: readonly AnnotationObject[], options: ExportOptions): ExportCollection {
   // Stored outlines put pixel x at [x, x + 1); centre coordinates put it at x.
   const shift = options.coordinates === 'centres' ? -0.5 : 0

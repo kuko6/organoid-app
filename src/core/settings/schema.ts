@@ -7,7 +7,7 @@ import { z } from 'zod'
 // Bump SETTINGS_VERSION on any breaking change and add a step to
 // migrateSettings() so existing projects and shared template files keep
 // opening.
-export const SETTINGS_VERSION = 2
+export const SETTINGS_VERSION = 3
 
 const regexString = z.string().refine(
   (source) => {
@@ -107,12 +107,33 @@ const MeasurementSchema = z.object({
   background: z.enum(['median-outside', 'none']).default('median-outside'),
 })
 
+/** The export's first sheet, the measurements table; summaries follow it. */
+export const MEASUREMENTS_SHEET = 'Measurements'
+
+const SummarySchema = z.object({
+  // Sheet name in the workbook (Excel: at most 31 characters, none of []:*?/\).
+  name: z
+    .string()
+    .min(1)
+    .max(31)
+    .regex(/^[^[\]:*?/\\]+$/, 'A sheet name cannot contain [ ] : * ? / \\'),
+  // Pattern fields the objects are grouped by, e.g. ["sample", "roi"].
+  by: z.array(z.string()).min(1),
+  // "object": every object counts once in a group's means. "image": each
+  // image's mean counts once, so images with many objects don't dominate.
+  weight: z.enum(['object', 'image']).default('object'),
+})
+
 const ExportSchema = z.object({
   // Column renames, e.g. { "thresholded_mean": "score" } so a template can
-  // keep the column names downstream notebooks already expect.
+  // keep the column names downstream notebooks already expect. Besides
+  // fields and metrics: object, channel, threshold, n_images, n_objects.
   columns: z.record(z.string(), z.string()).default({}),
-  // Each entry is one summary sheet grouped by these fields.
-  summaries: z.array(z.array(z.string())).default([]),
+  // Order of the measurements table's columns (names before renaming);
+  // unlisted ones follow in the default order.
+  columnOrder: z.array(z.string()).default([]),
+  // One workbook sheet each, after the measurements table.
+  summaries: z.array(SummarySchema).default([]),
   // Where exported annotation GeoJSON puts pixel (0, 0). "edges" (QuPath,
   // this app's own files): it spans [0, 1). "centres" (skimage.draw.polygon,
   // if-analysis): its centre is at 0. Optional with a default, so older
@@ -132,7 +153,7 @@ const SettingsShape = z.object({
   channels: z.array(ChannelSchema).min(1),
   segmentation: SegmentationSchema,
   measurement: MeasurementSchema,
-  export: ExportSchema.default({ columns: {}, summaries: [], annotationCoordinates: 'edges' }),
+  export: ExportSchema.default({ columns: {}, columnOrder: [], summaries: [], annotationCoordinates: 'edges' }),
   navigator: NavigatorSchema.default({}),
 })
 
@@ -195,10 +216,14 @@ const CurrentSettingsSchema = SettingsShape.superRefine((settings, ctx) => {
   if (groupBy !== undefined && !fields.includes(groupBy)) {
     issue(['navigator', 'groupBy'], `Pattern has no group named "${groupBy}"`)
   }
+  const sheets = [MEASUREMENTS_SHEET, ...settings.export.summaries.map((summary) => summary.name)]
   settings.export.summaries.forEach((summary, index) => {
-    for (const field of summary) {
+    if (sheets.indexOf(summary.name) !== index + 1) {
+      issue(['export', 'summaries', index, 'name'], `Another sheet is already called "${summary.name}"`)
+    }
+    for (const field of summary.by) {
       if (!fields.includes(field)) {
-        issue(['export', 'summaries', index], `Pattern has no group named "${field}"`)
+        issue(['export', 'summaries', index, 'by'], `Pattern has no group named "${field}"`)
       }
     }
   })
@@ -236,6 +261,23 @@ function migrateSettings(json: unknown): unknown {
       version: 2,
       segmentation:
         isRecord(segmentation) && segmentation.overlap === 'block' ? { ...segmentation, overlap: 'clip' } : segmentation,
+    }
+  }
+  if (settings.version === 2) {
+    // 3 turned each summary from a list of fields into a named sheet.
+    const { export: exported } = settings
+    const summaries = isRecord(exported) && Array.isArray(exported.summaries) ? exported.summaries : null
+    settings = {
+      ...settings,
+      version: 3,
+      export: summaries
+        ? {
+            ...(exported as Record<string, unknown>),
+            summaries: summaries.map((by: unknown) =>
+              Array.isArray(by) ? { name: `${by.join(', ')} summary`, by } : by,
+            ),
+          }
+        : exported,
     }
   }
   return settings

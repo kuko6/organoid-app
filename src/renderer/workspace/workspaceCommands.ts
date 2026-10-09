@@ -64,10 +64,10 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
       ],
       run: actions.redo,
     },
-    { id: 'export.annotations', label: 'Export annotations…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
+    { id: 'export.project', label: 'Export annotations and measurements…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
     {
-      id: 'export.imageAnnotations',
-      label: "Export this image's annotations…",
+      id: 'export.image',
+      label: 'Export this image…',
       keys: [{ code: 'KeyE', mod: true, shift: true }],
       run: actions.exportImage,
     },

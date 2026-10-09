@@ -3,6 +3,8 @@ import { AnnotationObjectSchema, PointSchema } from '../annotations/types'
 import { scanFolder } from '../grouping/scanFolder'
 import { loadImage } from '../images/loadImage'
 import type { LoadedImage } from '../images/types'
+import { ProjectMeasurements } from '../measurement/projectMeasurements'
+import { exportProject } from '../project/projectExport'
 import { createProject } from '../project/projectFile'
 import type { ProjectStore } from '../project/projectStore'
 import type { RecentProjects } from '../project/recents'
@@ -37,6 +39,7 @@ export function createHandlers(deps: {
     const { dataRoot, image, settings } = projects.image(projectDir, imageId)
     return images.get(`${dataRoot}\n${imageId}`, () => loadImage(dataRoot, image, settings.channels))
   }
+  const measurements = new ProjectMeasurements(projects, decodedImage)
 
   /** The image as the project's model sees it, with channels mapped to model slots. */
   async function segmentationImage(projectDir: string, imageId: string, inputs: Record<string, string>) {
@@ -114,11 +117,12 @@ export function createHandlers(deps: {
     async saveAnnotations({ projectDir, imageId, objects }) {
       // Objects come from the renderer: validate before they reach disk.
       await projects.writeAnnotations(projectDir, imageId, z.array(AnnotationObjectSchema).parse(objects))
+      measurements.scheduleRefresh(projectDir, imageId)
       return null
     },
-    async exportAnnotations({ projectDir, parent, imageIds }) {
+    async exportProject({ projectDir, parent, imageIds }) {
       const ids = imageIds === null ? null : z.array(z.string()).parse(imageIds)
-      return projects.exportAnnotations(projectDir, await access.resolve(parent), ids)
+      return exportProject({ projects, measurements }, projectDir, await access.resolve(parent), ids)
     },
     async listRecent() {
       return recents.list()

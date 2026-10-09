@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AnnotationFiles, annotationFileName } from './annotationFiles'
 import { clipOutline } from './clip'
-import { exportFolderName, exportProblems, toExportCollection } from './export'
+import { exportProblems, toExportCollection } from './export'
 import { fromFeatureCollection, roundPoint, toFeatureCollection } from './geojson'
 import {
   clampPoint,
@@ -239,10 +239,6 @@ describe('annotation export', () => {
       sample: 'A1',
       segmentation: 2,
     })
-  })
-
-  it('names each export folder by its local start time', () => {
-    expect(exportFolderName(new Date(2026, 9, 9, 14, 3, 5))).toBe('annotations-2026-10-09-140305')
   })
 
   it('reports what if-analysis would refuse', () => {

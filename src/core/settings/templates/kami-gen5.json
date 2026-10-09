@@ -1,13 +1,13 @@
 {
-  "version": 2,
+  "version": 3,
   "name": "Kami organoids (Gen5)",
   "description": "BioTek Gen5 single-channel TIFFs named like A1ROI1_..._[Confocal DAPI 405,442]_001.tif. Reproduces if-analysis: ImageJ-style 8-bit conversion, thresholded mean score, per-patient GFP/TRITC thresholds.",
   "inputs": {
     "matchOn": "filename",
     "extensions": [".tif", ".tiff"],
-    "pattern": "^(?<sample>(?<treatment>[A-Za-z]+)(?<patient>\\d+))ROI(?<roi>\\d+)(?<channel>.+?)(?:\\.tiff?)?$",
+    "pattern": "^(?<sample>(?<treatment>[A-Za-z]+)(?<patient>\\d+))(?<roi>ROI\\d+)(?<channel>.+?)(?:\\.tiff?)?$",
     "imageKey": ["sample", "roi"],
-    "imageName": "{sample}ROI{roi}",
+    "imageName": "{sample}{roi}",
     "header": "gen5"
   },
   "channels": [
@@ -25,13 +25,18 @@
   },
   "measurement": {
     "conversion": "imagej-8bit",
-    "metrics": ["area", "thresholded_mean", "mean_raw", "background_subtracted_mean"],
+    "metrics": ["thresholded_mean"],
     "thresholds": { "scope": "field", "field": "patient", "channels": ["GFP", "TRITC"] },
     "background": "median-outside"
   },
   "export": {
-    "columns": { "thresholded_mean": "score", "object": "segmentation" },
-    "summaries": [["sample", "roi"], ["sample"], ["patient", "treatment"]],
+    "columns": { "thresholded_mean": "score", "object": "organoid_id", "n_images": "n_roi", "n_objects": "n_organoids" },
+    "columnOrder": ["sample", "roi", "object", "channel", "thresholded_mean", "patient", "treatment", "threshold"],
+    "summaries": [
+      { "name": "ROI summary", "by": ["sample", "roi"] },
+      { "name": "Sample summary", "by": ["sample"] },
+      { "name": "Sample summary ROI-weighted", "by": ["sample"], "weight": "image" }
+    ],
     "annotationCoordinates": "centres"
   },
   "navigator": { "groupBy": "sample" }

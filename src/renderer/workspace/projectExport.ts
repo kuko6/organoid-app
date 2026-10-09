@@ -1,12 +1,12 @@
-import type { AnnotationExport } from '../../core/protocol'
+import type { ProjectExport } from '../../core/protocol'
 
 /** Warnings beyond this many are counted, not listed. */
 const LISTED_WARNINGS = 3
 
 export type ExportSummary = { text: string; warnings: string[] }
 
-/** What an annotation export did, for the top bar. Pure. */
-export function exportSummary(result: AnnotationExport, folderName: string): ExportSummary {
+/** What an export did, for the top bar. Pure. */
+export function exportSummary(result: ProjectExport, folderName: string): ExportSummary {
   if (result.images === 0) {
     return { text: 'Nothing to export: no image has objects or is marked done.', warnings: [] }
   }
@@ -16,6 +16,7 @@ export function exportSummary(result: AnnotationExport, folderName: string): Exp
     // Other tools take every exported file as a finished review.
     ...(result.notDone.length > 0 ? [`Not marked done: ${listed(result.notDone)}`] : []),
     ...(result.problems.length > 0 ? [`if-analysis will refuse: ${listed(result.problems)}`] : []),
+    ...result.warnings,
   ]
   return { text: `Exported ${images} (${objects}) to ${folderName}`, warnings }
 }

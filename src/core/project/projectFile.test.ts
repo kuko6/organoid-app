@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rename, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -111,46 +111,4 @@ describe('project store', () => {
     await expect(store.update(path.join(root, 'other'), {})).rejects.toThrow(/Open the project/)
   })
 
-  it('exports annotations of images with objects or marked done, for if-analysis', async () => {
-    const data = path.join(root, 'plate')
-    await mkdir(data)
-    for (const image of ['A1ROI1', 'A1ROI2', 'B1ROI1']) {
-      for (const channel of ['DAPI', 'GFP', 'TRITC']) await writeFile(path.join(data, `${image}_${channel}.tif`), '')
-    }
-    const projectDir = path.join(data, 'organoid-project')
-    await createProject({ projectDir, dataRoot: data, name: 'P', settings: BUILT_IN_TEMPLATES[0] })
-    const store = new ProjectStore()
-    const opened = await store.open(projectDir)
-    const id = (name: string) => opened.grouping!.images.find((image) => image.name === name)!.id
-    await store.writeAnnotations(projectDir, id('A1ROI1'), [
-      {
-        id: 'a',
-        index: 3,
-        class: 'Organoid',
-        source: 'polygon',
-        points: [[0, 0], [4, 0], [4, 4], [0, 4]],
-        createdAt: 'now',
-        updatedAt: 'now',
-      },
-    ])
-    await store.update(projectDir, { statuses: { A1ROI2: 'done' } })
-
-    const result = await store.exportAnnotations(projectDir, root, null)
-    const out = result.folder
-    expect(path.dirname(out)).toBe(root)
-    expect(path.basename(out)).toMatch(/^annotations-\d{4}-\d{2}-\d{2}-\d{6}$/)
-    expect(result).toMatchObject({ images: 2, objects: 1, notDone: ['A1ROI1'], problems: [] })
-    expect((await readdir(out)).sort()).toEqual(['A1ROI1.geojson', 'A1ROI2.geojson'])
-    const exported = JSON.parse(await readFile(path.join(out, 'A1ROI1.geojson'), 'utf8'))
-    // Kami: pixel centres on integers, clamped at 0; numbered by order under the export's object column.
-    expect(exported.features[0].geometry.coordinates).toEqual([[[0, 0], [3.5, 0], [3.5, 3.5], [0, 3.5], [0, 0]]])
-    expect(exported.features[0]).toMatchObject({ id: 1, properties: { sample: 'A1', roi: '1', segmentation: 1 } })
-    expect(JSON.parse(await readFile(path.join(out, 'A1ROI2.geojson'), 'utf8')).features).toEqual([])
-
-    // A listed image is written even when empty, and every export gets its own folder.
-    const again = await store.exportAnnotations(projectDir, root, [id('B1ROI1')])
-    expect(again.images).toBe(1)
-    expect(again.folder).not.toBe(out)
-    expect(await readdir(again.folder)).toEqual(['B1ROI1.geojson'])
-  })
 })

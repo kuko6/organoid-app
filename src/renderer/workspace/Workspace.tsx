@@ -10,13 +10,13 @@ import { hexToRgb } from '../color'
 import { useKeyboardCommands } from '../commands'
 import { callCore } from '../coreClient'
 import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewer/ImageViewer'
-import type { ExportSummary } from './annotationExport'
+import type { ExportSummary } from './projectExport'
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
 import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
-import { useAnnotationExport } from './useAnnotationExport'
+import { useProjectExport } from './useProjectExport'
 import { useLoadedImage } from './useLoadedImage'
 import { useProjectFile } from './useProjectFile'
 import { workspaceCommands } from './workspaceCommands'
@@ -89,7 +89,7 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
 
   // --- annotations ----------------------------------------------------------
 
-  const annotationExport = useAnnotationExport(projectDir)
+  const projectExport = useProjectExport(projectDir)
   const { sessions, counts, saveError: annotationSaveError } = useAnnotationSessions(
     projectDir,
     images,
@@ -173,9 +173,9 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       finishPolygon: tools.finishPolygon,
       undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
       redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
-      exportAll: annotationExport.exportAll,
+      exportAll: projectExport.exportAll,
       exportImage: () => {
-        if (selectedId) annotationExport.exportImage(selectedId)
+        if (selectedId) projectExport.exportImage(selectedId)
       },
     }),
   )
@@ -200,11 +200,11 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         {selected && <ImageFields fields={selected.fields} />}
         <span className="spacer" />
         {problem && <span className="error">Not saved: {problem}</span>}
-        <ExportStatus {...annotationExport} />
+        <ExportStatus {...projectExport} />
         <button
-          title="Export annotations (⌘E; this image only: ⇧⌘E)"
-          disabled={annotationExport.busy}
-          onClick={annotationExport.exportAll}
+          title="Export annotations and measurements (⌘E; this image only: ⇧⌘E)"
+          disabled={projectExport.busy}
+          onClick={projectExport.exportAll}
         >
           Export…
         </button>

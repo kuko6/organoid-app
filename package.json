@@ -23,6 +23,7 @@
     "polyclip-ts": "^0.16.8",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "write-excel-file": "^4.1.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {

@@ -35,7 +35,7 @@ describe('Kami Gen5 template', () => {
     expect(result.images.map((image) => image.name)).toEqual(['A2ROI9', 'A2ROI10', 'B3ROI4'])
 
     const b3 = result.images[2]
-    expect(b3.fields).toEqual({ sample: 'B3', treatment: 'B', patient: '3', roi: '4' })
+    expect(b3.fields).toEqual({ sample: 'B3', treatment: 'B', patient: '3', roi: 'ROI4' })
     expect(b3.files.map((file) => file.channel)).toEqual(['BF', 'DAPI', 'GFP', 'TRITC'])
     expect(b3.missing).toEqual([])
   })

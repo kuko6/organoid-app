@@ -44,6 +44,7 @@ src/core/          Node side; everything except process/ is pure or plain fs
   images/          TIFF decoding (readTiff), plane layout (OME/ImageJ), pixel helpers, loadImage
   annotations/     object type, polygon geometry, per-image GeoJSON files (if-analysis/QuPath shape)
   segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
+  measurement/     conversions, per-object histograms, metrics, export tables, measurements/ working files
   util/            shared helpers (PromiseCache), Node-free
   project/         project.json, recents, ProjectStore (open projects, serialised saves)
   process/         the utility process: bootstrap/transport, handlers, folder access
@@ -94,12 +95,37 @@ image id. Pixel planes cross the MessagePort once per image.
   drawn ones are clipped to it (`clipToImage`), drags stop at its border.
 - `onnxruntime-node` is a native addon: external in the core bundle
   (`vite.config.ts`), loaded with `createRequire`.
-- Export (`annotations/export.ts`, `ProjectStore.exportAnnotations`): clean
-  GeoJSON per image into a new dated folder (`annotations-<date>-<time>`)
-  inside a chosen one. Features are numbered by order under the export's object
-  column; `settings.export.annotationCoordinates` picks `edges` (QuPath, the
-  app) or `centres` (if-analysis: shifted −0.5, then cut at 0). Problems
-  if-analysis would refuse (no pixels, shared pixels) are reported.
+- Export (`project/projectExport.ts`): a new dated folder
+  (`export-<date>-<time>`) inside a chosen one, laid out like if-analysis'
+  output: `annotations/` (clean GeoJSON, `annotations/export.ts`),
+  `measurements.csv` and `measurements.xlsx`. Features and table rows number
+  objects by index order under the export's object column;
+  `settings.export.annotationCoordinates` picks `edges` (QuPath, the app) or
+  `centres` (if-analysis: shifted −0.5, then cut at 0). Problems if-analysis
+  would refuse (no pixels, shared pixels) and missing thresholds are reported.
+
+### Measurement
+
+- Each image has a working file `measurements/<image>.json`: per object and
+  measured channel (role `measure`) a histogram of converted values plus raw
+  sums, and the image's background (median raw value outside every object,
+  numpy's median). It is stamped with the outlines, conversion and channels
+  it was measured from; a stale or missing one is measured again. Saving
+  annotations refreshes it in the background once saves pause; it is measured
+  from the outlines read back from the saved file (0.01 px), exactly what the
+  export and if-analysis see.
+- `imagej-8bit` is if-analysis `to_uint8` with the same float64 operations in
+  the same order; the score (`thresholded_mean`) sums whole numbers and
+  divides once, as numpy does, so both match bit for bit.
+- Thresholds live in project.json `thresholds` (scope value → channel →
+  cutoff, `*` for global), in the measurement domain and inclusive. No UI yet.
+- Tables (`measurement/tables.ts`) are laid out by `settings.export`:
+  `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
+  and `summaries` (named sheets grouped `by` fields, weighted per object or
+  per image). Summaries carry fields constant within a group (a sample's
+  patient). Rows and groups sort like Python strings (`ROI10` < `ROI2`). The
+  CSV writes numbers like Python's csv module; the workbook (`write-excel-file`)
+  follows the notebook's `write_excel` (frozen header, widths 12-24).
 - Coordinates: the viewer and stored files put pixel x at [x, x + 1); SAM and
   skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
   outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).

@@ -31,7 +31,8 @@
   },
   "export": {
     "columns": { "thresholded_mean": "score", "object": "segmentation" },
-    "summaries": [["sample", "roi"], ["sample"], ["patient", "treatment"]]
+    "summaries": [["sample", "roi"], ["sample"], ["patient", "treatment"]],
+    "annotationCoordinates": "centres"
   },
   "navigator": { "groupBy": "sample" }
 }

@@ -1,10 +1,13 @@
+import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { AnnotationFiles } from '../annotations/annotationFiles'
+import { AnnotationFiles, annotationFileName } from '../annotations/annotationFiles'
+import { exportFolderName, exportProblems, toExportCollection } from '../annotations/export'
 import type { AnnotationObject } from '../annotations/types'
 import { groupFiles, type GroupedImage, type GroupingResult } from '../grouping/groupFiles'
 import { scanFolder } from '../grouping/scanFolder'
 import type { Settings } from '../settings/schema'
 import { ProjectFileSchema, readProject, saveProject, type ProjectFile } from './projectFile'
+import { writeFileAtomic } from './writeFileAtomic'
 
 export type OpenedProject = {
   projectDir: string
@@ -22,6 +25,18 @@ export type OpenedProject = {
  * `settings` may not change file grouping or channels (see update()).
  */
 export type ProjectPatch = Partial<Pick<ProjectFile, 'display' | 'statuses' | 'lastImage' | 'thresholds' | 'settings'>>
+
+export type AnnotationExport = {
+  /** The folder the export created. */
+  folder: string
+  /** Files written, one per image. */
+  images: number
+  objects: number
+  /** Exported images not marked done: other tools will take them as finished. */
+  notDone: string[]
+  /** What if-analysis would refuse, as "<image>: <problem>". */
+  problems: string[]
+}
 
 type OpenProject = OpenedProject & {
   images: Map<string, GroupedImage>
@@ -80,6 +95,38 @@ export class ProjectStore {
     await this.files(project.projectDir).write(image.name, objects)
   }
 
+  /**
+   * Writes clean annotation files (annotations/export.ts), named like the
+   * project's own, into a new dated folder inside `parent`, so exports never
+   * mix with each other or other files. Listed images are always written;
+   * with null, every image with objects or marked done is (an empty file
+   * tells if-analysis the image was reviewed and has none).
+   */
+  async exportAnnotations(projectDir: string, parent: string, imageIds: readonly string[] | null): Promise<AnnotationExport> {
+    const project = this.get(projectDir)
+    const { settings, statuses } = project.file
+    const folder = await createFolder(parent, exportFolderName(new Date()))
+    const images = imageIds ? imageIds.map((id) => this.groupedImage(project, id)) : [...project.images.values()]
+    const files = this.files(project.projectDir)
+    const result: AnnotationExport = { folder, images: 0, objects: 0, notDone: [], problems: [] }
+    for (const image of images) {
+      const objects = await files.read(image.name, defaultClass(settings))
+      const done = statuses[image.name] === 'done'
+      if (!imageIds && objects.length === 0 && !done) continue
+      const collection = toExportCollection(objects, {
+        coordinates: settings.export.annotationCoordinates,
+        fields: image.fields,
+        objectProperty: settings.export.columns.object ?? 'object',
+      })
+      await writeFileAtomic(path.join(folder, annotationFileName(image.name)), `${JSON.stringify(collection)}\n`)
+      result.images += 1
+      result.objects += objects.length
+      if (!done) result.notDone.push(image.name)
+      result.problems.push(...exportProblems(objects).map((problem) => `${image.name}: ${problem}`))
+    }
+    return result
+  }
+
   /** Applies a patch, validates the result and saves it atomically. */
   async update(projectDir: string, patch: ProjectPatch): Promise<ProjectFile> {
     const project = this.get(projectDir)
@@ -115,6 +162,19 @@ export class ProjectStore {
     const project = this.projects.get(path.resolve(projectDir))
     if (!project) throw new Error('Open the project first.')
     return project
+  }
+}
+
+/** Creates `name` inside `parent`, or `name-2`, `name-3`, … when it exists. */
+async function createFolder(parent: string, name: string): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    const folder = path.join(parent, attempt === 1 ? name : `${name}-${attempt}`)
+    try {
+      await mkdir(folder)
+      return folder
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    }
   }
 }
 

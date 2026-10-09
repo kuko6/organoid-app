@@ -4,7 +4,8 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AnnotationFiles, annotationFileName } from './annotationFiles'
 import { clipOutline } from './clip'
-import { fromFeatureCollection, toFeatureCollection } from './geojson'
+import { exportFolderName, exportProblems, toExportCollection } from './export'
+import { fromFeatureCollection, roundPoint, toFeatureCollection } from './geojson'
 import {
   clampPoint,
   clipToImage,
@@ -197,6 +198,60 @@ describe('GeoJSON', () => {
   it('rejects geometry it cannot edit', () => {
     const multi = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates: [] } }] }
     expect(() => fromFeatureCollection(multi, 'Organoid')).toThrow(/only Polygon/)
+  })
+})
+
+describe('annotation export', () => {
+  const star: Point[] = Array.from({ length: 14 }, (_, index) => {
+    const angle = (index / 14) * 2 * Math.PI
+    const radius = index % 2 ? 4.3 : 9.7
+    return [12.2 + radius * Math.cos(angle), 11.6 + radius * Math.sin(angle)]
+  })
+  const options = { fields: { sample: 'A1' }, objectProperty: 'segmentation' } as const
+
+  it('writes centre coordinates that skimage rasterises to the same pixels', () => {
+    // Stored outlines (0.01 px), one cut by the image's top-left corner,
+    // where the shifted ring is cut again at 0.
+    const image = { width: 24, height: 22 }
+    for (const ring of [star, clipToImage(translate(star, -6, -5), image)].map((points) => points.map(roundPoint))) {
+      const exported = toExportCollection([object(1, ring)], { ...options, coordinates: 'centres' })
+      const shifted = exported.features[0].geometry.coordinates[0]
+      expect(shifted.every(([x, y]) => x >= 0 && y >= 0)).toBe(true)
+      const pixels = rasterise([ring], image.width, image.height)
+      for (let y = 0; y < image.height; y++) {
+        for (let x = 0; x < image.width; x++) {
+          // skimage.draw.polygon: centres on integers, and a centre on the
+          // edge at 0 counts, like one just inside it.
+          const centre: Point = [x || 1e-6, y || 1e-6]
+          expect(pointInPolygon(centre, shifted)).toBe(pixels[y * image.width + x] === 1)
+        }
+      }
+    }
+  })
+
+  it('numbers objects by index order and keeps only what other tools read', () => {
+    const exported = toExportCollection([object(7), object(2, translate(square, 20, 0))], { ...options, coordinates: 'edges' })
+    expect(exported.features.map((feature) => feature.id)).toEqual([1, 2])
+    expect(exported.features[0].geometry.coordinates[0][0]).toEqual([20, 0])
+    expect(exported.features[1].properties).toEqual({
+      objectType: 'annotation',
+      classification: { name: 'Organoid' },
+      sample: 'A1',
+      segmentation: 2,
+    })
+  })
+
+  it('names each export folder by its local start time', () => {
+    expect(exportFolderName(new Date(2026, 9, 9, 14, 3, 5))).toBe('annotations-2026-10-09-140305')
+  })
+
+  it('reports what if-analysis would refuse', () => {
+    const sliver: Point[] = [[30.1, 30.1], [30.4, 30.1], [30.4, 30.4]]
+    expect(exportProblems([object(1), object(2, translate(square, 5, 0)), object(3, sliver)])).toEqual([
+      'objects 1 and 2 share pixels',
+      'object 3 covers no pixels',
+    ])
+    expect(exportProblems([object(1), object(2, translate(square, 10, 0))])).toEqual([])
   })
 })
 

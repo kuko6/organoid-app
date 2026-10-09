@@ -3,10 +3,10 @@ import type { Point } from './annotations/types'
 import type { LoadedImage } from './images/types'
 import type { Prompts } from './segmentation/prompts'
 import type { ProjectFile } from './project/projectFile'
-import type { OpenedProject, ProjectPatch } from './project/projectStore'
+import type { AnnotationExport, OpenedProject, ProjectPatch } from './project/projectStore'
 import type { RecentProject } from './project/recents'
 
-export type { OpenedProject, ProjectPatch }
+export type { AnnotationExport, OpenedProject, ProjectPatch }
 
 // Request/response contract between the renderer and the core utility process,
 // carried over a MessagePort. Keeping it in one typed table means a future
@@ -47,6 +47,16 @@ export type CoreMethods = {
   saveAnnotations: {
     params: { projectDir: string; imageId: string; objects: AnnotationObject[] }
     result: null
+  }
+  /**
+   * Writes clean annotation GeoJSON for other tools (if-analysis, QuPath)
+   * into a new folder inside `parent` (chosen in a dialog): for `imageIds`,
+   * or with null for every image with objects or marked done. Settings pick
+   * the coordinates.
+   */
+  exportAnnotations: {
+    params: { projectDir: string; parent: string; imageIds: string[] | null }
+    result: AnnotationExport
   }
   listRecent: { params: Record<string, never>; result: RecentProject[] }
   forgetRecent: { params: { projectDir: string }; result: null }

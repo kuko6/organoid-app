@@ -10,11 +10,13 @@ import { hexToRgb } from '../color'
 import { useKeyboardCommands } from '../commands'
 import { callCore } from '../coreClient'
 import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewer/ImageViewer'
+import type { ExportSummary } from './annotationExport'
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
 import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
+import { useAnnotationExport } from './useAnnotationExport'
 import { useLoadedImage } from './useLoadedImage'
 import { useProjectFile } from './useProjectFile'
 import { workspaceCommands } from './workspaceCommands'
@@ -87,6 +89,7 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
 
   // --- annotations ----------------------------------------------------------
 
+  const annotationExport = useAnnotationExport(projectDir)
   const { sessions, counts, saveError: annotationSaveError } = useAnnotationSessions(
     projectDir,
     images,
@@ -170,6 +173,10 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       finishPolygon: tools.finishPolygon,
       undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
       redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
+      exportAll: annotationExport.exportAll,
+      exportImage: () => {
+        if (selectedId) annotationExport.exportImage(selectedId)
+      },
     }),
   )
 
@@ -193,6 +200,14 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         {selected && <ImageFields fields={selected.fields} />}
         <span className="spacer" />
         {problem && <span className="error">Not saved: {problem}</span>}
+        <ExportStatus {...annotationExport} />
+        <button
+          title="Export annotations (⌘E; this image only: ⇧⌘E)"
+          disabled={annotationExport.busy}
+          onClick={annotationExport.exportAll}
+        >
+          Export…
+        </button>
         <span className="muted">
           {done} / {images.length} done
         </span>
@@ -244,6 +259,23 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         )}
       </section>
     </main>
+  )
+}
+
+function ExportStatus(props: { busy: boolean; summary: ExportSummary | null; error: string | null }) {
+  if (props.busy) return <span className="muted">Exporting…</span>
+  if (props.error) return <span className="error">Export failed: {props.error}</span>
+  if (!props.summary) return null
+  return (
+    <span className="muted" title={props.summary.warnings.join('\n')}>
+      {props.summary.text}
+      {props.summary.warnings.map((warning) => (
+        <span key={warning} className="error">
+          {' '}
+          · {warning}
+        </span>
+      ))}
+    </span>
   )
 }
 

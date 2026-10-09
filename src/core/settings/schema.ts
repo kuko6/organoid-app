@@ -113,6 +113,11 @@ const ExportSchema = z.object({
   columns: z.record(z.string(), z.string()).default({}),
   // Each entry is one summary sheet grouped by these fields.
   summaries: z.array(z.array(z.string())).default([]),
+  // Where exported annotation GeoJSON puts pixel (0, 0). "edges" (QuPath,
+  // this app's own files): it spans [0, 1). "centres" (skimage.draw.polygon,
+  // if-analysis): its centre is at 0. Optional with a default, so older
+  // settings files still load.
+  annotationCoordinates: z.enum(['edges', 'centres']).default('edges'),
 })
 
 const NavigatorSchema = z.object({
@@ -127,7 +132,7 @@ const SettingsShape = z.object({
   channels: z.array(ChannelSchema).min(1),
   segmentation: SegmentationSchema,
   measurement: MeasurementSchema,
-  export: ExportSchema.default({ columns: {}, summaries: [] }),
+  export: ExportSchema.default({ columns: {}, summaries: [], annotationCoordinates: 'edges' }),
   navigator: NavigatorSchema.default({}),
 })
 

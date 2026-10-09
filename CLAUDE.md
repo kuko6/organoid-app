@@ -94,6 +94,12 @@ image id. Pixel planes cross the MessagePort once per image.
   drawn ones are clipped to it (`clipToImage`), drags stop at its border.
 - `onnxruntime-node` is a native addon: external in the core bundle
   (`vite.config.ts`), loaded with `createRequire`.
+- Export (`annotations/export.ts`, `ProjectStore.exportAnnotations`): clean
+  GeoJSON per image into a new dated folder (`annotations-<date>-<time>`)
+  inside a chosen one. Features are numbered by order under the export's object
+  column; `settings.export.annotationCoordinates` picks `edges` (QuPath, the
+  app) or `centres` (if-analysis: shifted −0.5, then cut at 0). Problems
+  if-analysis would refuse (no pixels, shared pixels) are reported.
 - Coordinates: the viewer and stored files put pixel x at [x, x + 1); SAM and
   skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
   outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).

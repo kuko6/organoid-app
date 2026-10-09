@@ -19,6 +19,8 @@ export type WorkspaceActions = {
   finishPolygon: () => boolean
   undo: () => boolean
   redo: () => boolean
+  exportAll: () => void
+  exportImage: () => void
 }
 
 /** The workspace keymap, as data (see commands.ts). */
@@ -61,6 +63,13 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
         { code: 'KeyY', mod: true },
       ],
       run: actions.redo,
+    },
+    { id: 'export.annotations', label: 'Export annotations…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
+    {
+      id: 'export.imageAnnotations',
+      label: "Export this image's annotations…",
+      keys: [{ code: 'KeyE', mod: true, shift: true }],
+      run: actions.exportImage,
     },
   ]
 }

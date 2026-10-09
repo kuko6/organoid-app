@@ -116,6 +116,10 @@ export function createHandlers(deps: {
       await projects.writeAnnotations(projectDir, imageId, z.array(AnnotationObjectSchema).parse(objects))
       return null
     },
+    async exportAnnotations({ projectDir, parent, imageIds }) {
+      const ids = imageIds === null ? null : z.array(z.string()).parse(imageIds)
+      return projects.exportAnnotations(projectDir, await access.resolve(parent), ids)
+    },
     async listRecent() {
       return recents.list()
     },

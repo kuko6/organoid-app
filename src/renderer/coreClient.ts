@@ -38,8 +38,8 @@ export async function callCore<M extends CoreMethod>(
   })
 }
 
-export function chooseFolder(title: string): Promise<string | null> {
-  return window.organoid.chooseFolder(title)
+export function chooseFolder(title: string, defaultPath?: string): Promise<string | null> {
+  return window.organoid.chooseFolder(title, defaultPath)
 }
 
 export function joinPath(...parts: string[]): string {

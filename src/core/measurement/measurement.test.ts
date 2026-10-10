@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Point } from '../annotations/types'
 import { BUILT_IN_TEMPLATES } from '../settings/templates'
-import { converter } from './conversion'
+import { converter, domainValue, measurementDomain } from './conversion'
 import { measureImage, type ImageMeasurement } from './measure'
 import { metricValue } from './metrics'
 import { formatCell, pythonFloat, toCsv } from './tableFiles'
 import { measurementTables, type MeasuredObjects } from './tables'
+import { setThreshold, thresholdKey, thresholdKeys } from './thresholds'
 
 const kami = BUILT_IN_TEMPLATES[0]
 
@@ -128,6 +129,33 @@ describe('tables', () => {
     expect(sample.rows[0]).toEqual(['A1', '1', 'A', 110 / 4, 11 / 4, 2, 4])
     expect(roiWeighted.name).toBe('Sample summary ROI-weighted')
     expect(roiWeighted.rows[0]).toEqual(['A1', '1', 'A', (80 / 3 + 30) / 2, (2 + 5) / 2, 2, 4])
+  })
+})
+
+describe('thresholds', () => {
+  const image = (name: string, patient: string) => ({ name, fields: { patient } })
+
+  it('keys images by the threshold scope and lists the project values', () => {
+    expect(thresholdKey(kami, image('A3ROI1', '3'))).toBe('3')
+    expect(thresholdKeys(kami, [image('A3ROI1', '3'), image('B10ROI1', '10'), image('B3ROI2', '3')])).toEqual(['10', '3'])
+  })
+
+  it('sets and removes cutoffs, dropping emptied scope values', () => {
+    const one = setThreshold({}, '3', 'GFP', 35)
+    const two = setThreshold(one, '3', 'TRITC', 30)
+    expect(two).toEqual({ '3': { GFP: 35, TRITC: 30 } })
+    expect(setThreshold(two, '3', 'GFP', null)).toEqual({ '3': { TRITC: 30 } })
+    expect(setThreshold(one, '3', 'GFP', null)).toEqual({})
+  })
+
+  it('keeps 8-bit cutoffs whole and within 0-255', () => {
+    const domain = measurementDomain('imagej-8bit', new Uint16Array(1), [100, 4000])
+    expect(domain).toEqual({ min: 0, max: 255, integer: true, bounded: true })
+    expect(domainValue(35.6, domain)).toBe(36)
+    expect(domainValue(300, domain)).toBe(255)
+    // Raw values: this plane's range for the slider, but no hard limit.
+    const raw = measurementDomain('raw', new Uint16Array(1), [100, 4000])
+    expect(domainValue(5000, raw)).toBe(5000)
   })
 })
 

@@ -1,13 +1,14 @@
 import type { AnnotationObject } from './annotations/types'
 import type { Point } from './annotations/types'
 import type { LoadedImage } from './images/types'
+import type { ImageMeasurement } from './measurement/measure'
 import type { Prompts } from './segmentation/prompts'
 import type { ProjectFile } from './project/projectFile'
 import type { ProjectExport } from './project/projectExport'
 import type { OpenedProject, ProjectPatch } from './project/projectStore'
 import type { RecentProject } from './project/recents'
 
-export type { OpenedProject, ProjectExport, ProjectPatch }
+export type { ImageMeasurement, OpenedProject, ProjectExport, ProjectPatch }
 
 // Request/response contract between the renderer and the core utility process,
 // carried over a MessagePort. Keeping it in one typed table means a future
@@ -48,6 +49,15 @@ export type CoreMethods = {
   saveAnnotations: {
     params: { projectDir: string; imageId: string; objects: AnnotationObject[] }
     result: null
+  }
+  /**
+   * Measures these objects (the image's committed ones, as they will be
+   * saved) the way the export does, from the image's working file when it
+   * matches. Metrics and thresholds are applied by the caller.
+   */
+  measureObjects: {
+    params: { projectDir: string; imageId: string; objects: AnnotationObject[] }
+    result: ImageMeasurement
   }
   /**
    * Exports into a new folder inside `parent` (chosen in a dialog): clean

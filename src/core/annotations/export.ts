@@ -1,4 +1,3 @@
-import type { Settings } from '../settings/schema'
 import { roundPoint } from './geojson'
 import { boundingBox, clipToImage, translate } from './geometry'
 import { fillPolygon } from './raster'
@@ -6,11 +5,11 @@ import type { AnnotationObject, Point } from './types'
 
 // Annotation files for other tools: one clean FeatureCollection per image
 // that if-analysis and QuPath read. Only what they use, so no prompts or
-// timestamps. Objects are numbered 1, 2, … in index order, as if-analysis
-// numbers features by their order. Pure.
+// timestamps. Coordinates are the stored ones (pixel x at [x, x + 1), as
+// both read them). Objects are numbered 1, 2, … in index order, as
+// if-analysis numbers features by their order. Pure.
 
 export type ExportOptions = {
-  coordinates: Settings['export']['annotationCoordinates']
   /** The image's metadata fields (e.g. sample, roi), copied onto every feature. */
   fields: Record<string, string>
   /** The property holding the object's number: the export's object column. */
@@ -28,14 +27,12 @@ export type ExportCollection = {
 }
 
 export function toExportCollection(objects: readonly AnnotationObject[], options: ExportOptions): ExportCollection {
-  // Stored outlines put pixel x at [x, x + 1); centre coordinates put it at x.
-  const shift = options.coordinates === 'centres' ? -0.5 : 0
   return {
     type: 'FeatureCollection',
     features: inIndexOrder(objects).map((object, order) => ({
       type: 'Feature',
       id: order + 1,
-      geometry: { type: 'Polygon', coordinates: [exportRing(object.points, shift)] },
+      geometry: { type: 'Polygon', coordinates: [exportRing(object.points)] },
       properties: {
         objectType: 'annotation',
         classification: { name: object.class },
@@ -90,17 +87,16 @@ function inIndexOrder(objects: readonly AnnotationObject[]): AnnotationObject[] 
   return [...objects].sort((a, b) => a.index - b.index)
 }
 
-/** Only the top and left sides can be crossed: the shift moves outlines up and left. */
+/** The image size isn't known here; outlines made in the app never cross the far sides. */
 const NO_FAR_SIDES = { width: Number.POSITIVE_INFINITY, height: Number.POSITIVE_INFINITY }
 
-/** A closed ring, shifted, kept at 0 or above and rounded as files store it. */
-function exportRing(points: readonly Point[], shift: number): Point[] {
-  // if-analysis accepts coordinates from 0 to the image's extent, so an
-  // outline on the top or left edge is cut at 0. Cut, not clamped: clamping
-  // vertices tilts their edges and can flip pixels next to the border.
-  // skimage still counts the border pixels whose centres the cut runs through.
+/** A closed ring, kept at 0 or above and rounded as files store it. */
+function exportRing(points: readonly Point[]): Point[] {
+  // if-analysis rejects coordinates below 0, which only imported outlines
+  // can have (the app keeps outlines on the image). Cut, not clamped:
+  // clamping vertices tilts their edges and can flip pixels next to the border.
   const ring: Point[] = []
-  for (const point of clipToImage(translate(points, shift, shift), NO_FAR_SIDES).map(roundPoint)) {
+  for (const point of clipToImage(points, NO_FAR_SIDES).map(roundPoint)) {
     const previous = ring[ring.length - 1]
     if (!previous || previous[0] !== point[0] || previous[1] !== point[1]) ring.push(point)
   }

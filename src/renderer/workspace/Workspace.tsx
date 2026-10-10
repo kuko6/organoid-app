@@ -16,6 +16,8 @@ import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
+import { MeasurementPanel } from './MeasurementPanel'
+import { useMeasurementPanel } from './useMeasurementPanel'
 import { useProjectExport } from './useProjectExport'
 import { useLoadedImage } from './useLoadedImage'
 import { useProjectFile } from './useProjectFile'
@@ -143,6 +145,20 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     onResult: tools.showPromptResult,
   })
 
+  const measurements = useMeasurementPanel({
+    projectDir,
+    file,
+    update,
+    images,
+    image,
+    channels,
+    objects: ready?.state?.objects ?? null,
+  })
+  // The threshold highlight sits under the annotation layers.
+  const overlay = annotationDocument
+    ? { ...tools.overlay, layers: [...measurements.layers, ...tools.overlay.layers] }
+    : undefined
+
   const setImageDone = (name: string, done: boolean) =>
     update((current) => ({ statuses: setDone(current.statuses, name, done) }))
   const doneAndNext = () => {
@@ -173,6 +189,7 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       finishPolygon: tools.finishPolygon,
       undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
       redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
+      toggleMeasurements: measurements.toggle,
       exportAll: projectExport.exportAll,
       exportImage: () => {
         if (selectedId) projectExport.exportImage(selectedId)
@@ -200,6 +217,14 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         {selected && <ImageFields fields={selected.fields} />}
         <span className="spacer" />
         {problem && <span className="error">Not saved: {problem}</span>}
+        <button
+          title="Thresholds and this image's scores (M)"
+          aria-pressed={measurements.open}
+          className={measurements.open ? 'selected' : undefined}
+          onClick={measurements.toggle}
+        >
+          Measurements
+        </button>
         <ExportStatus {...projectExport} />
         <button
           title="Export annotations and measurements (⌘E; this image only: ⇧⌘E)"
@@ -224,7 +249,7 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       />
 
       <section className="stage">
-        <ImageViewer ref={viewer} image={image} channels={layers} overlay={annotationDocument ? tools.overlay : undefined} />
+        <ImageViewer ref={viewer} image={image} channels={layers} overlay={overlay} />
         <StageMessage
           error={
             !dataRoot
@@ -235,6 +260,7 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
           }
           status={loading ? 'Loading…' : segmentation.busy ? 'Segmenting…' : segmentation.notice}
         />
+        {image && measurements.open && <MeasurementPanel {...measurements.panel} onClose={measurements.close} />}
         {image && <ChannelList channels={channels} onToggle={toggleChannel} onChange={changeChannel} />}
         {image && (
           <Dock

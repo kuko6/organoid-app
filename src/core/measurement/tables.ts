@@ -1,8 +1,8 @@
-import type { ProjectFile } from '../project/projectFile'
 import { measuredChannels } from '../settings/channelRules'
 import { MEASUREMENTS_SHEET, patternGroupNames, type Metric, type Settings } from '../settings/schema'
 import type { ImageMeasurement } from './measure'
-import { isWholeNumberMetric, metricValue } from './metrics'
+import { isWholeNumberMetric, meanOf, objectMetrics, type ObjectMetrics } from './metrics'
+import { cutoff, describeThresholdKey, thresholdKey, type Thresholds } from './thresholds'
 
 // The export's tables, laid out by the settings: one measurements table with
 // a row per object and measured channel, and one summary per
@@ -20,8 +20,6 @@ export type MeasuredObjects = {
   /** Objects in export order: object n is objects[n - 1]. */
   measurement: ImageMeasurement
 }
-
-type Thresholds = ProjectFile['thresholds']
 
 export function measurementTables(
   images: readonly MeasuredObjects[],
@@ -42,15 +40,7 @@ export function measurementTables(
     const cutoffs = Object.fromEntries(
       channels.map((channel) => [channel, threshold(settings, thresholds, image, channel, warnings)]),
     )
-    image.measurement.objects.forEach((object, at) => {
-      const values: ObjectValues['values'] = {}
-      for (const channel of channels) {
-        const measured = object.channels[channel]
-        const background = image.measurement.background[channel] ?? null
-        values[channel] = Object.fromEntries(
-          metrics.map((metric) => [metric, measured ? metricValue(metric, measured, cutoffs[channel], background) : null]),
-        )
-      }
+    objectMetrics(image.measurement, channels, metrics, cutoffs).forEach((values, at) => {
       objects.push({ image, number: at + 1, values, thresholds: cutoffs })
     })
   }
@@ -87,8 +77,7 @@ export function measurementTables(
 type ObjectValues = {
   image: MeasuredObjects
   number: number
-  /** Channel -> metric -> value. */
-  values: Record<string, Partial<Record<Metric, number | null>>>
+  values: ObjectMetrics
   thresholds: Record<string, number>
 }
 
@@ -120,11 +109,7 @@ function columnKind(id: string, metrics: readonly Metric[]): Column['kind'] {
   return 'text'
 }
 
-/**
- * The cutoff for one image and channel, from project.json `thresholds`
- * (scope value -> channel -> cutoff; "*" for global). Channels the settings
- * don't threshold use 0, and so do missing values, with a warning.
- */
+/** The cutoff for one image and channel; a missing one scores with 0, with a warning. */
 function threshold(
   settings: Settings,
   thresholds: Thresholds,
@@ -132,13 +117,11 @@ function threshold(
   channel: string,
   warnings: Set<string>,
 ): number {
-  const { scope, field, channels } = settings.measurement.thresholds
-  if (scope === 'none' || !channels.includes(channel)) return 0
-  const key = scope === 'global' ? '*' : scope === 'image' ? image.name : (image.fields[field ?? ''] ?? '')
-  const value = thresholds[key]?.[channel]
+  const value = cutoff(settings, thresholds, image, channel)
   if (value !== undefined) return value
-  const where = scope === 'global' ? 'globally' : scope === 'image' ? `for image ${key}` : `for ${field} ${key}`
-  warnings.add(`No ${channel} threshold ${where} (scored with 0)`)
+  const key = thresholdKey(settings, image) ?? ''
+  const where = settings.measurement.thresholds.scope === 'global' ? '' : ` for ${describeThresholdKey(settings, key)}`
+  warnings.add(`No ${channel} threshold${where} (scored with 0)`)
   return 0
 }
 
@@ -184,20 +167,14 @@ function summaryTable(
       ...means.map(({ metric, channel }) => {
         const valuesOf = (group: readonly ObjectValues[]) => group.map((object) => object.values[channel][metric] ?? null)
         return weight === 'image'
-          ? mean(images.map((image) => mean(valuesOf(members.filter((object) => object.image === image)))))
-          : mean(valuesOf(members))
+          ? meanOf(images.map((image) => meanOf(valuesOf(members.filter((object) => object.image === image)))))
+          : meanOf(valuesOf(members))
       }),
       ...(countImages ? [images.length] : []),
       members.length,
     ]
   })
   return { name: summary.name, columns, rows }
-}
-
-/** pandas' mean: missing values are skipped. */
-function mean(values: readonly (number | null)[]): number | null {
-  const present = values.filter((value): value is number => value !== null)
-  return present.length > 0 ? present.reduce((sum, value) => sum + value, 0) / present.length : null
 }
 
 /** Python's tuple order on strings (by code unit). */

@@ -706,6 +706,111 @@ kbd {
   gap: 3px;
 }
 
+/* Thresholds and scores, top left of the image (the channels hold the right edge). */
+.measurement-panel {
+  position: absolute;
+  z-index: 10;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  gap: 10px;
+  width: 280px;
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  padding: 10px;
+  font-size: 11.5px;
+}
+
+.measurement-panel h3,
+.measurement-panel p {
+  margin: 0;
+}
+
+.measurement-panel h3 {
+  margin-bottom: 6px;
+}
+
+.measurement-panel button.icon {
+  display: flex;
+  padding: 2px;
+}
+
+.measurement-panel button.icon.selected {
+  color: var(--accent);
+}
+
+.measurement-panel input:not([type='range']) {
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.measurement-panel th,
+.measurement-panel td {
+  padding: 3px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.measurement-panel th {
+  background: none;
+}
+
+.threshold-row {
+  display: grid;
+  /* minmax(0, …): a range input's intrinsic width would otherwise widen the panel. */
+  grid-template-columns: 10px 44px minmax(0, 1fr) 48px auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.measurement-panel input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--accent);
+}
+
+/* Inputs default to width: 100%, which lets an auto-sized table column grow. */
+.threshold-all td input {
+  width: 56px;
+}
+
+.score-section h3 select {
+  width: auto;
+  padding: 2px 6px;
+  font-weight: 400;
+}
+
+.threshold-all {
+  margin-top: 6px;
+}
+
+.threshold-all summary {
+  cursor: pointer;
+}
+
+.threshold-all tr.current td:first-child {
+  color: var(--accent);
+}
+
+.score-scroll {
+  overflow: auto;
+  max-height: 40vh;
+}
+
+.score-section tfoot td {
+  border-bottom: none;
+  color: var(--muted);
+}
+
+.topbar button.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dock,
   .dock-popover,

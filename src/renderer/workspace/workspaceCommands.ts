@@ -19,6 +19,7 @@ export type WorkspaceActions = {
   finishPolygon: () => boolean
   undo: () => boolean
   redo: () => boolean
+  toggleMeasurements: () => void
   exportAll: () => void
   exportImage: () => void
 }
@@ -64,6 +65,7 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
       ],
       run: actions.redo,
     },
+    { id: 'view.measurements', label: 'Show or hide measurements', keys: [{ code: 'KeyM' }], run: actions.toggleMeasurements },
     { id: 'export.project', label: 'Export annotations and measurements…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
     {
       id: 'export.image',

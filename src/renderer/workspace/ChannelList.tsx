@@ -1,8 +1,9 @@
 import { IconChevronLeft, IconX } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AUTO_CONTRAST_PERCENTILES } from '../../core/images/pixels'
 import { DIGIT_CODES, keyLabel } from '../commands'
 import type { ChannelPatch, ChannelView } from './channelDisplay'
+import { NumberField } from './NumberField'
 
 /**
  * Channels, floating on the right edge of the image: one row per channel
@@ -119,32 +120,5 @@ function ChannelEditor(props: {
         The window applies to every image. This image's pixels span {channel.range[0]}-{channel.range[1]}.
       </p>
     </div>
-  )
-}
-
-/**
- * A number input that commits on Enter or blur. Typing passes through invalid
- * intermediate values (a high bound briefly below the low one), which a
- * controlled input would reject keystroke by keystroke.
- */
-function NumberField(props: { value: number; onCommit: (value: number) => boolean }) {
-  const [text, setText] = useState(String(props.value))
-  useEffect(() => setText(String(props.value)), [props.value])
-
-  const commit = () => {
-    const value = Number(text)
-    if (text.trim() === '' || !Number.isFinite(value) || !props.onCommit(value)) setText(String(props.value))
-  }
-
-  return (
-    <input
-      inputMode="decimal"
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit()
-      }}
-    />
   )
 }

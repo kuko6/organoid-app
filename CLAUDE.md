@@ -99,9 +99,9 @@ image id. Pixel planes cross the MessagePort once per image.
   (`export-<date>-<time>`) inside a chosen one, laid out like if-analysis'
   output: `annotations/` (clean GeoJSON, `annotations/export.ts`),
   `measurements.csv` and `measurements.xlsx`. Features and table rows number
-  objects by index order under the export's object column;
-  `settings.export.annotationCoordinates` picks `edges` (QuPath, the app) or
-  `centres` (if-analysis: shifted −0.5, then cut at 0). Problems if-analysis
+  objects by index order under the export's object column. Coordinates are
+  the stored ones, pixel x at [x, x + 1), which QuPath and if-analysis both
+  read (if-analysis shifts by −0.5 for `skimage.draw.polygon`). Problems if-analysis
   would refuse (no pixels, shared pixels) and missing thresholds are reported.
 
 ### Measurement
@@ -118,7 +118,14 @@ image id. Pixel planes cross the MessagePort once per image.
   the same order; the score (`thresholded_mean`) sums whole numbers and
   divides once, as numpy does, so both match bit for bit.
 - Thresholds live in project.json `thresholds` (scope value → channel →
-  cutoff, `*` for global), in the measurement domain and inclusive. No UI yet.
+  cutoff, `*` for global), in the measurement domain and inclusive
+  (`measurement/thresholds.ts` picks an image's scope value). The
+  measurement panel (M) edits them for the open image's scope value (and
+  lists every value), highlights one channel's pixels at or above its cutoff
+  (`thresholdHighlight.ts`, a BitmapLayer under the annotations), and lists
+  the image's scores. Those come from `measureObjects`: the core measures the
+  committed objects rounded as the file stores them, so the panel shows
+  exactly what the export writes; metrics and cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:
   `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
   and `summaries` (named sheets grouped `by` fields, weighted per object or

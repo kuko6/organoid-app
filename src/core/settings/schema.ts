@@ -236,6 +236,14 @@ export function placeholders(template: string | undefined): string[] {
  */
 export const SettingsSchema = z.preprocess(migrateSettings, CurrentSettingsSchema)
 
+/** Why settings don't validate, one line per issue ("measurement › metrics: …"); empty when they do. */
+export function settingsProblems(settings: unknown): string[] {
+  const validation = SettingsSchema.safeParse(settings)
+  return validation.success
+    ? []
+    : validation.error.issues.map((issue) => `${issue.path.join(' › ') || 'settings'}: ${issue.message}`)
+}
+
 /** Validate untrusted JSON (a project file or a shared template). */
 export function loadSettings(json: unknown): Settings {
   return SettingsSchema.parse(json)

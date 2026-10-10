@@ -15,7 +15,8 @@ export type { ImageMeasurement, OpenedProject, ProjectExport, ProjectPatch }
 // Rust core only has to implement these messages.
 
 export type CoreMethods = {
-  scanFolder: { params: { root: string }; result: { root: string; paths: string[] } }
+  /** `skip`: folders left out, e.g. a project stored inside its data folder (as opening it does). */
+  scanFolder: { params: { root: string; skip?: string[] }; result: { root: string; paths: string[] } }
   createProject: {
     params: { projectDir: string; dataRoot: string; name: string; settings: unknown }
     result: OpenedProject
@@ -23,6 +24,15 @@ export type CoreMethods = {
   openProject: { params: { projectDir: string }; result: OpenedProject }
   /** The project must be open in this core; returns the saved file. */
   updateProject: { params: { projectDir: string; patch: ProjectPatch }; result: ProjectFile }
+  /**
+   * Saves settings that change file grouping or channels, with thresholds
+   * and display moved to renamed channels, and opens the project again with
+   * the new grouping. Its pending saves (annotations, patches) land first.
+   */
+  reconfigureProject: {
+    params: { projectDir: string; patch: Pick<ProjectFile, 'settings' | 'thresholds' | 'display'> }
+    result: OpenedProject
+  }
   /**
    * Decodes every channel of one image. Pixel arrays are structured-cloned
    * over the port (~8 MB per 2k×2k 16-bit channel), once per image.

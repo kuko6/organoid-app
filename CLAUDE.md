@@ -76,7 +76,8 @@ image id. Pixel planes cross the MessagePort once per image.
   `check_sam_onnx --fixture` folder to also test a full real image.
 - `settings.segmentation.inputs` maps model slots to channels; the dock's
   picker switches them. Requests carry the mapping (not read from the saved
-  file), and workspace settings patches may not change grouping or channels.
+  file), and workspace settings patches may not change grouping or channels
+  (only `reconfigureProject` does, see the settings dialog below).
 - Mask → outline (`maskOutline.ts`): the piece under the first + point,
   holes filled, Gaussian-smoothed by `settings.segmentation.smoothing` (px;
   0 = exact mask), traced at 0.5, simplified to ≤160 vertices by raising the
@@ -139,7 +140,25 @@ image id. Pixel planes cross the MessagePort once per image.
   per image). Summaries carry fields constant within a group (a sample's
   patient). Rows and groups sort like Python strings (`ROI10` < `ROI2`). The
   CSV writes numbers like Python's csv module; the workbook (`write-excel-file`)
-  follows the notebook's `write_excel` (frozen header, widths 12-24).
+  follows the notebook's `write_excel` (frozen header, widths 12-24). The
+  column layout (`settings/columns.ts`, `measurementColumnIds`) is shared
+  with the wizard.
+- The wizard's Measurement step (`wizard/MeasurementStep.tsx`) edits the
+  conversion, metrics, threshold scope and channels, column names and order,
+  and summary sheets, through `settings/edit.ts` and `settings/columns.ts`.
+  Its texts (`measurementOptions.ts`) are written for biologists: what an
+  option does to their numbers, not how it is computed.
+- An open project edits the wizard's Files, Channels and Measurement steps
+  in the workspace's Settings dialog (`ProjectSettingsDialog.tsx`, a draft
+  saved as a whole). Measurement changes are an ordinary settings patch.
+  Grouping or channel changes (`changesGrouping`) go through
+  `reconfigureProject`: the workspace unmounts (its pending saves go first),
+  the core saves and opens the project again with the new grouping. Before
+  that the dialog says which images keep their names (annotations and
+  statuses follow names; files of dropped images stay on disk) and moves
+  thresholds and display to renamed channels (`settingsChanges.ts`).
+  Thresholds are never rewritten otherwise; the dialog warns when a new
+  conversion or threshold scope leaves them meaning something else.
 - Coordinates: the viewer and stored files put pixel x at [x, x + 1); SAM and
   skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
   outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).

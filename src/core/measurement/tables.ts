@@ -1,5 +1,6 @@
 import { measuredChannels } from '../settings/channelRules'
-import { MEASUREMENTS_SHEET, patternGroupNames, type Metric, type Settings } from '../settings/schema'
+import { measurementColumnIds } from '../settings/columns'
+import { MEASUREMENTS_SHEET, type Metric, type Settings } from '../settings/schema'
 import type { ImageMeasurement } from './measure'
 import { isWholeNumberMetric, meanOf, objectMetrics, type ObjectMetrics } from './metrics'
 import { cutoff, describeThresholdKey, thresholdKey, type Thresholds } from './thresholds'
@@ -82,26 +83,6 @@ type ObjectValues = {
 }
 
 const SPECIAL_COLUMNS = new Set(['object', 'channel', 'threshold'])
-
-/**
- * Column ids of the measurements table: by default the image key fields,
- * object, channel, metrics, the other fields and the threshold (when the
- * settings use thresholds); `export.columnOrder` moves listed ones first.
- */
-function measurementColumnIds(settings: Settings): string[] {
-  const fields = patternGroupNames(settings.inputs.pattern).filter((field) => field !== 'channel')
-  const key = settings.inputs.imageKey
-  const defaults = [
-    ...key,
-    'object',
-    'channel',
-    ...settings.measurement.metrics,
-    ...fields.filter((field) => !key.includes(field)),
-    ...(settings.measurement.thresholds.scope === 'none' ? [] : ['threshold']),
-  ]
-  const listed = settings.export.columnOrder.filter((id) => defaults.includes(id))
-  return [...listed, ...defaults.filter((id) => !listed.includes(id))]
-}
 
 function columnKind(id: string, metrics: readonly Metric[]): Column['kind'] {
   if (id === 'object' || id === 'threshold') return 'integer'

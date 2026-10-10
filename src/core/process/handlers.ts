@@ -77,9 +77,9 @@ export function createHandlers(deps: {
   }
 
   return {
-    async scanFolder({ root }) {
+    async scanFolder({ root, skip }) {
       const resolved = await access.resolve(root)
-      return { root: resolved, paths: await scanFolder(resolved) }
+      return { root: resolved, paths: await scanFolder(resolved, { skip }) }
     },
     async createProject({ projectDir, dataRoot, name, settings }) {
       const data = await access.resolve(dataRoot)
@@ -93,6 +93,10 @@ export function createHandlers(deps: {
     },
     async updateProject({ projectDir, patch }) {
       return projects.update(projectDir, patch)
+    },
+    async reconfigureProject({ projectDir, patch }) {
+      await projects.reconfigure(projectDir, patch)
+      return openProject(projectDir)
     },
     async loadImage({ projectDir, imageId }) {
       return decodedImage(projectDir, imageId)

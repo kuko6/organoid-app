@@ -1,7 +1,8 @@
-import { mkdtemp, readdir, readFile, rename, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { renameChannel } from '../settings/edit'
 import { BUILT_IN_TEMPLATES } from '../settings/templates'
 import { createProject, readProject, saveProject } from './projectFile'
 import { ProjectStore } from './projectStore'
@@ -111,4 +112,22 @@ describe('project store', () => {
     await expect(store.update(path.join(root, 'other'), {})).rejects.toThrow(/Open the project/)
   })
 
+  it('saves settings that regroup the files, and regroups on reopening', async () => {
+    const projectDir = path.join(root, 'project')
+    await createProject({ projectDir, dataRoot: root, name: 'P', settings: BUILT_IN_TEMPLATES[0] })
+    for (const channel of ['DAPI', 'GFP', 'TRITC']) await writeFile(path.join(root, `A1ROI1${channel}.tif`), '')
+    const store = new ProjectStore()
+    const { file } = await store.open(projectDir)
+    const renamed = renameChannel(file.settings, 'GFP', 'Green')
+    const settings = { ...renamed, inputs: { ...renamed.inputs, imageName: '{sample}_{roi}' } }
+
+    await store.reconfigure(projectDir, { settings, thresholds: { '1': { Green: 30 } }, display: {} })
+    const reopened = await store.open(projectDir)
+    expect(reopened.grouping?.images.map((image) => image.name)).toEqual(['A1_ROI1'])
+    expect(reopened.file.thresholds).toEqual({ '1': { Green: 30 } })
+    expect(reopened.file.settings.channels.map((channel) => channel.label)).toContain('Green')
+    await expect(
+      store.reconfigure(projectDir, { settings: { ...settings, channels: [] }, thresholds: {}, display: {} }),
+    ).rejects.toThrow()
+  })
 })

@@ -317,6 +317,22 @@ tr.incomplete td {
   padding-left: 18px;
 }
 
+.seen-channels li {
+  margin: 4px 0;
+}
+
+.seen-channels .add-seen {
+  margin-left: 8px;
+  padding: 1px 8px;
+}
+
+/* Secondary: channels found in the files are added from their list. */
+.channels-step > .add-empty {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
 .project-step {
   display: grid;
   gap: 14px;
@@ -327,6 +343,168 @@ tr.incomplete td {
   padding: 10px 14px;
   border: 1px solid rgba(255, 122, 122, 0.4);
   border-radius: 8px;
+  color: var(--danger);
+}
+
+.measurement-step {
+  display: grid;
+  gap: 26px;
+  max-width: 920px;
+}
+
+.measurement-step h3 {
+  margin: 0 0 4px;
+}
+
+.measurement-step h4 {
+  margin: 14px 0 4px;
+}
+
+.measurement-step p {
+  margin: 0 0 8px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* A radio button or checkbox with a name and a plain description. */
+.choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.choices .choice {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.choices .choice.selected {
+  border-color: var(--accent);
+}
+
+.choice input {
+  margin-top: 2px;
+}
+
+.choice > span {
+  display: grid;
+  gap: 2px;
+}
+
+.metric-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 24px;
+}
+
+.metric-group h4 {
+  margin-top: 6px;
+}
+
+.export-columns {
+  max-height: none;
+}
+
+/* The flex box sits inside the cell: a flex td stops being a table cell and loses the row's height. */
+.export-columns .order {
+  display: flex;
+  gap: 2px;
+}
+
+.export-columns td {
+  vertical-align: middle;
+}
+
+.export-columns td input {
+  min-width: 180px;
+}
+
+.export-preview {
+  margin-top: 8px;
+  white-space: normal;
+}
+
+.summary-row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 190px auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+/* An open project's measurement and export settings, over the workspace. */
+.settings-dialog {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(980px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface-strong);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+/* Only once open: a display on the element itself would show a closed <dialog>. */
+.settings-dialog[open] {
+  display: grid;
+}
+
+.settings-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.settings-dialog > header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-dialog h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.settings-body {
+  overflow: auto;
+  padding: 16px 20px;
+}
+
+.settings-dialog > footer {
+  display: grid;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-dialog .wizard-steps {
+  margin-top: 10px;
+}
+
+.regrouping {
+  display: grid;
+  gap: 6px;
+}
+
+.regrouping p {
+  margin: 0;
+}
+
+.reloading {
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  height: 100%;
+}
+
+.settings-note {
+  margin: 0;
   color: var(--danger);
 }
 

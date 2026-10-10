@@ -1,12 +1,14 @@
 import { useMemo } from 'react'
-import { removeChannel, renameChannel, segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
+import { addChannelFor, removeChannel, renameChannel, segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
 import type { ChannelSettings, Settings } from '../../core/settings/schema'
-import type { Grouping } from './NewProjectWizard'
+import type { Grouping } from './useGrouping'
 
 export function ChannelsStep(props: {
   settings: Settings
   grouping: Grouping
   onChange: (settings: Settings) => void
+  /** Told of each rename, so an existing project can move the channel's thresholds and display along. */
+  onRename?: (from: string, to: string) => void
 }) {
   const { settings } = props
   const modelSlots = segmentationSlots(settings)
@@ -30,8 +32,11 @@ export function ChannelsStep(props: {
       channels: settings.channels.map((channel, at) => (at === index ? { ...channel, ...patch } : channel)),
     })
 
-  const rename = (index: number, label: string) =>
-    props.onChange(renameChannel(settings, settings.channels[index].label, label))
+  const rename = (index: number, label: string) => {
+    const from = settings.channels[index].label
+    props.onChange(renameChannel(settings, from, label))
+    props.onRename?.(from, label)
+  }
 
   const setModelInput = (slot: string, label: string) => props.onChange(setSegmentationInput(settings, slot, label))
 
@@ -112,7 +117,9 @@ export function ChannelsStep(props: {
           ))}
         </tbody>
       </table>
-      <button onClick={addChannel}>Add channel</button>
+      <button className="add-empty" onClick={addChannel} title="A rule you fill in yourself; channels found in the files can be added from the list below">
+        Add an empty channel
+      </button>
 
       <div className="form-grid">
         {modelSlots.map((slot) => (
@@ -143,6 +150,11 @@ export function ChannelsStep(props: {
               <li key={raw}>
                 <span className="mono">{raw}</span> → {label ?? <span className="error">not recognised</span>}{' '}
                 <span className="muted">({count} files)</span>
+                {label === null && (
+                  <button type="button" className="add-seen" onClick={() => props.onChange(addChannelFor(settings, raw))}>
+                    Add as a channel
+                  </button>
+                )}
               </li>
             ))}
           </ul>

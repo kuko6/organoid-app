@@ -804,6 +804,13 @@ kbd {
   vector-effect: non-scaling-stroke;
 }
 
+.threshold-plot .suggested {
+  stroke: var(--text);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
 .threshold-plot .cutoff {
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
@@ -812,6 +819,35 @@ kbd {
 .threshold-axis {
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
+}
+
+.threshold-auto {
+  position: relative;
+}
+
+.threshold-auto .row {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Over the content below, so pointing at a button doesn't shift the panel. */
+.auto-tip {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-strong);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.threshold-auto .chip {
+  padding: 1px 8px;
 }
 
 /* The numbers stand out of the muted sentence. */

@@ -126,7 +126,9 @@ image id. Pixel planes cross the MessagePort once per image.
   in the channel colour: the selected one (shared with the annotation tools;
   a table row selects it), else all together; each with its share at or
   above the cutoff; linear, or log on request) is clicked or dragged to set the
-  cutoff, while its pixels at or above it are highlighted live
+  cutoff, or an automatic suggestion from the image's histogram is picked
+  (`autoThreshold.ts`: Otsu, Triangle; bright signal on a dark background),
+  while its pixels at or above it are highlighted live
   (`thresholdHighlight.ts`, a BitmapLayer under the annotations). It also
   lists the image's scores. Those come from `measureObjects`: the core measures the
   committed objects rounded as the file stores them, so the panel shows

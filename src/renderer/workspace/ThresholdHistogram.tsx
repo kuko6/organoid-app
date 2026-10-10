@@ -1,4 +1,4 @@
-import { useId, useMemo, type KeyboardEvent, type PointerEvent } from 'react'
+import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { MeasurementDomain } from '../../core/measurement/conversion'
 import {
   binCounts,
@@ -9,6 +9,7 @@ import {
   valuePosition,
   type ValueCounts,
 } from './valueHistogram'
+import { AUTO_METHODS, suggestCutoff, type AutoMethod } from './autoThreshold'
 
 /** Drawing units: the SVG stretches to the panel, one unit per bin across. */
 const HEIGHT = 100
@@ -29,7 +30,8 @@ export type HistogramValues = {
  * objects as a line in the channel colour (the selected one, else all of
  * them; each series scaled to its own peak), and the counted values (at or
  * above the cutoff) in the highlight colour. Click or drag to set the cutoff;
- * arrow keys step it (Shift: ten steps). Below it, each series' share of
+ * arrow keys step it (Shift: ten steps), or pick an automatic suggestion
+ * (marked while previewed). Below it, each series' share of
  * pixels the cutoff counts. One objects line, not two: overlaid lines of
  * similar shape can't be told apart.
  */
@@ -51,6 +53,23 @@ export function ThresholdHistogram(props: {
   const imagePath = useMemo(() => path(values.image, 'area'), [values.image, bins, log])
   const objectsPath = useMemo(() => path(values.objects?.values, 'line'), [values.objects, bins, log])
   const x = cutoff === undefined ? null : valuePosition(cutoff, bins) * bins.count
+  // Suggestions from the whole image, as ImageJ's Auto Threshold uses the image's histogram.
+  const suggestions = useMemo(
+    () =>
+      AUTO_METHODS.flatMap((auto) => {
+        const value = suggestCutoff(values.image, domain, auto.method)
+        return value === null ? [] : [{ ...auto, value }]
+      }),
+    [values.image, domain],
+  )
+  /**
+   * The suggestion being previewed (its button hovered or focused), not yet
+   * applied: marked on the histogram and explained below the buttons.
+   */
+  const [previewedMethod, setPreviewed] = useState<AutoMethod | null>(null)
+  const previewed = suggestions.find((suggestion) => suggestion.method === previewedMethod) ?? null
+  const previewedX = previewed === null ? null : valuePosition(previewed.value, bins) * bins.count
+  const tipId = useId()
 
   const set = (value: number) => {
     if (value !== cutoff) props.onChange(value)
@@ -102,6 +121,7 @@ export function ThresholdHistogram(props: {
           <path d={imagePath} className="image-values" />
           <path d={imagePath} className="counted-values" fill={props.highlight} clipPath={`url(#${clipId})`} />
           {objectsPath && <path d={objectsPath} className="object-values" stroke={props.color} />}
+          {previewedX !== null && <line x1={previewedX} x2={previewedX} y1={-HEADROOM} y2={HEIGHT} className="suggested" />}
           {x !== null && <line x1={x} x2={x} y1={-HEADROOM} y2={HEIGHT} stroke={props.highlight} className="cutoff" />}
         </svg>
       </div>
@@ -110,6 +130,33 @@ export function ThresholdHistogram(props: {
         <span className="spacer" />
         <span>{domain.max}</span>
       </div>
+      {suggestions.length > 0 && (
+        <div className="threshold-auto">
+          <div className="row">
+            <span className="muted">Auto</span>
+            {suggestions.map((suggestion) => (
+              <button
+                key={suggestion.method}
+                type="button"
+                className={`chip${suggestion.value === cutoff ? ' selected' : ''}`}
+                aria-describedby={previewedMethod === suggestion.method ? tipId : undefined}
+                onPointerEnter={() => setPreviewed(suggestion.method)}
+                onPointerLeave={() => setPreviewed(null)}
+                onFocus={() => setPreviewed(suggestion.method)}
+                onBlur={() => setPreviewed(null)}
+                onClick={() => set(suggestion.value)}
+              >
+                {suggestion.name} <strong>{suggestion.value}</strong>
+              </button>
+            ))}
+          </div>
+          {previewed && (
+            <div id={tipId} role="tooltip" className="auto-tip">
+              <strong>{previewed.name}</strong>: {previewed.when}
+            </div>
+          )}
+        </div>
+      )}
       {cutoff === undefined ? (
         <p className="error">No threshold yet: click the histogram. Until then this channel scores with 0.</p>
       ) : (

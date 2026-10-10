@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "name": "Kami organoids (Gen5)",
   "description": "BioTek Gen5 single-channel TIFFs named like A1ROI1_..._[Confocal DAPI 405,442]_001.tif. Reproduces if-analysis: ImageJ-style 8-bit conversion, thresholded mean score, per-patient GFP/TRITC thresholds.",
   "inputs": {
@@ -36,8 +36,7 @@
       { "name": "ROI summary", "by": ["sample", "roi"] },
       { "name": "Sample summary", "by": ["sample"] },
       { "name": "Sample summary ROI-weighted", "by": ["sample"], "weight": "image" }
-    ],
-    "annotationCoordinates": "centres"
+    ]
   },
   "navigator": { "groupBy": "sample" }
 }

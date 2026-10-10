@@ -59,7 +59,6 @@ export async function exportProject(
     const done = statuses[image.name] === 'done'
     if (!imageIds && objects.length === 0 && !done) continue
     const collection = toExportCollection(objects, {
-      coordinates: settings.export.annotationCoordinates,
       fields: image.fields,
       objectProperty: settings.export.columns.object ?? 'object',
     })

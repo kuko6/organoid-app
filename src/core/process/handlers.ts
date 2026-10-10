@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { roundPoint } from '../annotations/geojson'
 import { AnnotationObjectSchema, PointSchema } from '../annotations/types'
 import { scanFolder } from '../grouping/scanFolder'
 import { loadImage } from '../images/loadImage'
@@ -76,9 +77,9 @@ export function createHandlers(deps: {
   }
 
   return {
-    async scanFolder({ root }) {
+    async scanFolder({ root, skip }) {
       const resolved = await access.resolve(root)
-      return { root: resolved, paths: await scanFolder(resolved) }
+      return { root: resolved, paths: await scanFolder(resolved, { skip }) }
     },
     async createProject({ projectDir, dataRoot, name, settings }) {
       const data = await access.resolve(dataRoot)
@@ -92,6 +93,10 @@ export function createHandlers(deps: {
     },
     async updateProject({ projectDir, patch }) {
       return projects.update(projectDir, patch)
+    },
+    async reconfigureProject({ projectDir, patch }) {
+      await projects.reconfigure(projectDir, patch)
+      return openProject(projectDir)
     },
     async loadImage({ projectDir, imageId }) {
       return decodedImage(projectDir, imageId)
@@ -119,6 +124,15 @@ export function createHandlers(deps: {
       await projects.writeAnnotations(projectDir, imageId, z.array(AnnotationObjectSchema).parse(objects))
       measurements.scheduleRefresh(projectDir, imageId)
       return null
+    },
+    async measureObjects({ projectDir, imageId, objects }) {
+      // Rounded as the annotation file stores them, so this is exactly what
+      // the export measures (and the working file is reused after the save).
+      const stored = z
+        .array(AnnotationObjectSchema)
+        .parse(objects)
+        .map((object) => ({ ...object, points: object.points.map(roundPoint) }))
+      return measurements.measure(projectDir, imageId, stored)
     },
     async exportProject({ projectDir, parent, imageIds }) {
       const ids = imageIds === null ? null : z.array(z.string()).parse(imageIds)

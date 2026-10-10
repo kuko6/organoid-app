@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react'
 import { rankTemplates } from '../../core/grouping/detectTemplate'
-import { groupFiles, type GroupingResult } from '../../core/grouping/groupFiles'
 import { DEFAULT_PROJECT_FOLDER } from '../../core/project/constants'
 import type { OpenedProject } from '../../core/protocol'
-import { SettingsSchema, type Settings } from '../../core/settings/schema'
+import { settingsProblems, type Settings } from '../../core/settings/schema'
 import { BUILT_IN_TEMPLATES } from '../../core/settings/templates'
 import { baseName, callCore, chooseFolder, errorText, joinPath } from '../coreClient'
 import { ChannelsStep } from './ChannelsStep'
 import { FilesStep } from './FilesStep'
+import { MeasurementStep } from './MeasurementStep'
+import { useGrouping } from './useGrouping'
 
-const STEPS = ['Template', 'Files → images', 'Channels', 'Project'] as const
-
-export type Grouping = { result: GroupingResult } | { error: string }
+const STEPS = ['Template', 'Files → images', 'Channels', 'Measurement', 'Project'] as const
 
 export function NewProjectWizard(props: {
   dataRoot: string
@@ -28,19 +27,9 @@ export function NewProjectWizard(props: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // The draft may be mid-edit (e.g. half-typed regex), so grouping can fail.
-  const grouping: Grouping = useMemo(() => {
-    try {
-      return { result: groupFiles(props.paths, settings) }
-    } catch (cause) {
-      return { error: errorText(cause) }
-    }
-  }, [props.paths, settings])
+  const grouping = useGrouping(props.paths, settings)
 
-  const validation = useMemo(() => SettingsSchema.safeParse(settings), [settings])
-  const problems = validation.success
-    ? []
-    : validation.error.issues.map((issue) => `${issue.path.join(' › ') || 'settings'}: ${issue.message}`)
+  const problems = useMemo(() => settingsProblems(settings), [settings])
 
   const pickTemplate = (template: Settings) => {
     setTemplateName(template.name)
@@ -103,7 +92,8 @@ export function NewProjectWizard(props: {
         )}
         {step === 1 && <FilesStep settings={settings} paths={props.paths} grouping={grouping} onChange={setSettings} />}
         {step === 2 && <ChannelsStep settings={settings} grouping={grouping} onChange={setSettings} />}
-        {step === 3 && (
+        {step === 3 && <MeasurementStep settings={settings} onChange={setSettings} measuredNote="choose them in the Channels step" />}
+        {step === 4 && (
           <div className="project-step">
             <label>
               Name

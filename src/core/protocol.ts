@@ -1,20 +1,22 @@
 import type { AnnotationObject } from './annotations/types'
 import type { Point } from './annotations/types'
 import type { LoadedImage } from './images/types'
+import type { ImageMeasurement } from './measurement/measure'
 import type { Prompts } from './segmentation/prompts'
 import type { ProjectFile } from './project/projectFile'
 import type { ProjectExport } from './project/projectExport'
 import type { OpenedProject, ProjectPatch } from './project/projectStore'
 import type { RecentProject } from './project/recents'
 
-export type { OpenedProject, ProjectExport, ProjectPatch }
+export type { ImageMeasurement, OpenedProject, ProjectExport, ProjectPatch }
 
 // Request/response contract between the renderer and the core utility process,
 // carried over a MessagePort. Keeping it in one typed table means a future
 // Rust core only has to implement these messages.
 
 export type CoreMethods = {
-  scanFolder: { params: { root: string }; result: { root: string; paths: string[] } }
+  /** `skip`: folders left out, e.g. a project stored inside its data folder (as opening it does). */
+  scanFolder: { params: { root: string; skip?: string[] }; result: { root: string; paths: string[] } }
   createProject: {
     params: { projectDir: string; dataRoot: string; name: string; settings: unknown }
     result: OpenedProject
@@ -22,6 +24,15 @@ export type CoreMethods = {
   openProject: { params: { projectDir: string }; result: OpenedProject }
   /** The project must be open in this core; returns the saved file. */
   updateProject: { params: { projectDir: string; patch: ProjectPatch }; result: ProjectFile }
+  /**
+   * Saves settings that change file grouping or channels, with thresholds
+   * and display moved to renamed channels, and opens the project again with
+   * the new grouping. Its pending saves (annotations, patches) land first.
+   */
+  reconfigureProject: {
+    params: { projectDir: string; patch: Pick<ProjectFile, 'settings' | 'thresholds' | 'display'> }
+    result: OpenedProject
+  }
   /**
    * Decodes every channel of one image. Pixel arrays are structured-cloned
    * over the port (~8 MB per 2k×2k 16-bit channel), once per image.
@@ -48,6 +59,15 @@ export type CoreMethods = {
   saveAnnotations: {
     params: { projectDir: string; imageId: string; objects: AnnotationObject[] }
     result: null
+  }
+  /**
+   * Measures these objects (the image's committed ones, as they will be
+   * saved) the way the export does, from the image's working file when it
+   * matches. Metrics and thresholds are applied by the caller.
+   */
+  measureObjects: {
+    params: { projectDir: string; imageId: string; objects: AnnotationObject[] }
+    result: ImageMeasurement
   }
   /**
    * Exports into a new folder inside `parent` (chosen in a dialog): clean

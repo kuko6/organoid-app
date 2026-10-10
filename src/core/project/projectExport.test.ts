@@ -82,8 +82,8 @@ describe('project export', () => {
     const annotations = path.join(result.folder, 'annotations')
     expect((await readdir(annotations)).sort()).toEqual(['A1ROI1.geojson', 'A1ROI2.geojson'])
     const exported = JSON.parse(await readFile(path.join(annotations, 'A1ROI1.geojson'), 'utf8'))
-    // Kami: pixel centres on integers, cut at 0; numbered by order as organoid_id.
-    expect(exported.features[0].geometry.coordinates).toEqual([[[0, 0], [1.5, 0], [1.5, 1.5], [0, 1.5], [0, 0]]])
+    // Pixel edges, as stored; numbered by order as organoid_id.
+    expect(exported.features[0].geometry.coordinates).toEqual([[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]])
     expect(exported.features[0]).toMatchObject({ id: 1, properties: { sample: 'A1', roi: 'ROI1', organoid_id: 1 } })
     expect(JSON.parse(await readFile(path.join(annotations, 'A1ROI2.geojson'), 'utf8')).features).toEqual([])
 

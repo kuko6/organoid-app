@@ -2,7 +2,7 @@ import { boundingBox, translate } from '../annotations/geometry'
 import { fillPolygon } from '../annotations/raster'
 import type { Point } from '../annotations/types'
 import type { PixelArray } from '../images/types'
-import { converter, isEightBit, type Conversion } from './conversion'
+import { converter, isEightBit, tabulated, type Conversion } from './conversion'
 
 // Measures one image's objects: which pixels each covers (pixel-centre rule,
 // as the export and skimage rasterise), and per measured channel a histogram
@@ -48,7 +48,7 @@ export function measureImage(
   for (const label of options.channels) {
     const channel = image.channels.find((candidate) => candidate.label === label)
     if (!channel) throw new Error(`The measured channel "${label}" isn't in this image.`)
-    const convert = lookup(converter(options.conversion, channel.data, channel.range), channel.data)
+    const convert = tabulated(converter(options.conversion, channel.data, channel.range), channel.data)
     const eightBit = isEightBit(options.conversion, channel.data)
     pixelsOf.forEach((pixels, at) => {
       measured[at].channels[label] = channelValues(channel.data, pixels, convert, eightBit)
@@ -99,14 +99,6 @@ function channelValues(data: PixelArray, pixels: Int32Array, convert: (value: nu
     counts.set(converted, (counts.get(converted) ?? 0) + 1)
   }
   return { pixels: pixels.length, rawSum, histogram: [...counts].sort((a, b) => a[0] - b[0]) }
-}
-
-/** 16-bit planes get a lookup table: one conversion per value instead of per pixel. */
-function lookup(convert: (value: number) => number, data: PixelArray): (value: number) => number {
-  if (!(data instanceof Uint16Array)) return convert
-  const table = new Float64Array(65536)
-  for (let value = 0; value < table.length; value++) table[value] = convert(value)
-  return (value) => table[value]
 }
 
 /** numpy.median of the uncovered pixels: the mean of the two middle values for an even count. */

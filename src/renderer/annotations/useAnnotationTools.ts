@@ -202,6 +202,8 @@ export function useAnnotationTools(args: {
   return {
     overlay,
     selectedId,
+    /** Selects an object from outside the image (the measurement panel's table); null clears. */
+    select: setSelectedId,
     /** The Click tool's current prompts. */
     prompts: promptInput.prompts,
     /** Counts moves, deletes and flips of existing prompt points. */

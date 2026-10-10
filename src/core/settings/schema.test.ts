@@ -85,6 +85,11 @@ describe('cross-field validation', () => {
     expect(errors(named('x'.repeat(32))).length).toBeGreaterThan(0)
   })
 
+  it('migrates version 3 settings, dropping the annotation coordinates', () => {
+    const v3 = { ...kamiGen5, version: 3, export: { ...kamiGen5.export, annotationCoordinates: 'centres' } }
+    expect(loadSettings(v3)).toEqual(loadSettings(kamiGen5))
+  })
+
   it('migrates version 2 summaries, plain field lists, into named sheets', () => {
     const v2 = { ...kamiGen5, version: 2, export: { ...kamiGen5.export, summaries: [['sample', 'roi'], ['sample']] } }
     expect(loadSettings(v2).export.summaries).toEqual([

@@ -3,6 +3,7 @@ import { AnnotationFiles } from '../annotations/annotationFiles'
 import type { AnnotationObject } from '../annotations/types'
 import { groupFiles, type GroupedImage, type GroupingResult } from '../grouping/groupFiles'
 import { scanFolder } from '../grouping/scanFolder'
+import { changesGrouping } from '../settings/edit'
 import type { Settings } from '../settings/schema'
 import { ProjectFileSchema, readProject, saveProject, type ProjectFile } from './projectFile'
 
@@ -19,7 +20,8 @@ export type OpenedProject = {
 /**
  * The parts of project.json the workspace changes while working. Each key
  * present replaces that whole value (e.g. the full `display` record).
- * `settings` may not change file grouping or channels (see update()).
+ * `settings` may not change file grouping or channels (see update());
+ * reconfigure() does, and the project is opened again.
  */
 export type ProjectPatch = Partial<Pick<ProjectFile, 'display' | 'statuses' | 'lastImage' | 'thresholds' | 'settings'>>
 
@@ -102,6 +104,20 @@ export class ProjectStore {
     return next
   }
 
+  /**
+   * Saves settings that may group the files differently (the project
+   * settings dialog), with the thresholds and display carried over to
+   * renamed channels. Open the project again afterwards: its image list is
+   * the old grouping's.
+   */
+  async reconfigure(projectDir: string, patch: Pick<ProjectFile, 'settings' | 'thresholds' | 'display'>): Promise<void> {
+    const project = this.get(projectDir)
+    const next = ProjectFileSchema.parse({ ...project.file, ...patch })
+    project.file = next
+    project.saving = project.saving.catch(() => {}).then(() => saveProject(project.projectDir, next))
+    await project.saving
+  }
+
   private groupedImage(project: OpenProject, imageId: string): GroupedImage {
     const image = project.images.get(imageId)
     if (!image) throw new Error('This image is no longer part of the project.')
@@ -122,14 +138,6 @@ export class ProjectStore {
     if (!project) throw new Error('Open the project first.')
     return project
   }
-}
-
-/** Whether new settings would group the data folder's files differently. */
-function changesGrouping(before: Settings, after: Settings): boolean {
-  return (
-    JSON.stringify(before.inputs) !== JSON.stringify(after.inputs) ||
-    JSON.stringify(before.channels) !== JSON.stringify(after.channels)
-  )
 }
 
 /** Objects read from files without a class get the project's first class. */

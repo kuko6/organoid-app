@@ -1,5 +1,5 @@
 import type { Metric } from '../settings/schema'
-import type { ChannelValues } from './measure'
+import type { ChannelValues, ImageMeasurement } from './measure'
 
 // Metric values from one object's stored channel values (measure.ts). The
 // threshold is in the measurement domain and inclusive (values >= it count
@@ -49,6 +49,43 @@ export function metricValue(
     case 'background_subtracted_mean':
       return background === null ? null : values.rawSum / pixels - background
   }
+}
+
+/** Channel -> metric -> value, for one object. */
+export type ObjectMetrics = Record<string, Partial<Record<Metric, number | null>>>
+
+/**
+ * Every metric of every channel, per object of one image (in the
+ * measurement's order). `cutoffs` holds each channel's threshold.
+ */
+export function objectMetrics(
+  measurement: ImageMeasurement,
+  channels: readonly string[],
+  metrics: readonly Metric[],
+  cutoffs: Readonly<Record<string, number>>,
+): ObjectMetrics[] {
+  return measurement.objects.map((object) => {
+    const values: ObjectMetrics = {}
+    for (const channel of channels) {
+      const measured = object.channels[channel]
+      const background = measurement.background[channel] ?? null
+      values[channel] = Object.fromEntries(
+        metrics.map((metric) => [metric, measured ? metricValue(metric, measured, cutoffs[channel] ?? 0, background) : null]),
+      )
+    }
+    return values
+  })
+}
+
+/** pandas' mean: missing values are skipped. */
+export function meanOf(values: readonly (number | null | undefined)[]): number | null {
+  const present = values.filter((value): value is number => typeof value === 'number')
+  return present.length > 0 ? present.reduce((sum, value) => sum + value, 0) / present.length : null
+}
+
+/** Metrics whose value depends on the threshold. */
+export function usesThreshold(metric: Metric): boolean {
+  return metric === 'thresholded_mean' || metric === 'fraction_above' || metric === 'mean_above'
 }
 
 /** Metrics with whole-number values (written without decimals). */

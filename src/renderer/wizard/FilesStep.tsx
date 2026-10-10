@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { GroupingIssue } from '../../core/grouping/groupFiles'
 import { patternGroupNames, type Settings } from '../../core/settings/schema'
-import type { Grouping } from './NewProjectWizard'
+import type { Grouping } from './useGrouping'
 
 const MAX_ROWS = 300
 const MAX_ISSUES_PER_KIND = 8

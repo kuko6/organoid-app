@@ -76,7 +76,8 @@ image id. Pixel planes cross the MessagePort once per image.
   `check_sam_onnx --fixture` folder to also test a full real image.
 - `settings.segmentation.inputs` maps model slots to channels; the dock's
   picker switches them. Requests carry the mapping (not read from the saved
-  file), and workspace settings patches may not change grouping or channels.
+  file), and workspace settings patches may not change grouping or channels
+  (only `reconfigureProject` does, see the settings dialog below).
 - Mask → outline (`maskOutline.ts`): the piece under the first + point,
   holes filled, Gaussian-smoothed by `settings.segmentation.smoothing` (px;
   0 = exact mask), traced at 0.5, simplified to ≤160 vertices by raising the
@@ -99,9 +100,9 @@ image id. Pixel planes cross the MessagePort once per image.
   (`export-<date>-<time>`) inside a chosen one, laid out like if-analysis'
   output: `annotations/` (clean GeoJSON, `annotations/export.ts`),
   `measurements.csv` and `measurements.xlsx`. Features and table rows number
-  objects by index order under the export's object column;
-  `settings.export.annotationCoordinates` picks `edges` (QuPath, the app) or
-  `centres` (if-analysis: shifted −0.5, then cut at 0). Problems if-analysis
+  objects by index order under the export's object column. Coordinates are
+  the stored ones, pixel x at [x, x + 1), which QuPath and if-analysis both
+  read (if-analysis shifts by −0.5 for `skimage.draw.polygon`). Problems if-analysis
   would refuse (no pixels, shared pixels) and missing thresholds are reported.
 
 ### Measurement
@@ -118,14 +119,46 @@ image id. Pixel planes cross the MessagePort once per image.
   the same order; the score (`thresholded_mean`) sums whole numbers and
   divides once, as numpy does, so both match bit for bit.
 - Thresholds live in project.json `thresholds` (scope value → channel →
-  cutoff, `*` for global), in the measurement domain and inclusive. No UI yet.
+  cutoff, `*` for global), in the measurement domain and inclusive
+  (`measurement/thresholds.ts` picks an image's scope value). The
+  measurement panel (M) edits them for the open image's scope value (and
+  lists every value), one channel at a time as in ImageJ's Threshold dialog:
+  its histogram (`valueHistogram.ts`; the whole image in grey, the objects
+  in the channel colour: the selected one (shared with the annotation tools;
+  a table row selects it), else all together; each with its share at or
+  above the cutoff; linear, or log on request) is clicked or dragged to set the
+  cutoff, or an automatic suggestion from the image's histogram is picked
+  (`autoThreshold.ts`: Otsu, Triangle; bright signal on a dark background),
+  while its pixels at or above it are highlighted live
+  (`thresholdHighlight.ts`, a BitmapLayer under the annotations). It also
+  lists the image's scores. Those come from `measureObjects`: the core measures the
+  committed objects rounded as the file stores them, so the panel shows
+  exactly what the export writes; metrics and cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:
   `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
   and `summaries` (named sheets grouped `by` fields, weighted per object or
   per image). Summaries carry fields constant within a group (a sample's
   patient). Rows and groups sort like Python strings (`ROI10` < `ROI2`). The
   CSV writes numbers like Python's csv module; the workbook (`write-excel-file`)
-  follows the notebook's `write_excel` (frozen header, widths 12-24).
+  follows the notebook's `write_excel` (frozen header, widths 12-24). The
+  column layout (`settings/columns.ts`, `measurementColumnIds`) is shared
+  with the wizard.
+- The wizard's Measurement step (`wizard/MeasurementStep.tsx`) edits the
+  conversion, metrics, threshold scope and channels, column names and order,
+  and summary sheets, through `settings/edit.ts` and `settings/columns.ts`.
+  Its texts (`measurementOptions.ts`) are written for biologists: what an
+  option does to their numbers, not how it is computed.
+- An open project edits the wizard's Files, Channels and Measurement steps
+  in the workspace's Settings dialog (`ProjectSettingsDialog.tsx`, a draft
+  saved as a whole). Measurement changes are an ordinary settings patch.
+  Grouping or channel changes (`changesGrouping`) go through
+  `reconfigureProject`: the workspace unmounts (its pending saves go first),
+  the core saves and opens the project again with the new grouping. Before
+  that the dialog says which images keep their names (annotations and
+  statuses follow names; files of dropped images stay on disk) and moves
+  thresholds and display to renamed channels (`settingsChanges.ts`).
+  Thresholds are never rewritten otherwise; the dialog warns when a new
+  conversion or threshold scope leaves them meaning something else.
 - Coordinates: the viewer and stored files put pixel x at [x, x + 1); SAM and
   skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
   outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).

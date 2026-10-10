@@ -31,6 +31,17 @@ export function converter(conversion: Conversion, plane: PixelArray, range: [num
   return (value) => Math.trunc(clip((value - lo) * scale + 0.5))
 }
 
+/**
+ * The converter as a lookup table for 16-bit planes: one conversion per
+ * possible value instead of one per pixel.
+ */
+export function tabulated(convert: Converter, plane: PixelArray): Converter {
+  if (!(plane instanceof Uint16Array)) return convert
+  const table = new Float64Array(65536)
+  for (let value = 0; value < table.length; value++) table[value] = convert(value)
+  return (value) => table[value]
+}
+
 /** Whether converted values are whole numbers 0-255 (dense histograms fit). */
 export function isEightBit(conversion: Conversion, plane: PixelArray): boolean {
   return conversion !== 'raw' || plane instanceof Uint8Array
@@ -38,4 +49,26 @@ export function isEightBit(conversion: Conversion, plane: PixelArray): boolean {
 
 function clip(value: number): number {
   return Math.min(Math.max(value, 0), 255)
+}
+
+export type MeasurementDomain = {
+  /** Input bounds: 0-255 for 8-bit values, else this plane's own range. */
+  min: number
+  max: number
+  integer: boolean
+  /** Whether values past the bounds can't occur at all (8-bit), not just in this plane. */
+  bounded: boolean
+}
+
+/** The values a plane's measurements (and so its thresholds) can take. */
+export function measurementDomain(conversion: Conversion, plane: PixelArray, range: [number, number]): MeasurementDomain {
+  if (isEightBit(conversion, plane)) return { min: 0, max: 255, integer: true, bounded: true }
+  const integer = !(plane instanceof Float32Array)
+  return { min: Math.min(0, range[0]), max: range[1], integer, bounded: false }
+}
+
+/** A typed cutoff made valid for the domain: whole numbers for integer values, 8-bit ones clamped. */
+export function domainValue(value: number, domain: MeasurementDomain): number {
+  const whole = domain.integer ? Math.round(value) : value
+  return domain.bounded ? Math.min(Math.max(whole, domain.min), domain.max) : whole
 }

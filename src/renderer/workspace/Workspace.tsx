@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { OpenedProject } from '../../core/protocol'
+import type { CoreMethods, OpenedProject } from '../../core/protocol'
 import { segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
 import { cachedLoader } from '../../core/util/promiseCache'
 import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
@@ -16,13 +16,26 @@ import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
+import { MeasurementPanel } from './MeasurementPanel'
+import { ProjectSettingsDialog } from './ProjectSettingsDialog'
+import { useMeasurementPanel } from './useMeasurementPanel'
 import { useProjectExport } from './useProjectExport'
 import { useLoadedImage } from './useLoadedImage'
 import { useProjectFile } from './useProjectFile'
 import { workspaceCommands } from './workspaceCommands'
 
+export type ReconfigurePatch = CoreMethods['reconfigureProject']['params']['patch']
+
 /** One open project: image rail, viewer, channel list and the tool dock. */
-export function Workspace(props: { project: OpenedProject; onClose: () => void }) {
+export function Workspace(props: {
+  project: OpenedProject
+  onClose: () => void
+  /**
+   * Saves settings that group the files differently and reopens the project.
+   * The workspace unmounts first, so its pending saves are sent before.
+   */
+  onReconfigure: (patch: ReconfigurePatch) => void
+}) {
   const { projectDir, dataRoot, grouping } = props.project
   const { file, update, saveError } = useProjectFile(projectDir, props.project.file)
   const viewer = useRef<ImageViewerHandle>(null)
@@ -143,6 +156,22 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     onResult: tools.showPromptResult,
   })
 
+  const measurements = useMeasurementPanel({
+    projectDir,
+    file,
+    update,
+    images,
+    image,
+    channels,
+    objects: ready?.state?.objects ?? null,
+    selectedObject: tools.selectedId,
+    onSelectObject: tools.select,
+  })
+  // The threshold highlight sits under the annotation layers.
+  const overlay = annotationDocument
+    ? { ...tools.overlay, layers: [...measurements.layers, ...tools.overlay.layers] }
+    : undefined
+
   const setImageDone = (name: string, done: boolean) =>
     update((current) => ({ statuses: setDone(current.statuses, name, done) }))
   const doneAndNext = () => {
@@ -154,31 +183,34 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     if (next) select(next.id)
   }
 
-  useKeyboardCommands(
-    workspaceCommands({
-      previousImage: () => step(-1),
-      nextImage: () => step(1),
-      fit: () => viewer.current?.fit(),
-      toggleChannel,
-      soloChannel: soloChannelAt,
-      setTool,
-      segment: segmentation.segment,
-      commit: tools.commitDraft,
-      doneAndNext,
-      toggleDone: () => {
-        if (selected) setImageDone(selected.name, file.statuses[selected.name] !== 'done')
-      },
-      cancel: tools.cancel,
-      removeLast: tools.removeLast,
-      finishPolygon: tools.finishPolygon,
-      undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
-      redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
-      exportAll: projectExport.exportAll,
-      exportImage: () => {
-        if (selectedId) projectExport.exportImage(selectedId)
-      },
-    }),
-  )
+  // The settings dialog is modal: shortcuts wait until it closes.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  const commands = workspaceCommands({
+    previousImage: () => step(-1),
+    nextImage: () => step(1),
+    fit: () => viewer.current?.fit(),
+    toggleChannel,
+    soloChannel: soloChannelAt,
+    setTool,
+    segment: segmentation.segment,
+    commit: tools.commitDraft,
+    doneAndNext,
+    toggleDone: () => {
+      if (selected) setImageDone(selected.name, file.statuses[selected.name] !== 'done')
+    },
+    cancel: tools.cancel,
+    removeLast: tools.removeLast,
+    finishPolygon: tools.finishPolygon,
+    undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
+    redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
+    toggleMeasurements: measurements.toggle,
+    exportAll: projectExport.exportAll,
+    exportImage: () => {
+      if (selectedId) projectExport.exportImage(selectedId)
+    },
+  })
+  useKeyboardCommands(settingsOpen ? [] : commands)
 
   const done = images.filter((candidate) => file.statuses[candidate.name] === 'done').length
   const problem = saveError ?? annotationSaveError
@@ -200,6 +232,17 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
         {selected && <ImageFields fields={selected.fields} />}
         <span className="spacer" />
         {problem && <span className="error">Not saved: {problem}</span>}
+        <button
+          title="Thresholds and this image's scores (M)"
+          aria-pressed={measurements.open}
+          className={measurements.open ? 'selected' : undefined}
+          onClick={measurements.toggle}
+        >
+          Measurements
+        </button>
+        <button title="Files, channels, metrics, thresholds and export columns" onClick={() => setSettingsOpen(true)}>
+          Settings…
+        </button>
         <ExportStatus {...projectExport} />
         <button
           title="Export annotations and measurements (⌘E; this image only: ⇧⌘E)"
@@ -224,7 +267,7 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
       />
 
       <section className="stage">
-        <ImageViewer ref={viewer} image={image} channels={layers} overlay={annotationDocument ? tools.overlay : undefined} />
+        <ImageViewer ref={viewer} image={image} channels={layers} overlay={overlay} />
         <StageMessage
           error={
             !dataRoot
@@ -235,6 +278,22 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
           }
           status={loading ? 'Loading…' : segmentation.busy ? 'Segmenting…' : segmentation.notice}
         />
+        {image && measurements.open && <MeasurementPanel {...measurements.panel} onClose={measurements.close} />}
+        {settingsOpen && (
+          <ProjectSettingsDialog
+            file={file}
+            dataRoot={dataRoot}
+            projectDir={projectDir}
+            images={images}
+            counts={counts}
+            onSave={(settings) => {
+              update({ settings })
+              setSettingsOpen(false)
+            }}
+            onReconfigure={props.onReconfigure}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
         {image && <ChannelList channels={channels} onToggle={toggleChannel} onChange={changeChannel} />}
         {image && (
           <Dock

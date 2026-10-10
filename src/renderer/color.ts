@@ -6,3 +6,8 @@ export function hexToRgb(hex: string): Rgb {
   if (!match) return [255, 255, 255]
   return [Number.parseInt(match[1], 16), Number.parseInt(match[2], 16), Number.parseInt(match[3], 16)]
 }
+
+/** [76, 141, 255] → "rgb(76 141 255)". */
+export function rgbToCss([r, g, b]: Rgb): string {
+  return `rgb(${r} ${g} ${b})`
+}

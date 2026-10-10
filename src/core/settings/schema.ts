@@ -7,7 +7,7 @@ import { z } from 'zod'
 // Bump SETTINGS_VERSION on any breaking change and add a step to
 // migrateSettings() so existing projects and shared template files keep
 // opening.
-export const SETTINGS_VERSION = 3
+export const SETTINGS_VERSION = 4
 
 const regexString = z.string().refine(
   (source) => {
@@ -134,11 +134,6 @@ const ExportSchema = z.object({
   columnOrder: z.array(z.string()).default([]),
   // One workbook sheet each, after the measurements table.
   summaries: z.array(SummarySchema).default([]),
-  // Where exported annotation GeoJSON puts pixel (0, 0). "edges" (QuPath,
-  // this app's own files): it spans [0, 1). "centres" (skimage.draw.polygon,
-  // if-analysis): its centre is at 0. Optional with a default, so older
-  // settings files still load.
-  annotationCoordinates: z.enum(['edges', 'centres']).default('edges'),
 })
 
 const NavigatorSchema = z.object({
@@ -153,7 +148,7 @@ const SettingsShape = z.object({
   channels: z.array(ChannelSchema).min(1),
   segmentation: SegmentationSchema,
   measurement: MeasurementSchema,
-  export: ExportSchema.default({ columns: {}, columnOrder: [], summaries: [], annotationCoordinates: 'edges' }),
+  export: ExportSchema.default({ columns: {}, columnOrder: [], summaries: [] }),
   navigator: NavigatorSchema.default({}),
 })
 
@@ -241,6 +236,14 @@ export function placeholders(template: string | undefined): string[] {
  */
 export const SettingsSchema = z.preprocess(migrateSettings, CurrentSettingsSchema)
 
+/** Why settings don't validate, one line per issue ("measurement › metrics: …"); empty when they do. */
+export function settingsProblems(settings: unknown): string[] {
+  const validation = SettingsSchema.safeParse(settings)
+  return validation.success
+    ? []
+    : validation.error.issues.map((issue) => `${issue.path.join(' › ') || 'settings'}: ${issue.message}`)
+}
+
 /** Validate untrusted JSON (a project file or a shared template). */
 export function loadSettings(json: unknown): Settings {
   return SettingsSchema.parse(json)
@@ -279,6 +282,17 @@ function migrateSettings(json: unknown): unknown {
           }
         : exported,
     }
+  }
+  if (settings.version === 3) {
+    // 4 removed export.annotationCoordinates: exports always use pixel edges
+    // (QuPath's convention, which if-analysis now reads too).
+    const { export: exported } = settings
+    let next = exported
+    if (isRecord(exported)) {
+      const { annotationCoordinates: _removed, ...rest } = exported
+      next = rest
+    }
+    settings = { ...settings, version: 4, export: next }
   }
   return settings
 }

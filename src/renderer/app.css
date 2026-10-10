@@ -713,6 +713,8 @@ kbd {
   top: 12px;
   left: 12px;
   display: grid;
+  /* minmax(0, …): wide content (a long table) scrolls inside its section instead of widening the panel. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   width: 280px;
   max-height: calc(100% - 80px);
@@ -739,7 +741,7 @@ kbd {
   color: var(--accent);
 }
 
-.measurement-panel input:not([type='range']) {
+.measurement-panel input {
   padding: 3px 6px;
   border-radius: 5px;
   font-variant-numeric: tabular-nums;
@@ -755,27 +757,85 @@ kbd {
   background: none;
 }
 
-.threshold-row {
-  display: grid;
-  /* minmax(0, …): a range input's intrinsic width would otherwise widen the panel. */
-  grid-template-columns: 10px 44px minmax(0, 1fr) 48px auto;
-  gap: 6px;
+.threshold-channels .chip {
+  display: flex;
+  gap: 5px;
   align-items: center;
+  padding: 2px 8px;
 }
 
-.measurement-panel input[type='range'] {
+.threshold-histogram {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.threshold-plot {
+  height: 90px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.25);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.threshold-plot:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.threshold-plot svg {
+  display: block;
   width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  accent-color: var(--accent);
+  height: 100%;
 }
 
-/* Inputs default to width: 100%, which lets an auto-sized table column grow. */
-.threshold-all td input {
-  width: 56px;
+.threshold-plot .image-values {
+  fill: var(--muted);
+  opacity: 0.55;
+}
+
+.threshold-plot .counted-values {
+  opacity: 0.8;
+}
+
+.threshold-plot .object-values {
+  fill: none;
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.threshold-plot .cutoff {
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.threshold-axis {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The numbers stand out of the muted sentence. */
+.threshold-share strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.threshold-controls {
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.threshold-controls label input {
+  width: 64px;
+}
+
+.threshold-controls button:not(.icon) {
+  padding: 2px 8px;
+}
+
+.threshold-controls button.selected {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .score-section h3 select {
@@ -784,21 +844,82 @@ kbd {
   font-weight: 400;
 }
 
+/* Every scope value's cutoffs, folded under the histogram. */
 .threshold-all {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .threshold-all summary {
+  gap: 4px;
   cursor: pointer;
+  list-style: none;
+}
+
+.threshold-all summary::-webkit-details-marker {
+  display: none;
+}
+
+.threshold-all .caret {
+  transition: transform 120ms ease;
+}
+
+.threshold-all[open] .caret {
+  transform: rotate(90deg);
+}
+
+.threshold-all-scroll {
+  overflow: auto;
+  max-height: 30vh;
+  margin-top: 4px;
+}
+
+.threshold-all table {
+  width: 100%;
+}
+
+.threshold-all th {
+  font-weight: 500;
+  text-align: left;
+}
+
+.threshold-all th.scope-name {
+  color: var(--muted);
+  text-transform: capitalize;
+}
+
+.threshold-all th .row {
+  gap: 5px;
+}
+
+/* Inputs default to width: 100%, which lets an auto-sized table column grow. */
+.threshold-all td input {
+  width: 56px;
+}
+
+.threshold-all td.missing input {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
 }
 
 .threshold-all tr.current td:first-child {
   color: var(--accent);
+  font-weight: 600;
 }
 
 .score-scroll {
   overflow: auto;
   max-height: 40vh;
+}
+
+.score-section tbody tr {
+  cursor: pointer;
+}
+
+.score-section tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.score-section tbody tr.selected td {
+  background: rgb(var(--accent-rgb) / 0.14);
 }
 
 .score-section tfoot td {
@@ -819,7 +940,8 @@ kbd {
     animation: none;
   }
 
-  .dock-button {
+  .dock-button,
+  .threshold-all .caret {
     transition: none;
   }
 }

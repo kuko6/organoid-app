@@ -6,7 +6,7 @@ import { measureImage, type ImageMeasurement } from './measure'
 import { metricValue } from './metrics'
 import { formatCell, pythonFloat, toCsv } from './tableFiles'
 import { measurementTables, type MeasuredObjects } from './tables'
-import { setThreshold, thresholdKey, thresholdKeys } from './thresholds'
+import { setThreshold, thresholdKey, thresholdKeyLabel, thresholdKeys, thresholdScopeName } from './thresholds'
 
 const kami = BUILT_IN_TEMPLATES[0]
 
@@ -138,6 +138,15 @@ describe('thresholds', () => {
   it('keys images by the threshold scope and lists the project values', () => {
     expect(thresholdKey(kami, image('A3ROI1', '3'))).toBe('3')
     expect(thresholdKeys(kami, [image('A3ROI1', '3'), image('B10ROI1', '10'), image('B3ROI2', '3')])).toEqual(['10', '3'])
+  })
+
+  it('names scope values for the list of every threshold', () => {
+    expect(thresholdScopeName(kami)).toBe('patient')
+    expect(thresholdKeyLabel(kami, '3')).toBe('3')
+    expect(thresholdKeyLabel(kami, '')).toBe('no patient')
+    const global = { ...kami, measurement: { ...kami.measurement, thresholds: { ...kami.measurement.thresholds, scope: 'global' as const } } }
+    expect(thresholdScopeName(global)).toBeNull()
+    expect(thresholdKeyLabel(global, '*')).toBe('every image')
   })
 
   it('sets and removes cutoffs, dropping emptied scope values', () => {

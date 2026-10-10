@@ -48,6 +48,20 @@ export function describeThresholdKey(settings: Settings, key: string): string {
   return 'every image'
 }
 
+/** What scope values are: the pattern field ("patient"), "image", or null for one global value. */
+export function thresholdScopeName(settings: Settings): string | null {
+  const { scope, field } = settings.measurement.thresholds
+  if (scope === 'field') return field ?? null
+  return scope === 'image' ? 'image' : null
+}
+
+/** A scope value under its scope's name, as a list shows it: "3", "no patient", or "every image". */
+export function thresholdKeyLabel(settings: Settings, key: string): string {
+  const name = thresholdScopeName(settings)
+  if (name === null) return 'every image'
+  return key === '' ? `no ${name}` : key
+}
+
 /**
  * The cutoff for one image and channel: 0 for channels without thresholds,
  * undefined when the project has none set yet (the export scores with 0).

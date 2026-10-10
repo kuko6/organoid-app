@@ -153,6 +153,8 @@ export function Workspace(props: { project: OpenedProject; onClose: () => void }
     image,
     channels,
     objects: ready?.state?.objects ?? null,
+    selectedObject: tools.selectedId,
+    onSelectObject: tools.select,
   })
   // The threshold highlight sits under the annotation layers.
   const overlay = annotationDocument

@@ -121,9 +121,14 @@ image id. Pixel planes cross the MessagePort once per image.
   cutoff, `*` for global), in the measurement domain and inclusive
   (`measurement/thresholds.ts` picks an image's scope value). The
   measurement panel (M) edits them for the open image's scope value (and
-  lists every value), highlights one channel's pixels at or above its cutoff
-  (`thresholdHighlight.ts`, a BitmapLayer under the annotations), and lists
-  the image's scores. Those come from `measureObjects`: the core measures the
+  lists every value), one channel at a time as in ImageJ's Threshold dialog:
+  its histogram (`valueHistogram.ts`; the whole image in grey, the objects
+  in the channel colour: the selected one (shared with the annotation tools;
+  a table row selects it), else all together; each with its share at or
+  above the cutoff; linear, or log on request) is clicked or dragged to set the
+  cutoff, while its pixels at or above it are highlighted live
+  (`thresholdHighlight.ts`, a BitmapLayer under the annotations). It also
+  lists the image's scores. Those come from `measureObjects`: the core measures the
   committed objects rounded as the file stores them, so the panel shows
   exactly what the export writes; metrics and cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:

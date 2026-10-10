@@ -10,13 +10,18 @@ import {
   setThreshold,
   thresholdedChannels,
   thresholdKey,
+  thresholdKeyLabel,
   thresholdKeys,
+  thresholdScopeName,
 } from '../../core/measurement/thresholds'
+import { hexToRgb, rgbToCss } from '../color'
 import type { ProjectFile } from '../../core/project/projectFile'
 import type { ProjectPatch } from '../../core/protocol'
 import { measuredChannels } from '../../core/settings/channelRules'
 import type { ChannelView } from './channelDisplay'
-import type { ThresholdEditor } from './MeasurementPanel'
+import type { ThresholdChannel, ThresholdEditor } from './MeasurementPanel'
+import { highlightColor } from './thresholdHighlight'
+import { mergeValues, planeValues } from './valueHistogram'
 import type { Metric } from '../../core/settings/schema'
 import { defaultScoreMetric, objectScores, scoreMetrics, type ObjectScores } from './objectScores'
 import { useImageMeasurement } from './useImageMeasurement'
@@ -25,9 +30,10 @@ import { useThresholdHighlight } from './useThresholdHighlight'
 const NO_OBJECTS: readonly AnnotationObject[] = []
 
 /**
- * The measurement panel's state: open or closed, the threshold being
- * previewed, the open image's measurement and scores, and threshold edits
- * (saved with the project file). Measures only while the panel is open.
+ * The measurement panel's state: open or closed, the channel being
+ * thresholded (its histogram and highlight), the open image's measurement and
+ * scores, and threshold edits (saved with the project file). Measures and
+ * counts values only while the panel is open.
  */
 export function useMeasurementPanel(args: {
   projectDir: string
@@ -39,11 +45,16 @@ export function useMeasurementPanel(args: {
   channels: readonly ChannelView[]
   /** The image's committed objects; null until its annotations are ready. */
   objects: readonly AnnotationObject[] | null
+  /** The image's selected object (shared with the annotation tools): its own histogram line. */
+  selectedObject: string | null
+  onSelectObject: (id: string | null) => void
 }) {
-  const { projectDir, file, update, images, image, channels, objects } = args
+  const { projectDir, file, update, images, image, channels, objects, selectedObject, onSelectObject } = args
   const { settings, thresholds } = file
   const [open, setOpen] = useState(false)
-  const [preview, setPreview] = useState<string | null>(null)
+  const [chosenChannel, setChannel] = useState<string | null>(null)
+  const [highlight, setHighlight] = useState(true)
+  const [log, setLog] = useState(false)
   const [chosenMetric, setMetric] = useState<Metric | null>(null)
   const metric =
     chosenMetric && settings.measurement.metrics.includes(chosenMetric) ? chosenMetric : defaultScoreMetric(settings)
@@ -69,45 +80,91 @@ export function useMeasurementPanel(args: {
   )
 
   const key = grouped ? thresholdKey(settings, grouped) : null
-  const thresholded = thresholdedChannels(settings)
-  const editor: ThresholdEditor | null =
-    image && key !== null && thresholded.length > 0
-      ? {
-          key,
-          description: describeThresholdKey(settings, key),
-          keys: thresholdKeys(settings, images).map((each) => ({ key: each, description: describeThresholdKey(settings, each) })),
-          values: thresholds,
-          channels: thresholded.flatMap((label) => {
+  const { conversion } = settings.measurement
+  const editorChannels = useMemo<ThresholdChannel[]>(
+    () =>
+      image
+        ? thresholdedChannels(settings).flatMap((label) => {
             const plane = image.channels.find((candidate) => candidate.label === label)
             const view = channels.find((candidate) => candidate.label === label)
             if (!plane || !view) return []
-            return [{ label, color: view.color, domain: measurementDomain(settings.measurement.conversion, plane.data, plane.range) }]
-          }),
+            return [
+              {
+                label,
+                color: view.color,
+                highlight: rgbToCss(highlightColor(hexToRgb(view.color))),
+                domain: measurementDomain(conversion, plane.data, plane.range),
+              },
+            ]
+          })
+        : [],
+    [image, channels, settings, conversion],
+  )
+  const selected = editorChannels.find((channel) => channel.label === chosenChannel) ?? editorChannels[0] ?? null
+  const selectedLabel = selected?.label ?? null
+
+  // The selected channel's values, counted once per image and channel.
+  const plane = open && image ? image.channels.find((candidate) => candidate.label === selectedLabel) : undefined
+  const imageValues = useMemo(() => (plane ? planeValues(plane, conversion) : null), [plane, conversion])
+  // The objects' line: the selected object's values, else every object's together.
+  const objectValues = useMemo(() => {
+    if (!measurement || !selectedLabel || measurement.objects.length === 0) return null
+    const at = measurement.objects.findIndex((object) => object.id === selectedObject)
+    if (at >= 0) return { number: at + 1, values: measurement.objects[at].channels[selectedLabel]?.histogram ?? [] }
+    return { number: null, values: mergeValues(measurement.objects.map((object) => object.channels[selectedLabel]?.histogram ?? [])) }
+  }, [measurement, selectedObject, selectedLabel])
+  const histogram = useMemo(
+    () => (imageValues ? { image: imageValues, objects: objectValues } : null),
+    [imageValues, objectValues],
+  )
+
+  const editor: ThresholdEditor | null =
+    key !== null && selected
+      ? {
+          key,
+          description: describeThresholdKey(settings, key),
+          scopeName: thresholdScopeName(settings),
+          keys: thresholdKeys(settings, images).map((each) => ({
+            key: each,
+            label: thresholdKeyLabel(settings, each),
+            description: describeThresholdKey(settings, each),
+          })),
+          values: thresholds,
+          channels: editorChannels,
           onChange: (scope, channel, value) =>
             update((current) => ({ thresholds: setThreshold(current.thresholds, scope, channel, value) })),
-          preview,
-          onPreview: setPreview,
+          selected,
+          onSelect: setChannel,
+          histogram,
+          highlight,
+          onHighlight: setHighlight,
+          log,
+          onLog: setLog,
         }
       : null
 
-  const previewed = open && preview !== null && thresholded.includes(preview) ? preview : null
   const layers: Layer[] = useThresholdHighlight({
     image,
-    preview: previewed
-      ? {
-          channel: previewed,
-          cutoff: cutoffs[previewed] ?? 0,
-          color: channels.find((candidate) => candidate.label === previewed)?.color ?? '#ffffff',
-        }
-      : null,
-    conversion: settings.measurement.conversion,
+    preview:
+      open && highlight && selected
+        ? { channel: selected.label, cutoff: cutoffs[selected.label] ?? 0, color: selected.color }
+        : null,
+    conversion,
   })
 
   return {
     open,
     toggle: () => setOpen((current) => !current),
     close: () => setOpen(false),
-    panel: { thresholds: editor, scores, metrics: scoreMetrics(settings), onMetricChange: setMetric, error },
+    panel: {
+      thresholds: editor,
+      scores,
+      metrics: scoreMetrics(settings),
+      onMetricChange: setMetric,
+      selectedObject,
+      onSelectObject,
+      error,
+    },
     layers,
   }
 }

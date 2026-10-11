@@ -42,6 +42,14 @@ export function chooseFolder(title: string, defaultPath?: string): Promise<strin
   return window.organoid.chooseFolder(title, defaultPath)
 }
 
+export function chooseFile(title: string): Promise<string | null> {
+  return window.organoid.chooseFile(title)
+}
+
+export function chooseSaveFile(title: string, defaultName?: string): Promise<string | null> {
+  return window.organoid.chooseSaveFile(title, defaultName)
+}
+
 export function joinPath(...parts: string[]): string {
   return parts.join('/').replace(/\/{2,}/g, '/')
 }

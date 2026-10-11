@@ -13,6 +13,7 @@ import type { CoreMethods } from '../protocol'
 import { PromptsSchema } from '../segmentation/prompts'
 import type { SegmentationImage, Segmenter } from '../segmentation/segmenter'
 import { loadSettings } from '../settings/schema'
+import { writeTemplateFile, type TemplateLibrary } from '../settings/templateLibrary'
 import { PromiseCache } from '../util/promiseCache'
 import type { FolderAccess } from './folderAccess'
 
@@ -32,8 +33,9 @@ export function createHandlers(deps: {
   projects: ProjectStore
   recents: RecentProjects
   segmenter: Segmenter
+  templates: TemplateLibrary
 }): Handlers {
-  const { access, projects, recents, segmenter } = deps
+  const { access, projects, recents, segmenter, templates } = deps
   const images = new PromiseCache<LoadedImage>(IMAGE_CACHE_SIZE)
 
   function decodedImage(projectDir: string, imageId: string): Promise<LoadedImage> {
@@ -143,6 +145,23 @@ export function createHandlers(deps: {
     },
     async forgetRecent({ projectDir }) {
       await recents.remove(projectDir)
+      return null
+    },
+    async listTemplates() {
+      return templates.list()
+    },
+    async saveTemplate({ settings }) {
+      return templates.save(settings)
+    },
+    async importTemplate({ file }) {
+      return templates.import(await access.resolve(file))
+    },
+    async removeTemplate({ name }) {
+      await templates.remove(z.string().parse(name))
+      return null
+    },
+    async exportTemplate({ settings, file }) {
+      await writeTemplateFile(await access.resolve(file), settings)
       return null
     },
   }

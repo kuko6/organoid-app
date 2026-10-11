@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_PROJECT_FOLDER } from '../../core/project/constants'
-import type { OpenedProject } from '../../core/protocol'
+import type { OpenedProject, SavedTemplates } from '../../core/protocol'
 import type { RecentProject } from '../../core/project/recents'
 import { baseName, callCore, chooseFolder, errorText, joinPath } from '../coreClient'
 
 export function StartScreen(props: {
   onProject: (project: OpenedProject) => void
-  onNewProject: (dataRoot: string, paths: string[]) => void
+  /** `saved`: the user's templates, ranked with the built-in ones from the start. */
+  onNewProject: (dataRoot: string, paths: string[], saved: SavedTemplates) => void
 }) {
   const [recent, setRecent] = useState<RecentProject[]>([])
   const [busy, setBusy] = useState(false)
@@ -39,8 +40,8 @@ export function StartScreen(props: {
       } catch {
         // No project there yet.
       }
-      const { paths } = await callCore('scanFolder', { root })
-      props.onNewProject(root, paths)
+      const [{ paths }, saved] = await Promise.all([callCore('scanFolder', { root }), callCore('listTemplates', {})])
+      props.onNewProject(root, paths, saved)
     })
 
   const openProject = () =>

@@ -3,6 +3,7 @@ import { ProjectStore } from '../project/projectStore'
 import { RecentProjects } from '../project/recents'
 import type { CoreControlMessage, CoreRequest, CoreResponse } from '../protocol'
 import { Segmenter } from '../segmentation/segmenter'
+import { TemplateLibrary } from '../settings/templateLibrary'
 import { FolderAccess } from './folderAccess'
 import { createHandlers } from './handlers'
 
@@ -24,7 +25,8 @@ const recents = new RecentProjects(path.join(userData, 'recent-projects.json'))
 const access = new FolderAccess(async () => (await recents.list()).map((entry) => entry.projectDir))
 // Model packages live in <modelsDir>/<settings.segmentation.model>/.
 const segmenter = new Segmenter(modelsDir)
-const handlers = createHandlers({ access, recents, segmenter, projects: new ProjectStore() })
+const templates = new TemplateLibrary(path.join(userData, 'templates'))
+const handlers = createHandlers({ access, recents, segmenter, templates, projects: new ProjectStore() })
 
 async function handle(request: CoreRequest): Promise<CoreResponse> {
   try {

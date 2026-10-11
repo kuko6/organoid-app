@@ -3,6 +3,7 @@ import type { AnnotationObject } from '../annotations/types'
 import type { LoadedImage } from '../images/types'
 import type { ProjectStore } from '../project/projectStore'
 import { measuredChannels } from '../settings/channelRules'
+import { measuredObjects } from '../settings/classes'
 import { measureImage, type ImageMeasurement } from './measure'
 import { MeasurementFiles, measurementStamp } from './measurementFiles'
 
@@ -51,7 +52,9 @@ export class ProjectMeasurements {
    */
   async measure(projectDir: string, imageId: string, objects: readonly AnnotationObject[]): Promise<ImageMeasurement> {
     const { image, settings } = this.projects.image(projectDir, imageId)
-    const ordered = [...objects].sort((a, b) => a.index - b.index)
+    // Excluded classes are never measured, so the panel, the export and the
+    // working file all see the same objects.
+    const ordered = measuredObjects(objects, settings.segmentation.classes).sort((a, b) => a.index - b.index)
     const options = { conversion: settings.measurement.conversion, channels: measuredChannels(settings) }
     const stamp = measurementStamp(ordered, options)
     const dir = path.resolve(projectDir)

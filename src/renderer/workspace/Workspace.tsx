@@ -113,7 +113,6 @@ export function Workspace(props: {
   // image (either can arrive first after switching).
   const ready = image !== null && annotations.imageId === image.id ? annotations : null
   const annotationDocument = ready?.document ?? null
-  const objectClass = file.settings.segmentation.classes[0]
   const [tool, setTool] = useState<AnnotationTool>('edit')
   const width = image?.width
   const height = image?.height
@@ -127,7 +126,7 @@ export function Workspace(props: {
     tool,
     imageKey: selectedId,
     image: imageSize,
-    objectClass,
+    classes: file.settings.segmentation.classes,
     overlap: file.settings.segmentation.overlap,
   })
 
@@ -201,6 +200,7 @@ export function Workspace(props: {
     },
     cancel: tools.cancel,
     removeLast: tools.removeLast,
+    toggleExcluded: tools.toggleExcluded,
     finishPolygon: tools.finishPolygon,
     undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
     redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
@@ -302,6 +302,9 @@ export function Workspace(props: {
             annotationsReady={annotationDocument !== null}
             hasDraft={Boolean(ready?.state?.draft)}
             onCommit={tools.commitDraft}
+            selectionMeasured={tools.selectionMeasured}
+            canExclude={file.settings.segmentation.classes.some((each) => !each.measured)}
+            onToggleExcluded={tools.toggleExcluded}
             onDoneAndNext={doneAndNext}
             segmentation={
               tool === 'prompt'

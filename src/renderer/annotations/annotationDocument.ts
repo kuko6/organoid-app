@@ -41,6 +41,8 @@ export type AnnotationDocument = {
   /** Turns the draft into an object of `className`; returns it, or null without a draft. */
   commitDraft(className: string): AnnotationObject | null
   deleteObject(id: string): void
+  /** Changes a committed object's class (one history entry). */
+  setClass(id: string, className: string): void
   /**
    * Geometry not recorded in history: live drags, and an outline's final
    * shape just before the gesture or commit that records it.
@@ -161,6 +163,17 @@ export function createAnnotationDocument(
       } else if (contents.objects.some((object) => object.id === id)) {
         record({ ...contents, objects: contents.objects.filter((object) => object.id !== id) })
       }
+    },
+
+    setClass(id, className) {
+      const target = contents.objects.find((object) => object.id === id)
+      if (!target || target.class === className) return
+      record({
+        ...contents,
+        objects: contents.objects.map((object) =>
+          object.id === id ? { ...object, class: className, updatedAt: now() } : object,
+        ),
+      })
     },
 
     previewPoints(id, points) {

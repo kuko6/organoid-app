@@ -98,6 +98,21 @@ describe('project export', () => {
     expect((await stat(path.join(result.folder, 'measurements.xlsx'))).size).toBeGreaterThan(0)
   })
 
+  it('leaves excluded objects out of the annotations and the tables, numbering the rest', async () => {
+    const { projectDir, projects, measurements, id } = await project()
+    await projects.writeAnnotations(projectDir, id('A1ROI1'), [{ ...square(1, 4), class: 'Excluded' }, square(2, 0)])
+    await projects.update(projectDir, { thresholds: { '1': { GFP: 0, TRITC: 0 } } })
+
+    const result = await exportProject({ projects, measurements }, projectDir, root, null)
+    expect(result).toMatchObject({ images: 1, objects: 1 })
+    const exported = JSON.parse(await readFile(path.join(result.folder, 'annotations', 'A1ROI1.geojson'), 'utf8'))
+    expect(exported.features).toHaveLength(1)
+    expect(exported.features[0]).toMatchObject({ id: 1, properties: { organoid_id: 1 } })
+    expect(exported.features[0].geometry.coordinates[0][0]).toEqual([0, 0])
+    const csv = await readFile(path.join(result.folder, 'measurements.csv'), 'utf8')
+    expect(csv.split('\r\n').slice(1, 3)).toEqual(['A1,ROI1,1,GFP,18.0,1,A,0', 'A1,ROI1,1,TRITC,16.0,1,A,0'])
+  })
+
   it('measures from the working file while the outlines stay the same, and warns about missing thresholds', async () => {
     const { projectDir, projects, measurements, id, decodes } = await project()
     await projects.writeAnnotations(projectDir, id('A1ROI1'), [square(1, 0), square(2, 4)])

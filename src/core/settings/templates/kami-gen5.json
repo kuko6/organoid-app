@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "name": "Kami organoids (Gen5)",
   "description": "BioTek Gen5 single-channel TIFFs named like A1ROI1_..._[Confocal DAPI 405,442]_001.tif. Reproduces if-analysis: ImageJ-style 8-bit conversion, thresholded mean score, per-patient GFP/TRITC thresholds.",
   "inputs": {
@@ -19,7 +19,10 @@
   "segmentation": {
     "model": "vit_t_lm",
     "inputs": { "image": "DAPI" },
-    "classes": ["Organoid"],
+    "classes": [
+      { "name": "Organoid", "color": "#8ee2fa" },
+      { "name": "Excluded", "color": "#9a9aa0", "measured": false }
+    ],
     "overlap": "clip",
     "segmentOn": "key"
   },

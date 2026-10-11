@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "name": "One file per channel",
   "description": "Files named <image>_<channel>.tif, e.g. well3_DAPI.tif and well3_GFP.tif.",
   "inputs": {
@@ -19,7 +19,10 @@
   "segmentation": {
     "model": "vit_t_lm",
     "inputs": { "image": "Nuclei" },
-    "classes": ["Object"]
+    "classes": [
+      { "name": "Object", "color": "#8ee2fa" },
+      { "name": "Excluded", "color": "#9a9aa0", "measured": false }
+    ]
   },
   "measurement": {
     "conversion": "raw",

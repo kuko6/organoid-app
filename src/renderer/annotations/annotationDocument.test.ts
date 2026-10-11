@@ -78,6 +78,16 @@ describe('annotation document', () => {
     expect(document.getSnapshot().objects[0].points).toEqual(square)
   })
 
+  it('changes an object\'s class as one undoable step', () => {
+    const document = setup([existing])
+    document.setClass('old', 'Excluded')
+    expect(document.getSnapshot()).toMatchObject({ revision: 1, objects: [{ class: 'Excluded', updatedAt: 'now' }] })
+    document.setClass('old', 'Excluded')
+    expect(document.getSnapshot().revision).toBe(1)
+    document.undo()
+    expect(document.getSnapshot().objects[0].class).toBe('Organoid')
+  })
+
   it('edits the draft without changing the saved revision', () => {
     const document = setup()
     const id = document.setDraft(square, 'freehand')

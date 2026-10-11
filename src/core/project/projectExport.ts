@@ -5,6 +5,7 @@ import { exportProblems, toExportCollection } from '../annotations/export'
 import type { ProjectMeasurements } from '../measurement/projectMeasurements'
 import { writeCsv, writeWorkbook } from '../measurement/tableFiles'
 import { measurementTables, type MeasuredObjects } from '../measurement/tables'
+import { measuredObjects } from '../settings/classes'
 import type { ProjectStore } from './projectStore'
 import { writeFileAtomic } from './writeFileAtomic'
 
@@ -55,7 +56,9 @@ export async function exportProject(
   const measured: MeasuredObjects[] = []
 
   for (const image of images) {
-    const objects = await projects.readAnnotations(projectDir, image.id)
+    // Excluded objects stay in the project only: other tools (if-analysis
+    // reads no classes) get exactly the objects the tables measure.
+    const objects = measuredObjects(await projects.readAnnotations(projectDir, image.id), settings.segmentation.classes)
     const done = statuses[image.name] === 'done'
     if (!imageIds && objects.length === 0 && !done) continue
     const collection = toExportCollection(objects, {

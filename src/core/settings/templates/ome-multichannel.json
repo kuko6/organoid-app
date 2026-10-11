@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "name": "OME-TIFF multichannel",
   "description": "One .ome.tif per image; channel names come from the OME-XML.",
   "inputs": {
@@ -20,7 +20,10 @@
   "segmentation": {
     "model": "vit_t_lm",
     "inputs": { "image": "Nuclei" },
-    "classes": ["Object"]
+    "classes": [
+      { "name": "Object", "color": "#8ee2fa" },
+      { "name": "Excluded", "color": "#9a9aa0", "measured": false }
+    ]
   },
   "measurement": {
     "conversion": "raw",

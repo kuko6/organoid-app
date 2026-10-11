@@ -504,6 +504,20 @@ tr.incomplete td {
   white-space: normal;
 }
 
+.class-rows {
+  display: grid;
+  gap: 6px;
+  max-width: 480px;
+  margin-bottom: 8px;
+}
+
+.class-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+}
+
 .summary-row {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr) 190px auto;

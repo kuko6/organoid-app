@@ -3,6 +3,7 @@ import { clipOutline } from '../../core/annotations/clip'
 import { pointInPolygon, type ImageSize } from '../../core/annotations/geometry'
 import type { Point } from '../../core/annotations/types'
 import type { Prompts } from '../../core/segmentation/prompts'
+import { defaultClassName, isMeasuredClass, toggledExclusion } from '../../core/settings/classes'
 import type { Settings } from '../../core/settings/schema'
 import { pointOf, type InteractionEvent, type PointerInfo, type ViewerOverlay } from '../viewer/overlay'
 import type { AnnotationDocument, AnnotationDocumentState } from './annotationDocument'
@@ -37,11 +38,12 @@ export function useAnnotationTools(args: {
   imageKey: string | null
   /** Its size: outlines are kept on the image. */
   image: ImageSize | null
-  /** Class given to committed objects. */
-  objectClass: string
+  /** The project's classes: committed objects get the first. */
+  classes: Settings['segmentation']['classes']
   overlap: Settings['segmentation']['overlap']
 }) {
-  const { document, state, tool, imageKey, image, objectClass, overlap } = args
+  const { document, state, tool, imageKey, image, classes, overlap } = args
+  const objectClass = defaultClassName(classes)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   useEffect(() => setSelectedId(null), [imageKey])
 
@@ -61,7 +63,7 @@ export function useAnnotationTools(args: {
     [document, overlap],
   )
   /** Commits the draft, fitted once more: an edit may have moved an object into it. */
-  const commit = useCallback(() => {
+  const commit = useCallback((className: string = objectClass) => {
     const draft = document?.getSnapshot().draft
     if (!document || !draft) return null
     const fitted = fit(draft.points, draft.id)
@@ -70,7 +72,7 @@ export function useAnnotationTools(args: {
       return null
     }
     if (fitted !== draft.points) document.previewPoints(draft.id, fitted)
-    return document.commitDraft(objectClass)
+    return document.commitDraft(className)
   }, [document, fit, objectClass])
   const promptInput = usePromptInput({
     active: document !== null && tool === 'prompt' && !panning,
@@ -127,6 +129,7 @@ export function useAnnotationTools(args: {
 
   const layers = useAnnotationLayers({
     objects: objects ?? [],
+    classes,
     draft,
     selectedId,
     live: { tool: drawingTool, points: drawing.livePoints, hover: drawing.hoverPoint },
@@ -214,6 +217,34 @@ export function useAnnotationTools(args: {
       // this lays it exactly along their edges.
       const fitted = fit(points, null)
       if (document && fitted) setSelectedId(document.setDraft(fitted, 'prompt', prompts))
+    },
+    /**
+     * Whether the selection is measured: null without a selection (the draft
+     * counts as measured until it is committed).
+     */
+    selectionMeasured: ((): boolean | null => {
+      if (selectedId === null) return null
+      const object = objects?.find((each) => each.id === selectedId)
+      return object ? isMeasuredClass(classes, object.class) : draft?.id === selectedId ? true : null
+    })(),
+    /**
+     * X: excludes the selected object from measurements, or includes it
+     * again; a selected draft is committed as excluded.
+     */
+    toggleExcluded(): boolean {
+      if (!document || selectedId === null) return false
+      const { draft, objects: committed } = document.getSnapshot()
+      if (draft?.id === selectedId) {
+        const excluded = toggledExclusion(classes, objectClass)
+        if (!excluded || !commit(excluded)) return false
+        promptInput.clear()
+        return true
+      }
+      const object = committed.find((each) => each.id === selectedId)
+      const target = object && toggledExclusion(classes, object.class)
+      if (!object || !target) return false
+      document.setClass(object.id, target)
+      return true
     },
     /** C/Enter: commits the draft; its prompts go with it. */
     commitDraft(): boolean {

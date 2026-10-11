@@ -7,7 +7,7 @@ import { z } from 'zod'
 // Bump SETTINGS_VERSION on any breaking change and add a step to
 // migrateSettings() so existing projects and shared template files keep
 // opening.
-export const SETTINGS_VERSION = 5
+export const SETTINGS_VERSION = 6
 
 const regexString = z.string().refine(
   (source) => {
@@ -78,11 +78,30 @@ export const METRICS = [
   'background_subtracted_mean',
 ] as const
 
+const ObjectClassSchema = z.object({
+  name: z.string().min(1),
+  color: hexColor,
+  measured: z.boolean().default(true),
+})
+
+const DEFAULT_CLASS = { name: 'Object', color: '#8ee2fa', measured: true }
+
+/** The class settings migrated to version 6 gain, for marking what isn't measured. */
+export const EXCLUDED_CLASS = { name: 'Excluded', color: '#9a9aa0', measured: false }
+
 const SegmentationSchema = z.object({
   model: z.string().min(1),
   // Model input slot -> channel label.
   inputs: z.record(z.string(), z.string()),
-  classes: z.array(z.string().min(1)).min(1).default(['Object']),
+  // Kinds of objects; new ones get the first. A class with `measured` off
+  // marks outlines kept on the image but left out of every measurement and
+  // export (debris, damaged objects), like QuPath's "Ignore*" classes.
+  classes: z
+    .array(ObjectClassSchema)
+    .min(1)
+    .refine((classes) => new Set(classes.map((each) => each.name)).size === classes.length, 'Class names must differ')
+    .refine((classes) => classes.some((each) => each.measured), 'At least one class must be measured')
+    .default([DEFAULT_CLASS]),
   // What happens when a new outline overlaps existing ones: clip it so earlier
   // objects keep their pixels, or allow the overlap.
   overlap: z.enum(['clip', 'allow']).default('clip'),
@@ -157,6 +176,7 @@ const SettingsShape = z.object({
 
 export type Settings = z.infer<typeof SettingsShape>
 export type ChannelSettings = Settings['channels'][number]
+export type ObjectClass = Settings['segmentation']['classes'][number]
 export type Metric = (typeof METRICS)[number]
 
 /**
@@ -309,6 +329,20 @@ function migrateSettings(json: unknown): unknown {
       version: 5,
       inputs: isRecord(inputs) ? { ...inputs, include: list(inputs.include), exclude: list(inputs.exclude) } : inputs,
     }
+  }
+  if (settings.version === 5) {
+    // 6 gave classes a colour and the "measured" switch, and added the
+    // Excluded class (unless a class already has that name).
+    const { segmentation } = settings
+    let next = segmentation
+    if (isRecord(segmentation) && Array.isArray(segmentation.classes)) {
+      const classes = segmentation.classes.map((name: unknown) =>
+        typeof name === 'string' ? { ...DEFAULT_CLASS, name } : name,
+      )
+      const taken = classes.some((each) => isRecord(each) && each.name === EXCLUDED_CLASS.name)
+      next = { ...segmentation, classes: taken ? classes : [...classes, EXCLUDED_CLASS] }
+    }
+    settings = { ...settings, version: 6, segmentation: next }
   }
   return settings
 }

@@ -16,6 +16,7 @@ export type WorkspaceActions = {
   toggleDone: () => void
   cancel: () => boolean
   removeLast: () => boolean
+  toggleExcluded: () => boolean
   finishPolygon: () => boolean
   undo: () => boolean
   redo: () => boolean
@@ -45,6 +46,12 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
       label: 'Remove the last point or delete the selection',
       keys: [{ code: 'Backspace' }, { code: 'Delete' }],
       run: actions.removeLast,
+    },
+    {
+      id: 'object.exclude',
+      label: 'Exclude the selected object from measurements, or include it again',
+      keys: [{ code: 'KeyX' }],
+      run: actions.toggleExcluded,
     },
     { id: 'prompt.segment', label: 'Segment from the prompts', keys: [{ code: 'KeyS' }], run: actions.segment },
     // Enter finishes a polygon in progress; otherwise it falls through to commit.

@@ -3,6 +3,9 @@ import { PathStyleExtension, type PathStyleExtensionProps } from '@deck.gl/exten
 import { PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers'
 import { useMemo } from 'react'
 import type { AnnotationObject, Point } from '../../core/annotations/types'
+import { isMeasuredClass } from '../../core/settings/classes'
+import type { Settings } from '../../core/settings/schema'
+import { hexToRgb } from '../color'
 import type { PromptPoint } from '../../core/segmentation/prompts'
 import { overlayLayerId, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 import type { Draft } from './annotationDocument'
@@ -15,8 +18,8 @@ import type { InsertionHandle, VertexHandle } from './useShapeEditing'
 
 type Rgba = [number, number, number, number]
 
-const OUTLINE: Rgba = [142, 226, 250, 230]
-const OUTLINE_SELECTED: Rgba = [142, 226, 250, 255]
+/** Objects of a class the settings don't list. */
+const OUTLINE = '#8ee2fa'
 const DRAFT: Rgba = [255, 214, 10, 255]
 const HANDLE_FILL: Rgba = [250, 250, 250, 250]
 const HANDLE_OUTLINE: Rgba = [20, 158, 255, 255]
@@ -37,6 +40,7 @@ const COMMON = {
 const dashed = [new PathStyleExtension({ dash: true })]
 
 type Path = { path: Point[]; color: Rgba }
+type Outline = Path & { selected: boolean; dashed: boolean }
 type Box = [number, number, number, number]
 
 const boxPath = ([x0, y0, x1, y1]: Box): Point[] => [
@@ -73,6 +77,8 @@ export type EditLayerHandlers = {
 
 export function useAnnotationLayers(args: {
   objects: readonly AnnotationObject[]
+  /** Outlines take their class's colour; unmeasured classes are dashed. */
+  classes: Settings['segmentation']['classes']
   draft: Draft | null
   selectedId: string | null
   /** The outline being drawn, and the polygon's next-edge preview point. */
@@ -97,22 +103,28 @@ export function useAnnotationLayers(args: {
     handlers: EditLayerHandlers
   } | null
 }): Layer[] {
-  const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts } = args
+  const { objects, classes, draft, selectedId, live, editing, onPolygonVertexClick, prompts } = args
 
   const outlines = useMemo(() => {
-    const paths: Path[] = objects.map((object) => ({
-      path: closed(object.points),
-      color: object.id === selectedId ? OUTLINE_SELECTED : OUTLINE,
-    }))
+    const outlines: Outline[] = objects.map((object) => {
+      const selected = object.id === selectedId
+      const color = hexToRgb(classes.find((each) => each.name === object.class)?.color ?? OUTLINE)
+      return { path: closed(object.points), color: [...color, selected ? 255 : 230], selected, dashed: !isMeasuredClass(classes, object.class) }
+    })
     const layers: Layer[] = [
-      new PathLayer<Path>({
+      new PathLayer<Outline, PathStyleExtensionProps<Outline>>({
         ...COMMON,
         id: overlayLayerId('annotation-outlines'),
-        data: paths,
+        data: outlines,
         getPath: (datum) => datum.path,
         getColor: (datum) => datum.color,
-        getWidth: (datum) => (datum.color === OUTLINE_SELECTED ? 2.5 : 1.5),
+        getWidth: (datum) => (datum.selected ? 2.5 : 1.5),
         widthUnits: 'pixels',
+        // Solid for measured objects (a zero gap), dashed for excluded ones.
+        getDashArray: (datum) => (datum.dashed ? [4, 3] : [1, 0]),
+        dashJustified: true,
+        extensions: dashed,
+        updateTriggers: { getDashArray: [classes] },
       }),
     ]
     if (draft) {
@@ -132,7 +144,7 @@ export function useAnnotationLayers(args: {
       )
     }
     return layers
-  }, [objects, draft, selectedId])
+  }, [objects, classes, draft, selectedId])
 
   const drawing = useMemo(() => {
     const { tool, points, hover } = live

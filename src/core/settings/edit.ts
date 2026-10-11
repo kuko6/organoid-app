@@ -193,3 +193,30 @@ export function addChannelFor(settings: Settings, text: string): Settings {
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
+
+type ObjectClasses = Settings['segmentation']['classes']
+
+function withClasses(settings: Settings, classes: ObjectClasses): Settings {
+  return { ...settings, segmentation: { ...settings.segmentation, classes } }
+}
+
+/** A new measured class with a free name ("Class 2") and an unused colour. */
+export function addClass(settings: Settings): Settings {
+  const { classes } = settings.segmentation
+  const names = new Set(classes.map((each) => each.name))
+  let n = classes.length + 1
+  while (names.has(`Class ${n}`)) n++
+  const used = new Set(classes.map((each) => each.color.toLowerCase()))
+  const color = NEW_CHANNEL_COLORS.find((candidate) => !used.has(candidate)) ?? '#ffffff'
+  return withClasses(settings, [...classes, { name: `Class ${n}`, color, measured: true }])
+}
+
+export function updateClass(settings: Settings, index: number, patch: Partial<ObjectClasses[number]>): Settings {
+  return withClasses(settings, settings.segmentation.classes.map((each, at) => (at === index ? { ...each, ...patch } : each)))
+}
+
+/** Removes a class, keeping at least one. */
+export function removeClass(settings: Settings, index: number): Settings {
+  const { classes } = settings.segmentation
+  return classes.length <= 1 ? settings : withClasses(settings, classes.filter((_, at) => at !== index))
+}

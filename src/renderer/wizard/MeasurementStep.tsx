@@ -11,12 +11,15 @@ import {
   SUMMARY_COUNT_COLUMNS,
 } from '../../core/settings/columns'
 import {
+  addClass,
   addSummary,
+  removeClass,
   removeSummary,
   setThresholdScope,
   toggleMetric,
   toggleSummaryField,
   toggleThresholdChannel,
+  updateClass,
   updateSummary,
 } from '../../core/settings/edit'
 import type { Settings } from '../../core/settings/schema'
@@ -31,6 +34,11 @@ export function MeasurementStep(props: {
   onChange: (settings: Settings) => void
   /** Where measured channels are chosen: the wizard's Channels step, or nowhere once a project exists. */
   measuredNote: string
+  /**
+   * Classes objects already have (an open project's): they can't be renamed
+   * or removed here, since the objects keep the name.
+   */
+  lockedClasses?: readonly string[]
 }) {
   const { settings, onChange } = props
   const { measurement } = settings
@@ -147,8 +155,72 @@ export function MeasurementStep(props: {
         )}
       </section>
 
+      <ClassesSection settings={settings} locked={props.lockedClasses ?? []} onChange={onChange} />
+
       <ExportSection settings={settings} fields={fields} onChange={onChange} />
     </div>
+  )
+}
+
+function ClassesSection(props: { settings: Settings; locked: readonly string[]; onChange: (settings: Settings) => void }) {
+  const { settings, onChange } = props
+  const { classes } = settings.segmentation
+  const names = classes.map((each) => each.name.trim())
+  const duplicates = names.filter((name, at) => names.indexOf(name) !== at)
+  return (
+    <section>
+      <h3>Object classes</h3>
+      <p className="muted">
+        Kinds of objects. New outlines get the first class; X in the workspace switches an object to the first class
+        that isn't measured and back. Objects of a class that isn't measured stay on the image but are left out of the
+        measurements and the export.
+      </p>
+      <div className="class-rows">
+        {classes.map((each, index) => {
+          const locked = props.locked.includes(each.name)
+          return (
+            <div key={index} className="class-row">
+              <input
+                type="color"
+                value={each.color}
+                aria-label={`Colour of ${each.name}`}
+                onChange={(event) => onChange(updateClass(settings, index, { color: event.target.value }))}
+              />
+              <input
+                value={each.name}
+                disabled={locked}
+                title={locked ? 'Objects in this project have this class, so its name stays' : undefined}
+                aria-label="Class name"
+                onChange={(event) => onChange(updateClass(settings, index, { name: event.target.value }))}
+                onBlur={(event) => onChange(updateClass(settings, index, { name: event.target.value.trim() }))}
+              />
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={each.measured}
+                  onChange={() => onChange(updateClass(settings, index, { measured: !each.measured }))}
+                />
+                Measured
+              </label>
+              <button
+                type="button"
+                className="icon"
+                disabled={locked || classes.length === 1}
+                aria-label={`Remove ${each.name}`}
+                onClick={() => onChange(removeClass(settings, index))}
+              >
+                <IconX aria-hidden="true" size={14} stroke={1.8} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      {duplicates.length > 0 && <p className="error">More than one class is called {duplicates.join(', ')}.</p>}
+      {!classes.some((each) => each.measured) && <p className="error">At least one class must be measured.</p>}
+      <button type="button" onClick={() => onChange(addClass(settings))}>
+        Add class
+      </button>
+    </section>
   )
 }
 

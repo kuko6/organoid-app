@@ -1,5 +1,7 @@
 import {
   IconCheck,
+  IconCircleDashedX,
+  IconCircleDashedCheck,
   IconClick,
   IconPlayerTrackNext,
   IconPointer2,
@@ -38,6 +40,11 @@ export function Dock(props: {
   annotationsReady: boolean
   hasDraft: boolean
   onCommit: () => void
+  /** Whether the selected object is measured; null without a selection. */
+  selectionMeasured: boolean | null
+  /** False when the settings have no unmeasured class. */
+  canExclude: boolean
+  onToggleExcluded: () => void
   onDoneAndNext: () => void
   /** Present while the Click tool is selected. */
   segmentation: {
@@ -105,6 +112,24 @@ export function Dock(props: {
         <DockIcon icon={IconCheck} />
         <span>Commit</span>
       </button>
+      {props.canExclude && (
+        <button
+          type="button"
+          className="dock-button"
+          disabled={props.selectionMeasured === null}
+          title={
+            props.selectionMeasured === null
+              ? 'Select an object to leave it out of the measurements'
+              : props.selectionMeasured
+                ? 'Keep the outline but leave it out of the measurements and the export (X)'
+                : 'Measure this object again (X)'
+          }
+          onClick={props.onToggleExcluded}
+        >
+          <DockIcon icon={props.selectionMeasured === false ? IconCircleDashedCheck : IconCircleDashedX} />
+          <span>{props.selectionMeasured === false ? 'Include' : 'Exclude'}</span>
+        </button>
+      )}
       <div className="dock-separator" aria-hidden="true" />
       <button
         type="button"

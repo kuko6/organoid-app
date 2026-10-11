@@ -172,6 +172,16 @@ image id. Pixel planes cross the MessagePort once per image.
   thresholds and display to renamed channels (`settingsChanges.ts`).
   Thresholds are never rewritten otherwise; the dialog warns when a new
   conversion or threshold scope leaves them meaning something else.
+- Object classes (`segmentation.classes`, `settings/classes.ts`) have a
+  colour and `measured`. New objects get the first class; X (or the dock's
+  Exclude) switches the selection to the first unmeasured class and back.
+  Unmeasured objects stay in the project's annotation files, drawn dashed,
+  and still count for overlap, but `ProjectMeasurements.measure` drops them,
+  so the panel and the tables never see them (the background is taken
+  outside the measured objects, as from the exported GeoJSON), and the
+  export leaves them out of its GeoJSON (if-analysis reads no classes).
+  Objects of a class the settings don't list are measured. The settings
+  dialog can't rename or remove a saved class (objects keep the name).
 - Coordinates: the viewer and stored files put pixel x at [x, x + 1); SAM and
   skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
   outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).

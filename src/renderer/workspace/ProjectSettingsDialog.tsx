@@ -133,7 +133,12 @@ export function ProjectSettingsDialog(props: {
       </header>
       <div className="settings-body">
         {tab === 'measurement' && (
-          <MeasurementStep settings={draft} onChange={setDraft} measuredNote="choose them on the Channels tab" />
+          <MeasurementStep
+            settings={draft}
+            onChange={setDraft}
+            measuredNote="choose them on the Channels tab"
+            lockedClasses={file.settings.segmentation.classes.map((each) => each.name)}
+          />
         )}
         {tab === 'template' && (
           <SaveTemplate

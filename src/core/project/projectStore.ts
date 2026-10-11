@@ -3,6 +3,7 @@ import { AnnotationFiles } from '../annotations/annotationFiles'
 import type { AnnotationObject } from '../annotations/types'
 import { groupFiles, type GroupedImage, type GroupingResult } from '../grouping/groupFiles'
 import { scanFolder } from '../grouping/scanFolder'
+import { defaultClassName } from '../settings/classes'
 import { changesGrouping } from '../settings/edit'
 import type { Settings } from '../settings/schema'
 import { ProjectFileSchema, readProject, saveProject, type ProjectFile } from './projectFile'
@@ -49,7 +50,7 @@ export class ProjectStore {
       : null
     const annotationCounts = await this.files(dir).counts(
       (grouping?.images ?? []).map((image) => image.name),
-      defaultClass(file.settings),
+      defaultClassName(file.settings.segmentation.classes),
     )
     this.projects.set(dir, {
       projectDir: dir,
@@ -73,7 +74,7 @@ export class ProjectStore {
   async readAnnotations(projectDir: string, imageId: string): Promise<AnnotationObject[]> {
     const project = this.get(projectDir)
     const image = this.groupedImage(project, imageId)
-    return this.files(project.projectDir).read(image.name, defaultClass(project.file.settings))
+    return this.files(project.projectDir).read(image.name, defaultClassName(project.file.settings.segmentation.classes))
   }
 
   async writeAnnotations(projectDir: string, imageId: string, objects: readonly AnnotationObject[]): Promise<void> {
@@ -140,7 +141,3 @@ export class ProjectStore {
   }
 }
 
-/** Objects read from files without a class get the project's first class. */
-function defaultClass(settings: Settings): string {
-  return settings.segmentation.classes[0]
-}

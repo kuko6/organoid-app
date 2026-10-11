@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
 import { rankTemplates } from '../../core/grouping/detectTemplate'
 import { DEFAULT_PROJECT_FOLDER } from '../../core/project/constants'
-import type { OpenedProject } from '../../core/protocol'
+import type { OpenedProject, SavedTemplates } from '../../core/protocol'
 import { settingsProblems, type Settings } from '../../core/settings/schema'
 import { BUILT_IN_TEMPLATES } from '../../core/settings/templates'
 import { baseName, callCore, chooseFolder, errorText, joinPath } from '../coreClient'
 import { ChannelsStep } from './ChannelsStep'
 import { FilesStep } from './FilesStep'
 import { MeasurementStep } from './MeasurementStep'
+import { SaveTemplate } from './SaveTemplate'
+import { TemplateStep } from './TemplateStep'
 import { useGrouping } from './useGrouping'
 
 const STEPS = ['Template', 'Files → images', 'Channels', 'Measurement', 'Project'] as const
@@ -15,10 +17,15 @@ const STEPS = ['Template', 'Files → images', 'Channels', 'Measurement', 'Proje
 export function NewProjectWizard(props: {
   dataRoot: string
   paths: string[]
+  saved: SavedTemplates
   onCreated: (project: OpenedProject) => void
   onCancel: () => void
 }) {
-  const ranked = useMemo(() => rankTemplates(props.paths, BUILT_IN_TEMPLATES), [props.paths])
+  const [saved, setSaved] = useState(props.saved)
+  const ranked = useMemo(
+    () => rankTemplates(props.paths, [...BUILT_IN_TEMPLATES, ...saved.templates]),
+    [props.paths, saved],
+  )
   const [step, setStep] = useState(0)
   const [templateName, setTemplateName] = useState(ranked[0].template.name)
   const [settings, setSettings] = useState<Settings>(() => structuredClone(ranked[0].template))
@@ -71,24 +78,14 @@ export function NewProjectWizard(props: {
 
       <section className="wizard-body">
         {step === 0 && (
-          <div className="template-list">
-            <p className="muted">
-              Templates are ranked by how well they fit the {props.paths.length} files in this folder.
-            </p>
-            {ranked.map((fit) => (
-              <button
-                key={fit.template.name}
-                className={`template-option ${fit.template.name === templateName ? 'selected' : ''}`}
-                onClick={() => pickTemplate(fit.template)}
-              >
-                <strong>{fit.template.name}</strong>
-                <span className="muted">{fit.template.description}</span>
-                <span>
-                  {fit.complete} complete images · {fit.images} images · {fit.issues} issues
-                </span>
-              </button>
-            ))}
-          </div>
+          <TemplateStep
+            ranked={ranked}
+            saved={saved}
+            selected={templateName}
+            files={props.paths.length}
+            onPick={pickTemplate}
+            onSavedChange={setSaved}
+          />
         )}
         {step === 1 && <FilesStep settings={settings} paths={props.paths} grouping={grouping} onChange={setSettings} />}
         {step === 2 && <ChannelsStep settings={settings} grouping={grouping} onChange={setSettings} />}
@@ -120,6 +117,13 @@ export function NewProjectWizard(props: {
                 </ul>
               </div>
             )}
+            <h3>Save as a template (optional)</h3>
+            <SaveTemplate
+              settings={settings}
+              savedNames={saved.templates.map((template) => template.name)}
+              valid={problems.length === 0}
+              onSaved={() => void callCore('listTemplates', {}).then(setSaved)}
+            />
           </div>
         )}
       </section>

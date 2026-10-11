@@ -106,7 +106,7 @@ describe('project store', () => {
     })
     expect(switched.settings.segmentation.inputs).toEqual({ image: 'BF' })
     await expect(
-      store.update(projectDir, { settings: { ...settings, inputs: { ...settings.inputs, include: 'ZProj' } } }),
+      store.update(projectDir, { settings: { ...settings, inputs: { ...settings.inputs, include: ['ZProj'] } } }),
     ).rejects.toThrow(/file grouping or channels/)
     expect(() => store.image(projectDir, 'missing')).toThrow(/no longer part/)
     await expect(store.update(path.join(root, 'other'), {})).rejects.toThrow(/Open the project/)

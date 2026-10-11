@@ -8,6 +8,7 @@ import { callCore, errorText } from '../coreClient'
 import { ChannelsStep } from '../wizard/ChannelsStep'
 import { FilesStep } from '../wizard/FilesStep'
 import { MeasurementStep } from '../wizard/MeasurementStep'
+import { SaveTemplate } from '../wizard/SaveTemplate'
 import { useGrouping } from '../wizard/useGrouping'
 import {
   regroupingSummary,
@@ -21,6 +22,7 @@ const TABS = [
   { id: 'files', label: 'Files → images' },
   { id: 'channels', label: 'Channels' },
   { id: 'measurement', label: 'Measurement' },
+  { id: 'template', label: 'Save as template' },
 ] as const
 
 type Tab = (typeof TABS)[number]['id']
@@ -54,6 +56,7 @@ export function ProjectSettingsDialog(props: {
   const [paths, setPaths] = useState<string[] | null>(null)
   const [scanError, setScanError] = useState<string | null>(null)
   const [acknowledged, setAcknowledged] = useState(false)
+  const [savedNames, setSavedNames] = useState<string[] | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -66,6 +69,12 @@ export function ProjectSettingsDialog(props: {
       (cause: unknown) => setScanError(errorText(cause)),
     )
   }, [props.dataRoot, props.projectDir])
+  const listTemplates = () =>
+    callCore('listTemplates', {}).then(
+      (saved) => setSavedNames(saved.templates.map((template) => template.name)),
+      () => setSavedNames([]),
+    )
+  useEffect(() => void listTemplates(), [])
 
   const grouping = useGrouping(paths ?? [], draft)
   const problems = useMemo(() => settingsProblems(draft), [draft])
@@ -126,7 +135,15 @@ export function ProjectSettingsDialog(props: {
         {tab === 'measurement' && (
           <MeasurementStep settings={draft} onChange={setDraft} measuredNote="choose them on the Channels tab" />
         )}
-        {tab !== 'measurement' &&
+        {tab === 'template' && (
+          <SaveTemplate
+            settings={draft}
+            savedNames={savedNames}
+            valid={problems.length === 0}
+            onSaved={() => void listTemplates()}
+          />
+        )}
+        {(tab === 'files' || tab === 'channels') &&
           (noFolder ??
             (tab === 'files' ? (
               <FilesStep settings={draft} paths={paths ?? []} grouping={grouping} onChange={setDraft} />

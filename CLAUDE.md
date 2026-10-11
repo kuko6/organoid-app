@@ -27,9 +27,22 @@ saved Settings object; a **project** copies one at creation.
 
 - Built-in templates are plain JSON in `src/core/settings/templates/`. Never
   add a code path for one protocol; extend the schema instead.
+- Saved templates (`settings/templateLibrary.ts`) are the same JSON, one file
+  each in `<userData>/templates/`, known by name (file names are storage;
+  built-in names are reserved, an imported name that is taken gets a number).
+  The wizard's Template step ranks them with the built-in ones and loads,
+  shares (save dialog) and removes them; its Project step and the settings
+  dialog save the current settings as one. Template files cross the core
+  boundary only through `dialog:openFile` / `dialog:saveFile`, which grant
+  exactly the chosen file.
 - "Kami organoids (Gen5)" must keep reproducing `~/Developer/kami/if-analysis`:
   grouping like `src/utils.py::_parse_filename`, ImageJ-style `to_uint8`, the
   thresholded-mean score, per-patient thresholds, and its GeoJSON format.
+- File filters (`inputs.include` / `exclude`) are lists of regex rules on
+  the path below the data folder, whatever `matchOn` is, so folders can be
+  skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
+  file counts), lists ignored files with the reason, and offers "skip this
+  file / folder" on files the pattern doesn't match.
 - Changing the settings shape means bumping `SETTINGS_VERSION` and adding a
   step to `migrateSettings()` (`SettingsSchema` runs it, so project files
   migrate too).

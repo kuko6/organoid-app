@@ -214,15 +214,49 @@ h3 {
   max-width: 720px;
 }
 
+/* A card: the whole card picks the template, its actions sit in the corner. */
 .template-option {
+  position: relative;
+}
+
+.template-pick {
   display: grid;
   gap: 4px;
-  padding: 12px 14px;
+  width: 100%;
+  padding: 12px 80px 12px 14px;
   text-align: left;
 }
 
-.template-option.selected {
+.template-option.selected .template-pick {
   border-color: var(--accent);
+}
+
+.template-actions {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  display: flex;
+}
+
+.tag {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.save-template {
+  display: grid;
+  gap: 10px;
+  max-width: 640px;
+}
+
+.save-template label {
+  display: grid;
+  gap: 4px;
 }
 
 .form-grid {
@@ -270,6 +304,45 @@ h3 {
 .issue-group summary {
   cursor: pointer;
   color: var(--danger);
+}
+
+.issue-group.ignored summary {
+  color: var(--muted);
+}
+
+.issue-group .chip.skip {
+  margin-left: 8px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.file-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.rule-list {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.rule-list code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #0b0b0c;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
 }
 
 .table-scroll {

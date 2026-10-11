@@ -73,6 +73,11 @@ describe('cross-field validation', () => {
     expect(errors({ ...kamiGen5, segmentation: { ...kamiGen5.segmentation, overlap: 'block' } }).length).toBeGreaterThan(0)
   })
 
+  it('migrates version 4 filters, a single regex each, to lists of rules', () => {
+    const v4 = { ...kamiGen5, version: 4, inputs: { ...kamiGen5.inputs, include: 'ZProj' } }
+    expect(loadSettings(v4).inputs).toMatchObject({ include: ['ZProj'], exclude: [] })
+  })
+
   it('rejects summary sheet names Excel refuses or that repeat', () => {
     const named = (...names: string[]) => ({
       ...kamiGen5,

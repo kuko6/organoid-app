@@ -7,8 +7,10 @@ import type { ProjectFile } from './project/projectFile'
 import type { ProjectExport } from './project/projectExport'
 import type { OpenedProject, ProjectPatch } from './project/projectStore'
 import type { RecentProject } from './project/recents'
+import type { Settings } from './settings/schema'
+import type { SavedTemplates } from './settings/templateLibrary'
 
-export type { ImageMeasurement, OpenedProject, ProjectExport, ProjectPatch }
+export type { ImageMeasurement, OpenedProject, ProjectExport, ProjectPatch, SavedTemplates }
 
 // Request/response contract between the renderer and the core utility process,
 // carried over a MessagePort. Keeping it in one typed table means a future
@@ -81,6 +83,15 @@ export type CoreMethods = {
   }
   listRecent: { params: Record<string, never>; result: RecentProject[] }
   forgetRecent: { params: { projectDir: string }; result: null }
+  /** The user's saved templates (the built-in ones ship with the renderer). */
+  listTemplates: { params: Record<string, never>; result: SavedTemplates }
+  /** Saves settings as a template under their name, replacing a saved one of that name. */
+  saveTemplate: { params: { settings: unknown }; result: Settings }
+  /** Adds a shared template file (chosen in a dialog); a taken name gets a number. */
+  importTemplate: { params: { file: string }; result: Settings }
+  removeTemplate: { params: { name: string }; result: null }
+  /** Writes settings as a template file to share (the path comes from a save dialog). */
+  exportTemplate: { params: { settings: unknown; file: string }; result: null }
 }
 
 /**

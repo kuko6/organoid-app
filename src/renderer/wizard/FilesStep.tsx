@@ -1,10 +1,19 @@
 import { useMemo, useState } from 'react'
-import type { GroupingIssue } from '../../core/grouping/groupFiles'
+import type { GroupingIssue, IgnoredFile } from '../../core/grouping/groupFiles'
+import { addRule, skipRules } from '../../core/settings/fileFilters'
 import { patternGroupNames, type Settings } from '../../core/settings/schema'
+import { FileRules } from './FileRules'
 import type { Grouping } from './useGrouping'
 
 const MAX_ROWS = 300
 const MAX_ISSUES_PER_KIND = 8
+const MAX_IGNORED = 50
+
+const IGNORED_REASONS: Record<IgnoredFile['reason'], string> = {
+  extension: 'not one of the file types',
+  'not-included': 'matches no "Only files matching" rule',
+  excluded: 'matches a "Skip files matching" rule',
+}
 
 const ISSUE_TITLES: Record<GroupingIssue['kind'], string> = {
   unmatched: "Files the pattern doesn't match",
@@ -130,22 +139,6 @@ export function FilesStep(props: {
           />
         </label>
         <label>
-          Only files matching (optional)
-          <input
-            className="mono"
-            value={inputs.include ?? ''}
-            onChange={(event) => setInputs({ include: event.target.value || undefined })}
-          />
-        </label>
-        <label>
-          Skip files matching (optional)
-          <input
-            className="mono"
-            value={inputs.exclude ?? ''}
-            onChange={(event) => setInputs({ exclude: event.target.value || undefined })}
-          />
-        </label>
-        <label>
           Image name
           <input
             className="mono"
@@ -170,6 +163,7 @@ export function FilesStep(props: {
           </div>
         </div>
       </div>
+      <FileRules settings={props.settings} paths={props.paths} onChange={props.onChange} />
 
       {'error' in props.grouping ? (
         <p className="error">{props.grouping.error}</p>
@@ -177,7 +171,7 @@ export function FilesStep(props: {
         result && (
           <>
             <p className="summary">
-              {props.paths.length} files · {result.ignored} ignored · {result.images.length} images ·{' '}
+              {props.paths.length} files · {result.ignored.length} ignored · {result.images.length} images ·{' '}
               {result.images.filter((image) => image.missing.length === 0).length} complete ·{' '}
               {result.issues.length} issues
             </p>
@@ -188,8 +182,19 @@ export function FilesStep(props: {
                 </summary>
                 <ul>
                   {issues.slice(0, MAX_ISSUES_PER_KIND).map((issue, index) => (
-                    <li key={index} className="mono">
-                      {describeIssue(issue)}
+                    <li key={index}>
+                      <span className="mono">{describeIssue(issue)}</span>
+                      {issue.kind === 'unmatched' &&
+                        skipRules(issue.path).map(({ label, rule }) => (
+                          <button
+                            key={rule}
+                            type="button"
+                            className="chip skip"
+                            onClick={() => props.onChange(addRule(props.settings, 'exclude', rule))}
+                          >
+                            {label}
+                          </button>
+                        ))}
                     </li>
                   ))}
                   {issues.length > MAX_ISSUES_PER_KIND && (
@@ -198,6 +203,21 @@ export function FilesStep(props: {
                 </ul>
               </details>
             ))}
+            {result.ignored.length > 0 && (
+              <details className="issue-group ignored">
+                <summary>Ignored files ({result.ignored.length})</summary>
+                <ul>
+                  {result.ignored.slice(0, MAX_IGNORED).map((file) => (
+                    <li key={file.path}>
+                      <span className="mono">{file.path}</span> <span className="muted">{IGNORED_REASONS[file.reason]}</span>
+                    </li>
+                  ))}
+                  {result.ignored.length > MAX_IGNORED && (
+                    <li className="muted">and {result.ignored.length - MAX_IGNORED} more</li>
+                  )}
+                </ul>
+              </details>
+            )}
             <div className="table-scroll">
               <table>
                 <thead>

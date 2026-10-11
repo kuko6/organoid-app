@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { OpenedProject } from '../core/protocol'
+import type { OpenedProject, SavedTemplates } from '../core/protocol'
 import { callCore, errorText } from './coreClient'
 import { StartScreen } from './start/StartScreen'
 import { NewProjectWizard } from './wizard/NewProjectWizard'
@@ -7,7 +7,7 @@ import { Workspace, type ReconfigurePatch } from './workspace/Workspace'
 
 type Screen =
   | { kind: 'start' }
-  | { kind: 'wizard'; dataRoot: string; paths: string[] }
+  | { kind: 'wizard'; dataRoot: string; paths: string[]; saved: SavedTemplates }
   | { kind: 'workspace'; project: OpenedProject }
   | { kind: 'reconfiguring'; projectDir: string; patch: ReconfigurePatch }
 
@@ -21,7 +21,7 @@ export function App() {
       return (
         <StartScreen
           onProject={open}
-          onNewProject={(dataRoot, paths) => setScreen({ kind: 'wizard', dataRoot, paths })}
+          onNewProject={(dataRoot, paths, saved) => setScreen({ kind: 'wizard', dataRoot, paths, saved })}
         />
       )
     case 'wizard':
@@ -29,6 +29,7 @@ export function App() {
         <NewProjectWizard
           dataRoot={screen.dataRoot}
           paths={screen.paths}
+          saved={screen.saved}
           onCreated={open}
           onCancel={home}
         />

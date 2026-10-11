@@ -89,6 +89,37 @@ ipcMain.handle('dialog:chooseFolder', async (event, title: unknown, defaultPath:
   return chosen
 })
 
+// Native file pickers for template files (JSON). Like folders, a file chosen
+// here is granted to the core, which then reads or writes exactly that file.
+const JSON_FILTERS: Electron.FileFilter[] = [{ name: 'Template', extensions: ['json'] }]
+
+ipcMain.handle('dialog:openFile', async (event, title: unknown) => {
+  const owner = BrowserWindow.fromWebContents(event.sender)
+  const options: Electron.OpenDialogOptions = {
+    title: typeof title === 'string' ? title : 'Choose a file',
+    properties: ['openFile'],
+    filters: JSON_FILTERS,
+  }
+  const result = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length === 0) return null
+  const chosen = result.filePaths[0]
+  sendToCore({ type: 'grant', path: chosen })
+  return chosen
+})
+
+ipcMain.handle('dialog:saveFile', async (event, title: unknown, defaultName: unknown) => {
+  const owner = BrowserWindow.fromWebContents(event.sender)
+  const options: Electron.SaveDialogOptions = {
+    title: typeof title === 'string' ? title : 'Save as',
+    filters: JSON_FILTERS,
+    ...(typeof defaultName === 'string' ? { defaultPath: defaultName } : {}),
+  }
+  const result = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options)
+  if (result.canceled || !result.filePath) return null
+  sendToCore({ type: 'grant', path: result.filePath })
+  return result.filePath
+})
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })

@@ -38,6 +38,11 @@ saved Settings object; a **project** copies one at creation.
 - "Kami organoids (Gen5)" must keep reproducing `~/Developer/kami/if-analysis`:
   grouping like `src/utils.py::_parse_filename`, ImageJ-style `to_uint8`, the
   thresholded-mean score, per-patient thresholds, and its GeoJSON format.
+- File filters (`inputs.include` / `exclude`) are lists of regex rules on
+  the path below the data folder, whatever `matchOn` is, so folders can be
+  skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
+  file counts), lists ignored files with the reason, and offers "skip this
+  file / folder" on files the pattern doesn't match.
 - Changing the settings shape means bumping `SETTINGS_VERSION` and adding a
   step to `migrateSettings()` (`SettingsSchema` runs it, so project files
   migrate too).

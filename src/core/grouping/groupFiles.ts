@@ -44,13 +44,16 @@ export type GroupingIssue =
   | { kind: 'conflicting-field'; image: string; field: string; values: string[] }
   | { kind: 'duplicate-name'; name: string; count: number }
 
+/** Why a file isn't a candidate: its type, no include rule matches, or an exclude rule does. */
+export type IgnoredFile = { path: string; reason: 'extension' | 'not-included' | 'excluded' }
+
 export type GroupingResult = {
   images: GroupedImage[]
   /** Every candidate file with how it parsed, for the preview table. */
   files: ParsedFile[]
   issues: GroupingIssue[]
-  /** Files skipped by the extension or include/exclude filters. */
-  ignored: number
+  /** Files skipped by the file types or the include/exclude rules. */
+  ignored: IgnoredFile[]
 }
 
 const EMBEDDED_CHANNEL = '(file channels)'
@@ -78,31 +81,39 @@ export function renderImageName(
   return name || 'image'
 }
 
+/** Why a (normalised) path is ignored, or null when it is a candidate. */
+export function fileFilter(inputs: GroupingSettings['inputs']): (path: string) => IgnoredFile['reason'] | null {
+  const extensions = inputs.extensions.map((extension) => extension.toLowerCase())
+  // An empty rule (one being typed) would match every path: it counts as none.
+  const rules = (list: readonly string[]) => list.filter((rule) => rule !== '').map((rule) => new RegExp(rule))
+  const include = rules(inputs.include)
+  const exclude = rules(inputs.exclude)
+  return (path) => {
+    if (!extensions.some((extension) => fileName(path).toLowerCase().endsWith(extension))) return 'extension'
+    if (include.length > 0 && !include.some((rule) => rule.test(path))) return 'not-included'
+    return exclude.some((rule) => rule.test(path)) ? 'excluded' : null
+  }
+}
+
 export function groupFiles(paths: readonly string[], settings: GroupingSettings): GroupingResult {
   const { inputs, channels } = settings
   const pattern = new RegExp(inputs.pattern)
-  const include = inputs.include ? new RegExp(inputs.include) : null
-  const exclude = inputs.exclude ? new RegExp(inputs.exclude) : null
-  const extensions = inputs.extensions.map((extension) => extension.toLowerCase())
+  const filter = fileFilter(inputs)
   const matchChannel = channelMatcher(channels)
   const channelOrder = new Map(channels.map((channel, index) => [channel.label, index]))
 
   const issues: GroupingIssue[] = []
   const files: ParsedFile[] = []
-  let ignored = 0
+  const ignored: IgnoredFile[] = []
 
   for (const original of paths) {
     const path = normalizePath(original)
-    const name = fileName(path)
-    const subject = inputs.matchOn === 'filename' ? name : path
-    if (
-      !extensions.some((extension) => name.toLowerCase().endsWith(extension)) ||
-      (include && !include.test(subject)) ||
-      (exclude && exclude.test(subject))
-    ) {
-      ignored += 1
+    const reason = filter(path)
+    if (reason) {
+      ignored.push({ path, reason })
       continue
     }
+    const subject = inputs.matchOn === 'filename' ? fileName(path) : path
     const match = pattern.exec(subject)
     if (!match) {
       issues.push({ kind: 'unmatched', path })

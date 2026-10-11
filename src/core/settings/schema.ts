@@ -7,7 +7,7 @@ import { z } from 'zod'
 // Bump SETTINGS_VERSION on any breaking change and add a step to
 // migrateSettings() so existing projects and shared template files keep
 // opening.
-export const SETTINGS_VERSION = 4
+export const SETTINGS_VERSION = 5
 
 const regexString = z.string().refine(
   (source) => {
@@ -29,8 +29,11 @@ const InputsSchema = z.object({
   // can carry metadata in directory names.
   matchOn: z.enum(['filename', 'relativePath']).default('filename'),
   extensions: z.array(z.string()).default(['.tif', '.tiff']),
-  include: regexString.optional(),
-  exclude: regexString.optional(),
+  // File filters, regexes tested on the path below the data folder (whatever
+  // `matchOn` is, so folders can be filtered too): with any `include` rules a
+  // file must match one, and a file matching an `exclude` rule is skipped.
+  include: z.array(regexString).default([]),
+  exclude: z.array(regexString).default([]),
   // Named groups become metadata fields. A "channel" group means one file per
   // channel; without it each file is one (possibly multichannel) image whose
   // channel names come from the file itself (e.g. OME-XML).
@@ -293,6 +296,19 @@ function migrateSettings(json: unknown): unknown {
       next = rest
     }
     settings = { ...settings, version: 4, export: next }
+  }
+  if (settings.version === 4) {
+    // 5 made include/exclude lists of rules. A single regex was tested on
+    // what the pattern sees; rules test the relative path, which ends with
+    // the file name, so a filename regex keeps its meaning unless it is
+    // anchored with ^ (no shipped template or known project used filters).
+    const { inputs } = settings
+    const list = (value: unknown) => (typeof value === 'string' ? [value] : value)
+    settings = {
+      ...settings,
+      version: 5,
+      inputs: isRecord(inputs) ? { ...inputs, include: list(inputs.include), exclude: list(inputs.exclude) } : inputs,
+    }
   }
   return settings
 }

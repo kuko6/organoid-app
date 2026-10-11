@@ -124,7 +124,7 @@ describe('grouping changes', () => {
   it('tells settings that regroup the files from those that only measure differently', () => {
     expect(changesGrouping(kami, toggleMetric(kami, 'area'))).toBe(false)
     expect(changesGrouping(kami, renameChannel(kami, 'GFP', 'Green'))).toBe(true)
-    expect(changesGrouping(kami, { ...kami, inputs: { ...kami.inputs, include: 'ZProj' } })).toBe(true)
+    expect(changesGrouping(kami, { ...kami, inputs: { ...kami.inputs, include: ['ZProj'] } })).toBe(true)
   })
 })
 

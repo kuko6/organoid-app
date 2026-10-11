@@ -31,7 +31,7 @@ describe('Kami Gen5 template', () => {
       kami,
     )
     expect(result.issues).toEqual([])
-    expect(result.ignored).toBe(1)
+    expect(result.ignored).toHaveLength(1)
     expect(result.images.map((image) => image.name)).toEqual(['A2ROI9', 'A2ROI10', 'B3ROI4'])
 
     const b3 = result.images[2]
@@ -66,9 +66,9 @@ describe('Kami Gen5 template', () => {
 
   it('handles z-slices with an include filter or a z field in the key', () => {
     const files = slicedRoi('A1ROI1')
-    const filtered = groupFiles(files, { ...kami, inputs: { ...kami.inputs, include: 'Z6' } })
+    const filtered = groupFiles(files, { ...kami, inputs: { ...kami.inputs, include: ['Z6'] } })
     expect(filtered.issues).toEqual([])
-    expect(filtered.ignored).toBe(3)
+    expect(filtered.ignored).toHaveLength(3)
 
     const withZ: GroupingSettings = {
       ...kami,
@@ -132,7 +132,7 @@ describe('other layouts', () => {
   it('treats multichannel OME-TIFFs as one image per file', () => {
     const result = groupFiles(['A-2.ome.tiff', 'B-1.ome.tif', 'plain.tif'], omeMultichannel)
     expect(result.issues).toEqual([])
-    expect(result.ignored).toBe(1)
+    expect(result.ignored).toHaveLength(1)
     expect(result.images.map((image) => [image.name, image.files[0].channel, image.missing])).toEqual([
       ['A-2', null, []],
       ['B-1', null, []],

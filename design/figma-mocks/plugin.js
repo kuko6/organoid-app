@@ -6,11 +6,16 @@
 // that holds node TARGET_NODE_ID (else the current page). Running it again
 // replaces its own section and updates the variables and styles in place.
 //
+// The work is split in phases (phaseSystem, phaseScreens) that can also run
+// one at a time, each in its own script: later phases find the variables,
+// styles and components by name (openExisting).
+//
 // build.mjs prepends TOKENS (tokens.json) and STAGE (stage-outlines.json) and
 // appends stageJpegBase64(); edit this file, then run `node build.mjs`.
 
 const TARGET_NODE_ID = '76:2364'
-const MARK = 'organoid-mocks'
+const SECTION_NAME = 'Organoid · settled screens'
+const LIBRARY_NAME = 'Organoid components'
 const SCREEN_W = 1440
 const SCREEN_H = 900
 const GAP = 80
@@ -79,13 +84,34 @@ function colorGroup(name) {
 const V = {} // colour token -> Variable
 const NUM = { space: new Map(), radius: new Map() } // px value -> Variable
 const RGB = {} // colour token -> dark value, the paint's fallback colour
-const TS = {} // text style name -> { style, spec }
+const TS = {} // text style name -> TextStyle
 const FX = {} // effect style name -> EffectStyle
 const ICONS = {} // icon name -> ComponentNode
 const C = {} // component name -> ComponentNode | ComponentSetNode
 const FONTS = {} // 'sans' | 'mono' -> { 400, 500, 600 } FontName
 const notes = []
 let pending = [] // style assignments (async under dynamic-page)
+let stageImage = null // image hash of the stage picture, when there is one
+
+// Component key -> its name in Figma, which is how later phases find it.
+const COMPONENTS = {
+  Kbd: 'Kbd',
+  Button: 'Button',
+  IconButton: 'Icon button',
+  Chip: 'Chip',
+  Input: 'Input',
+  Checkbox: 'Checkbox',
+  Radio: 'Radio',
+  Choice: 'Choice',
+  Step: 'Step',
+  Notice: 'Notice',
+  Progress: 'Progress',
+  RailItem: 'Rail item',
+  RailGroup: 'Rail group',
+  ProjectRow: 'Project row',
+  ChannelRow: 'Channel row',
+  DockButton: 'Dock button',
+}
 
 const px = (v) => parseFloat(v)
 
@@ -234,7 +260,7 @@ async function buildTextStyles() {
     style.letterSpacing = { value: spec.letterSpacing ? px(spec.letterSpacing) * 100 : 0, unit: 'PERCENT' }
     style.textCase = spec.upper ? 'UPPER' : 'ORIGINAL'
     style.description = spec.usage || ''
-    TS[spec.name] = { style, spec }
+    TS[spec.name] = style
   }
 }
 
@@ -384,14 +410,16 @@ function spacer(name = 'Spacer', h = 1, w = 1) {
 const grow = () => fillW(spacer('Spacer'))
 
 function text(str, styleName, colour, o = {}) {
-  const { spec } = TS[styleName]
+  const st = TS[styleName]
+  if (!st) throw new Error(`Unknown text style ${styleName}`)
   const t = figma.createText()
   t.name = o.name || str.slice(0, 48)
-  t.fontName = FONTS[spec.family][spec.fontWeight]
-  t.fontSize = px(spec.fontSize)
-  t.lineHeight = { value: px(spec.lineHeight), unit: 'PIXELS' }
-  t.letterSpacing = { value: spec.letterSpacing ? px(spec.letterSpacing) * 100 : 0, unit: 'PERCENT' }
-  if (spec.upper) t.textCase = 'UPPER'
+  // Set from the style too, so sizes are right before the async style lands.
+  t.fontName = st.fontName
+  t.fontSize = st.fontSize
+  t.lineHeight = st.lineHeight
+  t.letterSpacing = st.letterSpacing
+  t.textCase = st.textCase
   t.characters = str
   t.fills = [paint(colour)]
   if (o.align) t.textAlignHorizontal = o.align
@@ -403,7 +431,7 @@ function text(str, styleName, colour, o = {}) {
     t.textTruncation = 'ENDING'
     t.maxLines = 1
   }
-  if (o.style !== false) pending.push(t.setTextStyleIdAsync(TS[styleName].style.id))
+  if (o.style !== false) pending.push(t.setTextStyleIdAsync(st.id))
   return t
 }
 
@@ -888,7 +916,7 @@ function buildDockButton() {
 }
 
 async function buildLibrary(parent) {
-  library = frame('Organoid components', { dir: 'V', gap: 40, pad: 48, fill: 'window', radius: 10 })
+  library = frame(LIBRARY_NAME, { dir: 'V', gap: 40, pad: 48, fill: 'window', radius: 10 })
   add(parent, library)
   buildIcons()
   buildKbd()
@@ -1237,13 +1265,13 @@ async function buildWorkspace() {
   const body = add(root, frame('Body', { dir: 'H', align: 'MIN' }), { fillW: true, fillH: true })
   add(body, imageRail(), { fillH: true })
 
-  const image = figma.createImage(figma.base64Decode(stageJpegBase64()))
+  // Without an image hash the stage stays black; the picture can be placed later.
   const stage = frame('Stage · A1ROI1', {
     dir: 'NONE',
     w: STAGE.width,
     h: STAGE.height,
     clip: true,
-    fill: [paint('stage'), { type: 'IMAGE', imageHash: image.hash, scaleMode: 'FILL' }],
+    fill: stageImage ? [paint('stage'), { type: 'IMAGE', imageHash: stageImage, scaleMode: 'FILL' }] : [paint('stage')],
   })
   add(body, stage, { fillW: true, fillH: true })
 
@@ -1524,8 +1552,12 @@ async function targetPage() {
   return figma.currentPage
 }
 
+function findSection(page) {
+  return page.children.find((n) => n.type === 'SECTION' && n.name === SECTION_NAME) || null
+}
+
 function removePreviousRun(page) {
-  for (const n of [...page.children]) if (n.getPluginData(MARK) === 'section') n.remove()
+  for (const n of [...page.children]) if (n.type === 'SECTION' && n.name === SECTION_NAME) n.remove()
 }
 
 function rightOfContent(page) {
@@ -1538,56 +1570,123 @@ function rightOfContent(page) {
   return { x: page.children.length ? x + 400 : 0, y: y || 0 }
 }
 
+function fitSection(section) {
+  let w = 0
+  let h = 0
+  for (const n of section.children) {
+    w = Math.max(w, n.x + n.width)
+    h = Math.max(h, n.y + n.height)
+  }
+  section.resizeWithoutConstraints(w + GAP, h + GAP)
+}
+
+const SCREENS = [
+  ['1 · Workspace', buildWorkspace],
+  ['2 · Start screen', buildStart],
+  ['3 · New project · 1 Files', buildFiles],
+  ['4 · New project · 2 Channels', buildChannels],
+  ['5 · New project · 3 Measurement (M3)', buildMeasurement],
+  ['6 · New project · 4 Project', buildProject],
+]
+
+// Phase 1: fonts, variables, styles, the section and the component library.
+async function phaseSystem(page) {
+  await resolveFonts()
+  await buildVariables()
+  await buildTextStyles()
+  await buildEffectStyles()
+  const origin = rightOfContent(page)
+  const section = figma.createSection()
+  section.name = SECTION_NAME
+  section.x = origin.x
+  section.y = origin.y
+  const lib = await buildLibrary(section)
+  lib.x = GAP
+  lib.y = GAP + SCREEN_H + 2 * GAP
+  fitSection(section)
+  return section
+}
+
+// Reads back what phaseSystem made, for a phase that runs on its own.
+async function openExisting(page) {
+  const section = findSection(page)
+  if (!section) throw new Error(`No "${SECTION_NAME}" section on this page: run the system phase first`)
+  for (const col of await figma.variables.getLocalVariableCollectionsAsync()) {
+    if (col.name !== 'Organoid colour' && col.name !== 'Organoid size') continue
+    const modeId = col.modes[0].modeId
+    for (const [name, v] of await localVariables(col)) {
+      const [group, token] = name.split('/')
+      const value = v.valuesByMode[modeId]
+      if (col.name === 'Organoid colour') {
+        V[token] = v
+        RGB[token] = { r: value.r, g: value.g, b: value.b }
+      } else if (NUM[group]) {
+        NUM[group].set(value, v)
+      }
+    }
+  }
+  for (const s of await figma.getLocalTextStylesAsync()) if (s.name.startsWith('Organoid/')) TS[s.name.slice(9)] = s
+  for (const s of await figma.getLocalEffectStylesAsync()) if (s.name.startsWith('Organoid/shadow-')) FX[s.name.slice(16)] = s
+  const fonts = new Map([['Inter|Regular', { family: 'Inter', style: 'Regular' }]])
+  for (const s of Object.values(TS)) fonts.set(`${s.fontName.family}|${s.fontName.style}`, s.fontName)
+  await Promise.all([...fonts.values()].map((f) => figma.loadFontAsync(f)))
+  const lib = section.children.find((n) => n.name === LIBRARY_NAME)
+  if (!lib) throw new Error(`No "${LIBRARY_NAME}" frame in the section`)
+  const byName = {}
+  for (const n of lib.findAll((x) => x.type === 'COMPONENT_SET' || (x.type === 'COMPONENT' && x.parent.type !== 'COMPONENT_SET'))) {
+    if (n.name.startsWith('icon/')) ICONS[n.name.slice(5)] = n
+    else byName[n.name] = n
+  }
+  for (const [key, name] of Object.entries(COMPONENTS)) {
+    if (!byName[name]) throw new Error(`Component "${name}" is missing from the library`)
+    C[key] = byName[name]
+  }
+  return section
+}
+
+// Phase 2: the screens named, each replacing its earlier copy.
+async function phaseScreens(section, names) {
+  const built = []
+  try {
+    for (const name of names) {
+      const index = SCREENS.findIndex(([n]) => n === name)
+      if (index < 0) throw new Error(`Unknown screen ${name}`)
+      for (const old of section.children.filter((n) => n.name === name)) old.remove()
+      const screen = await SCREENS[index][1]()
+      built.push(screen)
+      section.appendChild(screen)
+      screen.x = GAP + index * (SCREEN_W + GAP)
+      screen.y = GAP
+      await settle()
+    }
+  } catch (e) {
+    for (const n of built) n.remove()
+    throw e
+  }
+  fitSection(section)
+  return built
+}
+
 async function main() {
   const page = await targetPage()
   await figma.setCurrentPageAsync(page)
   removePreviousRun(page)
   const before = new Set(page.children.map((n) => n.id))
   try {
-    await build(page)
+    stageImage = figma.createImage(figma.base64Decode(stageJpegBase64())).hash
+    const section = await phaseSystem(page)
+    for (const [name] of SCREENS) {
+      figma.notify(`Building ${name}…`, { timeout: 1500 })
+      await phaseScreens(section, [name])
+    }
+    figma.viewport.scrollAndZoomIntoView([section])
+    const fonts = `${FONTS.sans[400].family} / ${FONTS.mono[400].family}`
+    figma.closePlugin(`Built 6 screens and the component library (${fonts})${notes.length ? '. Note: ' + notes.join('; ') : ''}`)
   } catch (e) {
     // Leave the page as it was, so the next run starts clean.
     for (const n of [...page.children]) if (!before.has(n.id)) n.remove()
     throw e
   }
-}
-
-async function build(page) {
-  await resolveFonts()
-  await buildVariables()
-  await buildTextStyles()
-  await buildEffectStyles()
-
-  const origin = rightOfContent(page)
-  const section = figma.createSection()
-  section.name = 'Organoid · settled screens'
-  section.setPluginData(MARK, 'section')
-  section.x = origin.x
-  section.y = origin.y
-
-  // The library lives in the section, under the screens.
-  const lib = await buildLibrary(section)
-
-  const builders = [buildWorkspace, buildStart, buildFiles, buildChannels, buildMeasurement, buildProject]
-  const screens = []
-  for (const build of builders) {
-    figma.notify(`Building ${screens.length + 1} of ${builders.length}…`, { timeout: 1500 })
-    const screen = await build()
-    section.appendChild(screen)
-    screen.x = GAP + screens.length * (SCREEN_W + GAP)
-    screen.y = GAP
-    screens.push(screen)
-    await settle()
-  }
-
-  lib.x = GAP
-  lib.y = GAP + SCREEN_H + 2 * GAP
-  const width = GAP * 2 + screens.length * SCREEN_W + (screens.length - 1) * GAP
-  section.resizeWithoutConstraints(Math.max(width, lib.width + 2 * GAP), lib.y + lib.height + GAP)
-
-  figma.viewport.scrollAndZoomIntoView([section])
-  const fonts = `${FONTS.sans[400].family} / ${FONTS.mono[400].family}`
-  figma.closePlugin(`Built 6 screens and the component library (${fonts})${notes.length ? '. Note: ' + notes.join('; ') : ''}`)
 }
 
 main().catch((e) => {

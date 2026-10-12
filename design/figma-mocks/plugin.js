@@ -1577,8 +1577,11 @@ function menu(name, width, items) {
     i.name = it.label
     if (it.swatch) i.findOne((n) => n.name === 'Swatch').fills = [paint(it.swatch)]
     if (it.key) setProps(nested(i, 'Kbd'), { Key: it.key })
+    // Swapping the icon renames its layer, so tint the whole item and then
+    // give the check back its accent.
     if (it.icon) {
-      for (const v of nested(i, 'Icon').findAll((n) => n.type === 'VECTOR')) v.strokes = [paint('float-text')]
+      tint(i, 'float-text')
+      tint(i.findOne((n) => n.name === 'Check'), 'float-accent')
     }
   }
   return m

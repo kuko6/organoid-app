@@ -733,7 +733,10 @@ function single(key, comp, group, description) {
 }
 
 // A finished frame becomes a component (a composite of other instances).
-function composite(key, built, group, description) {
+// Figma replaces the frame and its layers with new nodes, so styles still
+// pending on the old ones must land first, and old references go stale.
+async function composite(key, built, group, description) {
+  await settle()
   const comp = figma.createComponentFromNode(built)
   comp.name = COMPONENTS[key]
   shelf(group, comp.name, [comp], description)
@@ -927,7 +930,7 @@ function checkMark(size, token, weight) {
   return svg
 }
 
-function buildToggles() {
+async function buildToggles() {
   const variants = []
   const looks = {
     Chrome: { size: 14, r: 3, edge: 'border-control', ground: 'surface-sunken', on: 'accent', ink: 'on-accent', w: 1 },
@@ -976,7 +979,7 @@ function buildToggles() {
     const s = add(seg, use('Segment', { State: state }, { Label: label }))
     s.name = label
   })
-  composite('SegmentedControl', seg, 'Forms', 'Picks one of two to four settings in place, like the theme in Settings.')
+  await composite('SegmentedControl', seg, 'Forms', 'Picks one of two to four settings in place, like the theme in Settings.')
 
   const switches = []
   for (const state of ['On', 'Off']) {
@@ -1458,18 +1461,18 @@ function table(name, { width, cols, head, rows, foot, float = false, rowH = 36, 
 
 function stageHint(before, key, after) {
   const h = frame('Stage hint', Object.assign({ dir: 'H', gap: 8, pad: [6, 12] }, FLOAT, { radius: 999 }))
-  const b = add(h, text(before, 'small', 'float-text', { name: 'Before' }))
-  const k = add(h, use('Kbd', { Context: 'Float', Size: 'Default' }, { Key: key }))
-  const a = add(h, text(after, 'small', 'float-text', { name: 'After' }))
-  return { h, b, k, a }
+  add(h, text(before, 'small', 'float-text', { name: 'Before' }))
+  add(h, use('Kbd', { Context: 'Float', Size: 'Default' }, { Key: key }))
+  add(h, text(after, 'small', 'float-text', { name: 'After' }))
+  return { h }
 }
 
-function buildStageHint() {
-  const { h, b, k, a } = stageHint('Press', 'S', 'to outline the organoid')
-  const comp = composite('StageHint', h, 'Data and feedback', 'One sentence at the top centre of the stage saying the next step of the current tool; it never takes pointer events.')
-  textProp(comp, 'Before', b)
-  textProp(comp, 'After', a)
-  k.isExposedInstance = true
+async function buildStageHint() {
+  const { h } = stageHint('Press', 'S', 'to outline the organoid')
+  const comp = await composite('StageHint', h, 'Data and feedback', 'One sentence at the top centre of the stage saying the next step of the current tool; it never takes pointer events.')
+  textProp(comp, 'Before', comp.findOne((n) => n.name === 'Before'))
+  textProp(comp, 'After', comp.findOne((n) => n.name === 'After'))
+  comp.findOne((n) => n.type === 'INSTANCE' && n.name === 'Kbd').isExposedInstance = true
 }
 
 function topBar() {
@@ -1587,8 +1590,8 @@ function menu(name, width, items) {
   return m
 }
 
-function buildMenus() {
-  composite('ColourMenu', menu('Colour menu', 168, [
+async function buildMenus() {
+  await composite('ColourMenu', menu('Colour menu', 168, [
     { label: 'Blue', swatch: 'channel-nuclei' },
     { label: 'Green', swatch: 'channel-green', checked: true },
     { label: 'Red', swatch: 'channel-red' },
@@ -1597,11 +1600,11 @@ function buildMenus() {
     '-',
     { label: 'Custom colour…' },
   ]), 'Image stage', 'The channel colours by name with a check on the current one, then the system colour picker. Drops down below the colour button.')
-  composite('DrawMenu', menu('Draw menu', 200, [
+  await composite('DrawMenu', menu('Draw menu', 200, [
     { label: 'Freehand', icon: 'sketching', key: 'F', checked: true },
     { label: 'Polygon', icon: 'polygon', key: 'P' },
   ]), 'Image stage', 'Opens above the drawing tool in the dock: Freehand and Polygon with their keys. F and P still pick a tool directly.')
-  composite('ChannelMenu', menu('Channel menu', 168, [
+  await composite('ChannelMenu', menu('Channel menu', 168, [
     { label: 'BF', swatch: 'channel-brightfield' },
     { label: 'DAPI', swatch: 'channel-nuclei', checked: true },
     { label: 'GFP', swatch: 'channel-green' },
@@ -1792,17 +1795,17 @@ function appSettings() {
   return d
 }
 
-function buildComposites() {
-  buildStageHint()
-  composite('TopBar', topBar(), 'Navigation', 'The workspace header: back to projects, the project, the image with previous/next, every field of the grouping, save state, the panel toggles (Pressed when open) and Export.')
-  composite('ImageRail', imageRail(), 'Navigation', 'The project\'s images grouped by a field, with progress, a filter and Unfinished only.')
-  composite('Dock', dock(), 'Image stage', 'Tools, then the steps to outline, keep and move on. Auto-outline shares one highlighted button with its channel; undo and redo float above Done.')
-  composite('ChannelList', channelList(), 'Image stage', 'Shows and hides the channels; only as wide as its rows, keys lined up after the longest name. A click on a row opens its editor beside the list.')
-  composite('ChannelEditor', channelEditor(), 'Panels', 'A channel\'s colour and contrast, in its own panel left of the list, top aligned. Auto fits the window to this image; Reset shows the whole range of the pixel type.')
-  composite('MeasurementsPanel', measurementsPanel(), 'Panels', 'The open image\'s objects and scores, like ImageJ\'s Results table (M). Rows number objects as the export does; Copy puts the table on the clipboard for Excel.')
-  composite('ThresholdPanel', thresholdPanel(), 'Panels', 'Each measured channel\'s cutoff for the open image\'s scope value, one channel at a time, as in ImageJ\'s Threshold dialog (T). Click or drag the histogram, type the value or pick Otsu or Triangle; the eye toggles the live highlight.')
-  composite('Dialog', projectDialog(), 'Overlays', 'Settings and confirmations over the workspace: header, optional steps, body, then Cancel and the primary action, which says what will happen.')
-  composite('AppSettings', appSettings(), 'Overlays', 'The app-wide Settings (⌘,): theme and colour-blind friendly colours, applied right away.')
+async function buildComposites() {
+  await buildStageHint()
+  await composite('TopBar', topBar(), 'Navigation', 'The workspace header: back to projects, the project, the image with previous/next, every field of the grouping, save state, the panel toggles (Pressed when open) and Export.')
+  await composite('ImageRail', imageRail(), 'Navigation', 'The project\'s images grouped by a field, with progress, a filter and Unfinished only.')
+  await composite('Dock', dock(), 'Image stage', 'Tools, then the steps to outline, keep and move on. Auto-outline shares one highlighted button with its channel; undo and redo float above Done.')
+  await composite('ChannelList', channelList(), 'Image stage', 'Shows and hides the channels; only as wide as its rows, keys lined up after the longest name. A click on a row opens its editor beside the list.')
+  await composite('ChannelEditor', channelEditor(), 'Panels', 'A channel\'s colour and contrast, in its own panel left of the list, top aligned. Auto fits the window to this image; Reset shows the whole range of the pixel type.')
+  await composite('MeasurementsPanel', measurementsPanel(), 'Panels', 'The open image\'s objects and scores, like ImageJ\'s Results table (M). Rows number objects as the export does; Copy puts the table on the clipboard for Excel.')
+  await composite('ThresholdPanel', thresholdPanel(), 'Panels', 'Each measured channel\'s cutoff for the open image\'s scope value, one channel at a time, as in ImageJ\'s Threshold dialog (T). Click or drag the histogram, type the value or pick Otsu or Triangle; the eye toggles the live highlight.')
+  await composite('Dialog', projectDialog(), 'Overlays', 'Settings and confirmations over the workspace: header, optional steps, body, then Cancel and the primary action, which says what will happen.')
+  await composite('AppSettings', appSettings(), 'Overlays', 'The app-wide Settings (⌘,): theme and colour-blind friendly colours, applied right away.')
 }
 
 async function buildLibrary(parent) {
@@ -1812,7 +1815,7 @@ async function buildLibrary(parent) {
   buildButtons()
   buildChip()
   buildInput()
-  buildToggles()
+  await buildToggles()
   buildChoice()
   buildSteps()
   buildNotice()
@@ -1825,8 +1828,8 @@ async function buildLibrary(parent) {
   buildMenuItem()
   buildAnnotationParts()
   await settle()
-  buildMenus()
-  buildComposites()
+  await buildMenus()
+  await buildComposites()
   annotationStyles()
   await settle()
   return library

@@ -3,7 +3,7 @@ import { groupFiles } from '../grouping/groupFiles'
 import { addRule, removeRule, ruleCounts, setRule, skipRules } from './fileFilters'
 import { BUILT_IN_TEMPLATES } from './templates'
 
-const kami = BUILT_IN_TEMPLATES[0]
+const lab = BUILT_IN_TEMPLATES[0]
 const paths = ['A1ROI1_[Confocal DAPI 405,442]_001.tif', 'raw/A1ROI1_[Confocal DAPI 405,442]_001.tif', 'raw/old/x (1).tif', 'notes.txt']
 
 describe('file filters', () => {
@@ -17,19 +17,19 @@ describe('file filters', () => {
   })
 
   it('skips what the rules catch and says why', () => {
-    const settings = addRule(kami, 'exclude', skipRules('raw/old/x (1).tif')[2].rule)
+    const settings = addRule(lab, 'exclude', skipRules('raw/old/x (1).tif')[2].rule)
     const result = groupFiles(paths, settings)
     expect(result.ignored).toEqual([
       { path: 'raw/A1ROI1_[Confocal DAPI 405,442]_001.tif', reason: 'excluded' },
       { path: 'raw/old/x (1).tif', reason: 'excluded' },
       { path: 'notes.txt', reason: 'extension' },
     ])
-    const included = groupFiles(paths, addRule(kami, 'include', 'DAPI'))
+    const included = groupFiles(paths, addRule(lab, 'include', 'DAPI'))
     expect(included.ignored.map((file) => file.reason)).toEqual(['not-included', 'extension'])
   })
 
   it('adds, edits and removes rules, and counts what each matches', () => {
-    let settings = addRule(kami, 'exclude', '^raw/')
+    let settings = addRule(lab, 'exclude', '^raw/')
     expect(addRule(settings, 'exclude', '^raw/')).toBe(settings)
     settings = addRule(settings, 'exclude', 'DAPI')
     settings = setRule(settings, 'exclude', 1, 'DAPI(')

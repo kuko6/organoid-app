@@ -69,7 +69,7 @@ export const METRICS = [
   'max',
   'sum',
   // Pixels below the threshold count as zero; the denominator is all object
-  // pixels. This is the Kami protocol's "score".
+  // pixels. This is if-analysis' "score".
   'thresholded_mean',
   'fraction_above',
   'mean_above',

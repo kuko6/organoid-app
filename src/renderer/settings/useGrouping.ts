@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { groupFiles, type GroupingResult } from '../../core/grouping/groupFiles'
 import type { Settings } from '../../core/settings/schema'
-import { errorText } from '../coreClient'
+import { errorText } from '../lib/coreClient'
 
 export type Grouping = { result: GroupingResult } | { error: string }
 

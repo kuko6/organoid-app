@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ProjectFile } from '../../core/project/projectFile'
 import type { ProjectPatch } from '../../core/protocol'
-import { callCore, errorText } from '../coreClient'
+import { callCore, errorText } from '../lib/coreClient'
 
 /** Rapid edits (contrast typing, toggling channels) are saved together. */
 const SAVE_DELAY_MS = 400

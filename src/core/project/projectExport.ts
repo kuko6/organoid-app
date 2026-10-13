@@ -1,12 +1,12 @@
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { annotationFileName } from '../annotations/annotationFiles'
+import { annotationFileName } from '../annotations/fileNames'
 import { exportProblems, toExportCollection } from '../annotations/export'
 import type { ProjectMeasurements } from '../measurement/projectMeasurements'
 import { writeCsv, writeWorkbook } from '../measurement/tableFiles'
 import { measurementTables, type MeasuredObjects } from '../measurement/tables'
 import type { ProjectStore } from './projectStore'
-import { writeFileAtomic } from './writeFileAtomic'
+import { writeFileAtomic } from '../io/writeFileAtomic'
 
 // One export: a new dated folder laid out like if-analysis' output folder,
 // annotations/ (one clean GeoJSON per image) beside measurements.csv and

@@ -14,11 +14,11 @@ import {
   thresholdKeys,
   thresholdScopeName,
 } from '../../core/measurement/thresholds'
-import { hexToRgb, rgbToCss } from '../color'
+import { hexToRgb, rgbToCss } from '../lib/color'
 import type { ProjectFile } from '../../core/project/projectFile'
 import type { ProjectPatch } from '../../core/protocol'
 import { measuredChannels } from '../../core/settings/channelRules'
-import type { ChannelView } from './channelDisplay'
+import type { ChannelView } from '../workspace/channelDisplay'
 import type { ThresholdChannel, ThresholdEditor } from './MeasurementPanel'
 import { highlightColor } from './thresholdHighlight'
 import { mergeValues, planeValues } from './valueHistogram'

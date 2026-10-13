@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { isTyping } from '../commands'
+import { isTyping } from '../lib/commands'
 
 /**
  * Holding Space hands left-drag back to panning while a tool owns it, as in

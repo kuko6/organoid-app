@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AnnotationObject } from '../../core/annotations/types'
 import type { ImageMeasurement } from '../../core/protocol'
-import { callCore, errorText } from '../coreClient'
+import { callCore, errorText } from '../lib/coreClient'
 
 /** Edits must pause this long before the objects are measured again (ms). */
 const MEASURE_DELAY = 300

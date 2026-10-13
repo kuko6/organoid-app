@@ -1,6 +1,6 @@
 import { TOOLS } from '../annotations/tools'
 import type { AnnotationTool } from '../annotations/useAnnotationTools'
-import { DIGIT_CODES, type Command } from '../commands'
+import { DIGIT_CODES, type Command } from '../lib/commands'
 
 /** What the workspace's keyboard commands do. Actions returning false had nothing to do. */
 export type WorkspaceActions = {

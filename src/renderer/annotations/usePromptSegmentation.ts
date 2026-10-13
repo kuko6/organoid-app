@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { SegmentationInputs } from '../../core/protocol'
 import { hasPrompts, type Prompts } from '../../core/segmentation/prompts'
-import { callCore, errorText } from '../coreClient'
+import { callCore, errorText } from '../lib/coreClient'
 
 /**
  * Asks the core's model for an outline from the Click tool's prompts: on `S`

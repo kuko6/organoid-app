@@ -1,5 +1,5 @@
 import writeXlsxFile from 'write-excel-file/node'
-import { writeFileAtomic } from '../project/writeFileAtomic'
+import { writeFileAtomic } from '../io/writeFileAtomic'
 import type { Cell, Column, Table } from './tables'
 
 // Tables as files: CSV the way Python's csv module writes if-analysis'

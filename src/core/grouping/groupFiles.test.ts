@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { BUILT_IN_TEMPLATES } from '../settings/templates'
 import { groupFiles, type GroupingSettings } from './groupFiles'
 
-const [kami, omeMultichannel, oneFilePerChannel] = BUILT_IN_TEMPLATES
+const [lab, omeMultichannel, oneFilePerChannel] = BUILT_IN_TEMPLATES
 
-// Gen5 ZProj naming, as in kami/if-analysis/data/#26A0153843_ZProj.
+// Gen5 ZProj naming, as in if-analysis/data/#26A0153843_ZProj.
 const zproj = (roi: string, channel: string, index: number) =>
   `${roi}_-2_${index}_1_ZProj[${channel}]_001.tif`
 const fullRoi = (roi: string) => [
@@ -24,11 +24,11 @@ const slicedRoi = (roi: string) =>
     slice(roi, z, 'TRITC', 4),
   ])
 
-describe('Kami Gen5 template', () => {
+describe('Lab Gen5 template', () => {
   it('groups ZProj files into images with metadata, in natural order', () => {
     const result = groupFiles(
       [...fullRoi('A2ROI10'), ...fullRoi('A2ROI9'), ...fullRoi('B3ROI4'), 'notes.txt'],
-      kami,
+      lab,
     )
     expect(result.issues).toEqual([])
     expect(result.ignored).toHaveLength(1)
@@ -42,7 +42,7 @@ describe('Kami Gen5 template', () => {
 
   it('treats brightfield as optional but reports missing required channels', () => {
     const [bf, dapi, , tritc] = fullRoi('A1ROI1')
-    const result = groupFiles([dapi, tritc, ...fullRoi('A1ROI2').slice(1)], kami)
+    const result = groupFiles([dapi, tritc, ...fullRoi('A1ROI2').slice(1)], lab)
     expect(result.issues).toEqual([{ kind: 'incomplete', image: 'A1ROI1', missing: ['GFP'] }])
     expect(result.images[1].files).toHaveLength(3)
     expect(bf).toContain('Bright Field')
@@ -50,7 +50,7 @@ describe('Kami Gen5 template', () => {
 
   it('reports unmatched files and channels no rule recognises', () => {
     const odd = zproj('A1ROI1', 'Confocal Cy5 640,700', 5)
-    const result = groupFiles([...fullRoi('A1ROI1'), odd, 'thumbnail.tif'], kami)
+    const result = groupFiles([...fullRoi('A1ROI1'), odd, 'thumbnail.tif'], lab)
     expect(result.issues).toEqual([
       { kind: 'unknown-channel', path: odd, rawChannel: '_-2_5_1_ZProj[Confocal Cy5 640,700]_001' },
       { kind: 'unmatched', path: 'thumbnail.tif' },
@@ -59,21 +59,21 @@ describe('Kami Gen5 template', () => {
   })
 
   it('flags z-slices that collide when the key has no z', () => {
-    const result = groupFiles(slicedRoi('A1ROI1'), kami)
+    const result = groupFiles(slicedRoi('A1ROI1'), lab)
     expect(result.images).toHaveLength(1)
     expect(result.issues.filter((issue) => issue.kind === 'duplicate-channel')).toHaveLength(3)
   })
 
   it('handles z-slices with an include filter or a z field in the key', () => {
     const files = slicedRoi('A1ROI1')
-    const filtered = groupFiles(files, { ...kami, inputs: { ...kami.inputs, include: ['Z6'] } })
+    const filtered = groupFiles(files, { ...lab, inputs: { ...lab.inputs, include: ['Z6'] } })
     expect(filtered.issues).toEqual([])
     expect(filtered.ignored).toHaveLength(3)
 
     const withZ: GroupingSettings = {
-      ...kami,
+      ...lab,
       inputs: {
-        ...kami.inputs,
+        ...lab.inputs,
         pattern:
           '^(?<sample>[A-Za-z]+\\d+)ROI(?<roi>\\d+)_\\d+_\\d+_\\d+(?<z>Z\\d+)_(?<channel>.+?)_\\d+\\.tiff?$',
         imageKey: ['sample', 'roi', 'z'],
@@ -140,7 +140,7 @@ describe('other layouts', () => {
   })
 
   it('reports image names that collide', () => {
-    const settings: GroupingSettings = { ...kami, inputs: { ...kami.inputs, imageName: '{sample}' } }
+    const settings: GroupingSettings = { ...lab, inputs: { ...lab.inputs, imageName: '{sample}' } }
     const result = groupFiles([...fullRoi('A1ROI1'), ...fullRoi('A1ROI2')], settings)
     expect(result.issues).toEqual([{ kind: 'duplicate-name', name: 'A1', count: 2 }])
   })

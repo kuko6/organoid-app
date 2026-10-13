@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Settings } from '../../core/settings/schema'
 import { isBuiltInName, templateFileName } from '../../core/settings/templateNames'
-import { callCore, chooseSaveFile, errorText } from '../coreClient'
+import { callCore, chooseSaveFile, errorText } from '../lib/coreClient'
 
 /**
  * Saves settings as a template: into the user's list (offered when they

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { OpenedProject, SavedTemplates } from '../core/protocol'
-import { callCore, errorText } from './coreClient'
+import { callCore, errorText } from './lib/coreClient'
 import { StartScreen } from './start/StartScreen'
 import { NewProjectWizard } from './wizard/NewProjectWizard'
 import { Workspace, type ReconfigurePatch } from './workspace/Workspace'

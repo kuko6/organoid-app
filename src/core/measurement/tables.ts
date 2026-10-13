@@ -7,7 +7,7 @@ import { cutoff, describeThresholdKey, thresholdKey, type Thresholds } from './t
 
 // The export's tables, laid out by the settings: one measurements table with
 // a row per object and measured channel, and one summary per
-// `export.summaries` entry. For the Kami template that is if-analysis'
+// `export.summaries` entry. For the Lab organoids template that is if-analysis'
 // measurements.csv and the quantification notebook's sheets. Groups and rows
 // sort like Python/pandas strings (by code unit, so "ROI10" < "ROI2"). Pure.
 

@@ -8,7 +8,7 @@ import { BUILT_IN_TEMPLATES } from './templates'
 
 let root: string
 let library: TemplateLibrary
-const kami = BUILT_IN_TEMPLATES[0]
+const lab = BUILT_IN_TEMPLATES[0]
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'organoid-templates-'))
@@ -25,9 +25,9 @@ describe('template library', () => {
   })
 
   it('saves, replaces by name and removes', async () => {
-    await library.save({ ...kami, name: 'Our protocol' })
-    await library.save({ ...kami, name: 'Our protocol', description: 'Second version' })
-    await library.save({ ...kami, name: 'Another' })
+    await library.save({ ...lab, name: 'Our protocol' })
+    await library.save({ ...lab, name: 'Our protocol', description: 'Second version' })
+    await library.save({ ...lab, name: 'Another' })
     const { templates } = await library.list()
     expect(templates.map((template) => template.name)).toEqual(['Another', 'Our protocol'])
     expect(templates[1].description).toBe('Second version')
@@ -38,21 +38,21 @@ describe('template library', () => {
   })
 
   it('refuses built-in names and invalid settings', async () => {
-    await expect(library.save(kami)).rejects.toThrow(/built-in/)
-    await expect(library.save({ ...kami, name: 'Broken', channels: [] })).rejects.toThrow()
+    await expect(library.save(lab)).rejects.toThrow(/built-in/)
+    await expect(library.save({ ...lab, name: 'Broken', channels: [] })).rejects.toThrow()
   })
 
   it('imports a shared file under a free name', async () => {
     const shared = path.join(root, 'shared.json')
-    await writeTemplateFile(shared, kami)
-    expect((await library.import(shared)).name).toBe('Kami organoids (Gen5) (2)')
-    expect((await library.import(shared)).name).toBe('Kami organoids (Gen5) (3)')
+    await writeTemplateFile(shared, lab)
+    expect((await library.import(shared)).name).toBe('Lab organoids (Gen5) (2)')
+    expect((await library.import(shared)).name).toBe('Lab organoids (Gen5) (3)')
   })
 
   it('lists files it cannot read as broken and leaves them alone', async () => {
-    await library.save({ ...kami, name: 'Template' })
+    await library.save({ ...lab, name: 'Template' })
     await writeFile(path.join(root, 'templates', 'template-2.json'), '{ not json')
-    await library.save({ ...kami, name: 'Template!' })
+    await library.save({ ...lab, name: 'Template!' })
     const { templates, broken } = await library.list()
     expect(templates.map((template) => template.name)).toEqual(['Template', 'Template!'])
     expect(broken.map((entry) => entry.file)).toEqual(['template-2.json'])
@@ -62,7 +62,7 @@ describe('template library', () => {
 
 describe('template names', () => {
   it('makes file names from names, case-insensitively unique', () => {
-    expect(templateFileName('Kami organoids (Gen5)', [])).toBe('kami-organoids-gen5.json')
+    expect(templateFileName('Lab organoids (Gen5)', [])).toBe('lab-organoids-gen5.json')
     expect(templateFileName('A b', ['A-B.json'])).toBe('a-b-2.json')
     expect(templateFileName('***', [])).toBe('template.json')
   })

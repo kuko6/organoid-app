@@ -1,5 +1,5 @@
 import { loadSettings, type Settings } from '../schema'
-import kamiGen5 from './kami-gen5.json'
+import labGen5 from './lab-gen5.json'
 import omeMultichannel from './ome-multichannel.json'
 import oneFilePerChannel from './one-file-per-channel.json'
 
@@ -7,7 +7,7 @@ import oneFilePerChannel from './one-file-per-channel.json'
 // protocol ever needs a code path of its own. They are validated on load: a
 // broken shipped template should fail loudly, not half-work.
 export const BUILT_IN_TEMPLATES: readonly Settings[] = [
-  kamiGen5,
+  labGen5,
   omeMultichannel,
   oneFilePerChannel,
 ].map((json) => loadSettings(json))

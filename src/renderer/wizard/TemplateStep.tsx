@@ -4,7 +4,7 @@ import type { TemplateFit } from '../../core/grouping/detectTemplate'
 import type { SavedTemplates } from '../../core/protocol'
 import type { Settings } from '../../core/settings/schema'
 import { templateFileName } from '../../core/settings/templateNames'
-import { callCore, chooseFile, chooseSaveFile, errorText } from '../coreClient'
+import { callCore, chooseFile, chooseSaveFile, errorText } from '../lib/coreClient'
 
 /**
  * The wizard's first step: the built-in and saved templates, ranked by how

@@ -1,4 +1,4 @@
-import type { CoreMethod, CoreMethods, CoreResponse } from '../core/protocol'
+import type { CoreMethod, CoreMethods, CoreResponse } from '../../core/protocol'
 
 // Typed request/response over the MessagePort that main hands to every page
 // load (forwarded by the preload). Requests made before the port arrives wait

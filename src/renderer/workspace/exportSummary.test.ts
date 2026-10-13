@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportSummary } from './projectExport'
+import { exportSummary } from './exportSummary'
 
 describe('export summary', () => {
   const result = { folder: '/out', images: 2, objects: 5, notDone: [], problems: [], warnings: [] }

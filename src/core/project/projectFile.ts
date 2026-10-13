@@ -2,7 +2,7 @@ import { access, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import { SettingsSchema, type Settings } from '../settings/schema'
-import { writeFileAtomic } from './writeFileAtomic'
+import { writeFileAtomic } from '../io/writeFileAtomic'
 
 // project.json: one data folder plus everything done to it. Annotations live
 // beside it in annotations/<image>.geojson (added with the annotation tools).

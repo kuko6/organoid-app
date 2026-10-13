@@ -1,24 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { writeFileAtomic } from '../project/writeFileAtomic'
+import { writeFileAtomic } from '../io/writeFileAtomic'
+import { annotationFileName } from './fileNames'
 import { fromFeatureCollection, toFeatureCollection } from './geojson'
 import type { AnnotationObject } from './types'
 
 export const ANNOTATIONS_FOLDER = 'annotations'
-const EXTENSION = '.geojson'
-
-/**
- * An image's name as a file name stem. Image names come from the settings'
- * name template, so characters no file system accepts are replaced.
- */
-export function imageFileStem(imageName: string): string {
-  return imageName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
-}
-
-/** File name for an image's annotations. */
-export function annotationFileName(imageName: string): string {
-  return `${imageFileStem(imageName)}${EXTENSION}`
-}
 
 /**
  * One project's `annotations/` folder: one GeoJSON per image, written

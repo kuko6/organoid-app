@@ -15,7 +15,7 @@ import {
   valuePosition,
 } from './valueHistogram'
 
-const kami = BUILT_IN_TEMPLATES[0]
+const lab = BUILT_IN_TEMPLATES[0]
 
 describe('object scores', () => {
   const measurement: ImageMeasurement = {
@@ -27,12 +27,12 @@ describe('object scores', () => {
   }
 
   it('shows the first threshold metric first', () => {
-    const settings = { ...kami, measurement: { ...kami.measurement, metrics: ['area' as const, 'thresholded_mean' as const] } }
+    const settings = { ...lab, measurement: { ...lab.measurement, metrics: ['area' as const, 'thresholded_mean' as const] } }
     expect(defaultScoreMetric(settings)).toBe('thresholded_mean')
   })
 
   it('scores each object with the cutoffs and averages them like the ROI summary', () => {
-    const scores = objectScores(measurement, kami, { GFP: 20, TRITC: 0 }, 'thresholded_mean')
+    const scores = objectScores(measurement, lab, { GFP: 20, TRITC: 0 }, 'thresholded_mean')
     expect(scores.name).toBe('score')
     expect(scores.channels).toEqual(['GFP', 'TRITC'])
     expect(scores.rows).toEqual([
@@ -41,7 +41,7 @@ describe('object scores', () => {
     ])
     expect(scores.means).toEqual([32.5, 3])
     expect(formatScore(32.5, false)).toBe('32.50')
-    expect(objectScores(measurement, kami, {}, 'area').rows[0].values).toEqual([2, 2])
+    expect(objectScores(measurement, lab, {}, 'area').rows[0].values).toEqual([2, 2])
     expect(formatScore(null, false)).toBe('')
   })
 })

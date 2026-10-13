@@ -4,12 +4,12 @@ import type { GroupedImage } from '../../core/grouping/groupFiles'
 import type { ProjectFile } from '../../core/project/projectFile'
 import { changesGrouping } from '../../core/settings/edit'
 import { settingsProblems, type Settings } from '../../core/settings/schema'
-import { callCore, errorText } from '../coreClient'
-import { ChannelsStep } from '../wizard/ChannelsStep'
-import { FilesStep } from '../wizard/FilesStep'
-import { MeasurementStep } from '../wizard/MeasurementStep'
-import { SaveTemplate } from '../wizard/SaveTemplate'
-import { useGrouping } from '../wizard/useGrouping'
+import { callCore, errorText } from '../lib/coreClient'
+import { ChannelsStep } from './ChannelsStep'
+import { FilesStep } from './FilesStep'
+import { MeasurementStep } from './MeasurementStep'
+import { SaveTemplate } from './SaveTemplate'
+import { useGrouping } from './useGrouping'
 import {
   regroupingSummary,
   renameChannelState,

@@ -3,26 +3,26 @@ import { setThresholdScope } from '../../core/settings/edit'
 import { BUILT_IN_TEMPLATES } from '../../core/settings/templates'
 import { regroupingSummary, renameChannelState, settingsChangeNotes, trackRename } from './settingsChanges'
 
-const kami = BUILT_IN_TEMPLATES[0]
+const lab = BUILT_IN_TEMPLATES[0]
 const set = { '3': { GFP: 35 } }
 
 describe('settings change notes', () => {
   it('says nothing while no threshold is set', () => {
-    expect(settingsChangeNotes(kami, setThresholdScope(kami, 'global'), {})).toEqual([])
+    expect(settingsChangeNotes(lab, setThresholdScope(lab, 'global'), {})).toEqual([])
   })
 
   it('warns that thresholds keep the old conversion values', () => {
-    const raw = { ...kami, measurement: { ...kami.measurement, conversion: 'raw' as const } }
-    expect(settingsChangeNotes(kami, raw, set)).toEqual([
+    const raw = { ...lab, measurement: { ...lab.measurement, conversion: 'raw' as const } }
+    expect(settingsChangeNotes(lab, raw, set)).toEqual([
       'Your thresholds were set on ImageJ 8-bit values. With Raw values the same numbers mean a different brightness: check them in the measurement panel.',
     ])
   })
 
   it('warns that thresholds stored under another scope are not used', () => {
-    expect(settingsChangeNotes(kami, setThresholdScope(kami, 'image'), set)).toEqual([
+    expect(settingsChangeNotes(lab, setThresholdScope(lab, 'image'), set)).toEqual([
       "Your thresholds are stored per patient; per image they aren't used, so set new ones in the measurement panel. The old ones stay saved and come back if you switch back.",
     ])
-    expect(settingsChangeNotes(kami, setThresholdScope(kami, 'none'), set)).toEqual([
+    expect(settingsChangeNotes(lab, setThresholdScope(lab, 'none'), set)).toEqual([
       'Thresholds will be off. The values you set stay saved.',
     ])
   })

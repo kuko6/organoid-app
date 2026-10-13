@@ -1,9 +1,9 @@
 import { IconChevronLeft, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import { AUTO_CONTRAST_PERCENTILES } from '../../core/images/pixels'
-import { DIGIT_CODES, keyLabel } from '../commands'
+import { DIGIT_CODES, keyLabel } from '../lib/commands'
 import type { ChannelPatch, ChannelView } from './channelDisplay'
-import { NumberField } from './NumberField'
+import { NumberField } from '../lib/NumberField'
 
 /**
  * Channels, floating on the right edge of the image: one row per channel

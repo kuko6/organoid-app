@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   MessageChannelMain,
+  session,
   utilityProcess,
   type UtilityProcess,
 } from 'electron'
@@ -147,6 +148,18 @@ ipcMain.handle('dialog:saveFile', async (event, title: unknown, defaultName: unk
   return result.filePath
 })
 
+// The window only ever shows the app's own page. Nothing in it opens windows
+// or navigates, so any attempt is refused: a link in data the app displays,
+// or a file dropped on the window (Chromium would open it in place of the app).
+app.on('web-contents-created', (_event, contents) => {
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.on('will-navigate', (event) => event.preventDefault())
+})
+
+// Electron grants every permission (camera, location, notifications, …) by
+// default. The page needs one: writing the clipboard ("Copy AI prompt").
+const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write'])
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
@@ -161,6 +174,9 @@ app.on('before-quit', () => {
 })
 
 void app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>
+    callback(ALLOWED_PERMISSIONS.has(permission)),
+  )
   startCore()
   createWindow()
 })

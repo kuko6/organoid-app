@@ -1,10 +1,43 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import path from 'node:path'
 import electron from 'vite-plugin-electron/simple'
 import react from '@vitejs/plugin-react'
 
+/**
+ * The page's Content Security Policy, as a <meta> tag (a page loaded from a
+ * file gets no response headers to carry it). Everything the page loads is
+ * its own bundle, so anything else (a script injected through data the app
+ * displays, say) is refused. Styles allow inline: React and deck.gl set style
+ * attributes. In dev, Vite needs an inline script (React refresh) and a
+ * WebSocket for live reload; builds get neither.
+ */
+function contentSecurityPolicy(): Plugin {
+  let dev = false
+  return {
+    name: 'content-security-policy',
+    configResolved(config) {
+      dev = config.command === 'serve'
+    },
+    transformIndexHtml() {
+      const policy = [
+        "default-src 'self'",
+        `script-src 'self'${dev ? " 'unsafe-inline'" : ''}`,
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        `connect-src 'self'${dev ? ' ws:' : ''}`,
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+      ].join('; ')
+      return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' }]
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
+    contentSecurityPolicy(),
     react(),
     electron({
       main: {

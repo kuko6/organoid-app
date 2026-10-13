@@ -84,6 +84,11 @@ image id. Pixel planes cross the MessagePort once per image.
 If the core process stops, main tells the page (`core-exited`): pending and
 later calls fail, and the app offers a reload, which starts a new core. If
 the page crashes, main asks (Reload / Quit) instead of leaving it blank.
+The window shows only the app's own page: main refuses new windows,
+navigation and every permission except clipboard writes, and
+`vite.config.ts` adds a Content Security Policy (strict in builds; dev allows
+Vite's inline script and live reload). zod runs jitless (`zodConfig.ts`,
+imported first) so it never tries `new Function`.
 
 ### Segmentation models
 

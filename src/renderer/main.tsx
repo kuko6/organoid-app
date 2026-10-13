@@ -1,3 +1,5 @@
+// First: it configures zod before any schema is created.
+import './zodConfig'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import './app.css'

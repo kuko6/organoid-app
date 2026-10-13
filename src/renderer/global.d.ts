@@ -7,5 +7,7 @@ interface Window {
     chooseFile(title: string): Promise<string | null>
     /** Where to write a JSON file; `defaultName` is the suggested file name. */
     chooseSaveFile(title: string, defaultName?: string): Promise<string | null>
+    /** Called once if the core process stops (crashes); a reload starts a new one. */
+    onCoreExited(listener: () => void): void
   }
 }

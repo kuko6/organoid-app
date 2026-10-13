@@ -569,6 +569,31 @@ tr.incomplete td {
   margin: 0;
 }
 
+/* The core process stopped: over everything until the page reloads. */
+.core-stopped {
+  width: min(460px, calc(100vw - 48px));
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface-strong);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.core-stopped::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.core-stopped h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.core-stopped p {
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+
 .reloading {
   display: grid;
   place-content: center;

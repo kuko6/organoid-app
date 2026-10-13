@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { annotationFileName } from '../annotations/fileNames'
 import { exportProblems, toExportCollection } from '../annotations/export'
+import type { AnnotationObject } from '../annotations/types'
 import type { ProjectMeasurements } from '../measurement/projectMeasurements'
 import { writeCsv, writeWorkbook } from '../measurement/tableFiles'
 import { measurementTables, type MeasuredObjects } from '../measurement/tables'
@@ -57,7 +58,7 @@ export async function exportProject(
   const measured: MeasuredObjects[] = []
 
   for (const image of images) {
-    let objects
+    let objects: AnnotationObject[]
     try {
       objects = await projects.readAnnotations(projectDir, image.id)
     } catch (error) {

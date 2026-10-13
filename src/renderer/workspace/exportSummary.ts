@@ -10,7 +10,9 @@ export function exportSummary(result: ProjectExport, folderName: string): Export
   // Skipped images had annotations that couldn't be read: worth saying even when nothing else was exported.
   const skipped = result.skipped.length > 0 ? [`Not exported: ${listed(result.skipped)}`] : []
   if (result.images === 0) {
-    return { text: 'Nothing to export: no image has objects or is marked done.', warnings: skipped }
+    const text =
+      skipped.length > 0 ? 'Nothing was exported.' : 'Nothing to export: no image has objects or is marked done.'
+    return { text, warnings: skipped }
   }
   const images = `${result.images} ${result.images === 1 ? 'image' : 'images'}`
   const objects = `${result.objects} ${result.objects === 1 ? 'object' : 'objects'}`

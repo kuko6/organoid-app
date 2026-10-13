@@ -17,6 +17,8 @@ const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
 
 let window: BrowserWindow | null = null
 let core: UtilityProcess | null = null
+/** Set on quit, when the core is stopped on purpose. */
+let quitting = false
 
 function sendToCore(message: CoreControlMessage, transfer?: Electron.MessagePortMain[]) {
   core?.postMessage(message, transfer)
@@ -34,6 +36,9 @@ function startCore() {
   core.on('exit', (code) => {
     console.error(`Core process exited with code ${code}`)
     core = null
+    // The page's calls in flight would never be answered: tell it, so it can
+    // fail them and offer a reload (which starts a new core, see below).
+    if (!quitting && window && !window.isDestroyed()) window.webContents.send('core-exited')
   })
 }
 
@@ -66,6 +71,28 @@ function createWindow() {
   })
   const target = window
   target.webContents.on('did-finish-load', () => connectRendererToCore(target))
+  // The page crashed or was killed: without this the window just stays blank.
+  // Ask rather than reload at once, so a page that crashes on load can't loop.
+  // The reloaded page connects to the same core, whose saves in flight finish.
+  target.webContents.on('render-process-gone', (_event, details) => {
+    // A page killed while the app quits is expected, not a crash.
+    if (details.reason === 'clean-exit' || quitting) return
+    console.error(`Renderer process gone: ${details.reason} (exit code ${details.exitCode})`)
+    void dialog
+      .showMessageBox(target, {
+        type: 'error',
+        message: 'The window stopped working',
+        detail: 'Everything saved before that is safe; the latest edits may not have been saved.',
+        buttons: ['Reload', 'Quit'],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(({ response }) => {
+        if (target.isDestroyed()) return
+        if (response === 0) target.webContents.reload()
+        else app.quit()
+      })
+  })
   if (DEV_SERVER_URL) void target.loadURL(DEV_SERVER_URL)
   else void target.loadFile(path.join(RENDERER_DIST, 'index.html'))
   target.on('closed', () => {
@@ -129,6 +156,7 @@ app.on('activate', () => {
 })
 
 app.on('before-quit', () => {
+  quitting = true
   core?.kill()
 })
 

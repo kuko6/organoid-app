@@ -81,6 +81,9 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
 
 The renderer never touches the filesystem; it asks the core by project and
 image id. Pixel planes cross the MessagePort once per image.
+If the core process stops, main tells the page (`core-exited`): pending and
+later calls fail, and the app offers a reload, which starts a new core. If
+the page crashes, main asks (Reload / Quit) instead of leaving it blank.
 
 ### Segmentation models
 

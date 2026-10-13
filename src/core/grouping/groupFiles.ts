@@ -227,7 +227,7 @@ export function groupingProblems(result: GroupingResult): string[] {
   if (clashes === 0) return []
   const which = clashes === 1 ? 'One image name is' : `${clashes} image names are`
   return [
-    `${which} shared by several images (see "Image names used more than once" under Files → images). ` +
+    `${which} shared by several images (listed under Files → images). ` +
       'Annotations are saved by image name, so put the fields that tell those images apart in the image name.',
   ]
 }

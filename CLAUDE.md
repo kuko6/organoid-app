@@ -77,6 +77,9 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
   settings/        settings editors (files, channels, measurement), shared by the wizard and the Settings dialog
   workspace/       rail, dock, channel list, project/image hooks, export, and their pure helpers
   wizard/, start/  new-project wizard (template step, then the settings editors) and start screen
+  theme/           tokens.css (generated from the design system) and its generator
+design/            the design system's repo copy (system/), mockup links, icon drafts
+scripts/           build-time scripts, run with node (syncTokens.ts)
 ```
 
 The renderer never touches the filesystem; it asks the core by project and
@@ -197,6 +200,26 @@ imported first) so it never tries `new Function`.
   skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
   outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).
 
+## Design
+
+The UI follows the Organoid design system: designed in a claude.ai artifact
+(https://claude.ai/artifact/2YqCCCFezmCUyrQT9hS49J), copied into
+`design/system/`, mocked up in Figma (link in `design/README.md`, which also
+has the workflow and a map from design components to app files).
+
+- Before changing UI, read `design/system/README.md` and the component's
+  `design/system/components/<Name>/README.md`. Its rules (one accent for
+  "here", a dark stage in every theme, labels on dock buttons, shortcuts shown,
+  copy written for biologists) apply to new screens too.
+- Colours, sizes, radii, shadows and type come from the tokens in
+  `src/renderer/theme/tokens.css` (`var(--surface)`, `font: var(--type-body)`),
+  not literals. That file is generated: change the design system, sync
+  `design/system/`, run `npm run design:tokens`. A test fails when they drift.
+- `design/system/` is a snapshot of the artifact; never edit it by hand. To
+  sync, read the artifact's `project/` files and overwrite the copy.
+- Themes: `data-theme='dark' | 'light'` on `<html>` (dark is the default);
+  colour-blind mode is `data-colour-vision='safe'`, combinable with either.
+
 ## Commands
 
 ```bash
@@ -204,6 +227,7 @@ npm install
 npm run dev        # Vite + Electron (the user runs this)
 npm run typecheck
 npm test           # vitest: pure logic in core and renderer (no DOM tests)
+npm run design:tokens  # regenerate src/renderer/theme/tokens.css from design/system/tokens.json
 ```
 
 ## Toolchain

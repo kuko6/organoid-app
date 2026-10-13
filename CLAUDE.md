@@ -43,6 +43,12 @@ saved Settings object; a **project** copies one at creation.
   skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
   file counts), lists ignored files with the reason, and offers "skip this
   file / folder" on files the pattern doesn't match.
+- Per-image files (annotations, measurements) are named after the image, so
+  names must give distinct file names (`imageFileKey`: case-insensitive, as
+  macOS is). `fileNameClashes` finds the ones that don't; the wizard and the
+  settings dialog refuse them (`groupingProblems`), and `ProjectStore.storageName`
+  refuses to read or write such an image in a project that has them anyway
+  (the export skips it and says so).
 - Changing the settings shape means bumping `SETTINGS_VERSION` and adding a
   step to `migrateSettings()` (`SettingsSchema` runs it, so project files
   migrate too).
@@ -127,7 +133,11 @@ image id. Pixel planes cross the MessagePort once per image.
   measured channel (role `measure`) a histogram of converted values plus raw
   sums, and the image's background (median raw value outside every object,
   numpy's median). It is stamped with the outlines, conversion and channels
-  it was measured from; a stale or missing one is measured again. Saving
+  it was measured from, and with the image's files (path, channel, size,
+  modification time: `images/imageSource.ts`), since image ids follow names
+  and a regrouping or a replaced file can put other pixels behind one id; the
+  core's decoded-image and embedding caches use the same key. A stale or
+  missing one is measured again. Saving
   annotations refreshes it in the background once saves pause; it is measured
   from the outlines read back from the saved file (0.01 px), exactly what the
   export and if-analysis see.

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { AnnotationFiles } from '../annotations/annotationFiles'
 import type { AnnotationObject } from '../annotations/types'
-import { groupFiles, type GroupedImage, type GroupingResult } from '../grouping/groupFiles'
+import { fileNameClashes, groupFiles, type GroupedImage, type GroupingResult } from '../grouping/groupFiles'
 import { scanFolder } from '../grouping/scanFolder'
 import { changesGrouping } from '../settings/edit'
 import type { Settings } from '../settings/schema'
@@ -27,6 +27,8 @@ export type ProjectPatch = Partial<Pick<ProjectFile, 'display' | 'statuses' | 'l
 
 type OpenProject = OpenedProject & {
   images: Map<string, GroupedImage>
+  /** Images whose names give one file name, by id: the other images' names. */
+  clashes: Map<string, string[]>
   /** Saves run one after another so an older state never lands last. */
   saving: Promise<void>
 }
@@ -47,8 +49,15 @@ export class ProjectStore {
     const grouping = dataRoot
       ? groupFiles(await scanFolder(dataRoot, { skip: [dir] }), file.settings)
       : null
+    const clashes = new Map<string, string[]>()
+    for (const clash of fileNameClashes(grouping?.images ?? [])) {
+      for (const image of clash) {
+        clashes.set(image.id, clash.filter((other) => other !== image).map((other) => other.name))
+      }
+    }
+    // A shared file's count would show on every image that shares it.
     const annotationCounts = await this.files(dir).counts(
-      (grouping?.images ?? []).map((image) => image.name),
+      (grouping?.images ?? []).filter((image) => !clashes.has(image.id)).map((image) => image.name),
       defaultClass(file.settings),
     )
     this.projects.set(dir, {
@@ -58,6 +67,7 @@ export class ProjectStore {
       grouping,
       annotationCounts,
       images: new Map((grouping?.images ?? []).map((image) => [image.id, image])),
+      clashes,
       saving: Promise.resolve(),
     })
     return { projectDir: dir, dataRoot, file, grouping, annotationCounts }
@@ -70,16 +80,35 @@ export class ProjectStore {
     return { dataRoot: project.dataRoot, image: this.groupedImage(project, imageId), settings: project.file.settings }
   }
 
-  async readAnnotations(projectDir: string, imageId: string): Promise<AnnotationObject[]> {
+  /**
+   * The name the image's own files (annotations/, measurements/) go by.
+   * Throws for an image whose name gives another image's file name: reading
+   * or writing would mix up the two images' objects. Projects created or
+   * regrouped in the app can't have such names; a project file edited by
+   * hand, or files added to the data folder later, can.
+   */
+  storageName(projectDir: string, imageId: string): string {
     const project = this.get(projectDir)
     const image = this.groupedImage(project, imageId)
-    return this.files(project.projectDir).read(image.name, defaultClass(project.file.settings))
+    const others = project.clashes.get(imageId)
+    if (others) {
+      throw new Error(
+        `"${image.name}" gives the same file name as ${others.map((name) => `"${name}"`).join(', ')}, ` +
+          'so their annotations would overwrite each other. Change the image name in the project settings ' +
+          '(Files → images) so it tells these images apart.',
+      )
+    }
+    return image.name
+  }
+
+  async readAnnotations(projectDir: string, imageId: string): Promise<AnnotationObject[]> {
+    const project = this.get(projectDir)
+    return this.files(project.projectDir).read(this.storageName(projectDir, imageId), defaultClass(project.file.settings))
   }
 
   async writeAnnotations(projectDir: string, imageId: string, objects: readonly AnnotationObject[]): Promise<void> {
     const project = this.get(projectDir)
-    const image = this.groupedImage(project, imageId)
-    await this.files(project.projectDir).write(image.name, objects)
+    await this.files(project.projectDir).write(this.storageName(projectDir, imageId), objects)
   }
 
   /** An open project's file and images, in grouping order. */

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { roundPoint } from '../annotations/geojson'
 import { AnnotationObjectSchema, PointSchema } from '../annotations/types'
 import { scanFolder } from '../grouping/scanFolder'
+import { imageSource } from '../images/imageSource'
 import { loadImage } from '../images/loadImage'
 import type { LoadedImage } from '../images/types'
 import { ProjectMeasurements } from '../measurement/projectMeasurements'
@@ -38,18 +39,21 @@ export function createHandlers(deps: {
   const { access, projects, recents, segmenter, templates } = deps
   const images = new PromiseCache<LoadedImage>(IMAGE_CACHE_SIZE)
 
-  function decodedImage(projectDir: string, imageId: string): Promise<LoadedImage> {
+  /** The image decoded, cached by what its pixels come from (imageSource.ts), not just its id. */
+  async function decode(projectDir: string, imageId: string): Promise<{ key: string; image: LoadedImage }> {
     const { dataRoot, image, settings } = projects.image(projectDir, imageId)
-    return images.get(`${dataRoot}\n${imageId}`, () => loadImage(dataRoot, image, settings.channels))
+    const key = `${dataRoot}\n${imageId}\n${await imageSource(dataRoot, image, settings.channels)}`
+    return { key, image: await images.get(key, () => loadImage(dataRoot, image, settings.channels)) }
   }
+  const decodedImage = async (projectDir: string, imageId: string) => (await decode(projectDir, imageId)).image
   const measurements = new ProjectMeasurements(projects, decodedImage)
 
   /** The image as the project's model sees it, with channels mapped to model slots. */
   async function segmentationImage(projectDir: string, imageId: string, inputs: Record<string, string>) {
     const { model, smoothing, overlap } = projects.image(projectDir, imageId).settings.segmentation
-    const image = await decodedImage(projectDir, imageId)
+    const { key, image } = await decode(projectDir, imageId)
     const request: SegmentationImage = {
-      key: `${projectDir}\n${imageId}\n${JSON.stringify(inputs)}`,
+      key: `${key}\n${JSON.stringify(inputs)}`,
       width: image.width,
       height: image.height,
       planes: (slots) =>

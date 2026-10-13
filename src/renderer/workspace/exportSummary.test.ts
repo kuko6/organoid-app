@@ -2,11 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { exportSummary } from './exportSummary'
 
 describe('export summary', () => {
-  const result = { folder: '/out', images: 2, objects: 5, notDone: [], problems: [], warnings: [] }
+  const result = { folder: '/out', images: 2, objects: 5, notDone: [], problems: [], skipped: [], warnings: [] }
 
   it('counts what was written', () => {
     expect(exportSummary(result, 'out')).toEqual({ text: 'Exported 2 images (5 objects) to out', warnings: [] })
     expect(exportSummary({ ...result, images: 0, objects: 0 }, 'out').text).toMatch(/Nothing to export/)
+  })
+
+  it('lists images left out, even when nothing else was exported', () => {
+    const skipped = ["A1: its annotation file can't be read"]
+    expect(exportSummary({ ...result, images: 0, objects: 0, skipped }, 'out').warnings).toEqual([
+      "Not exported: A1: its annotation file can't be read",
+    ])
   })
 
   it('warns about unfinished images, what if-analysis refuses and measurement problems', () => {

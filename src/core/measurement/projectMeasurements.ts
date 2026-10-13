@@ -1,5 +1,6 @@
 import path from 'node:path'
 import type { AnnotationObject } from '../annotations/types'
+import { imageSource } from '../images/imageSource'
 import type { LoadedImage } from '../images/types'
 import type { ProjectStore } from '../project/projectStore'
 import { measuredChannels } from '../settings/channelRules'
@@ -50,20 +51,22 @@ export class ProjectMeasurements {
    * file's when it matches, else measured now and stored.
    */
   async measure(projectDir: string, imageId: string, objects: readonly AnnotationObject[]): Promise<ImageMeasurement> {
-    const { image, settings } = this.projects.image(projectDir, imageId)
+    const { dataRoot, image, settings } = this.projects.image(projectDir, imageId)
+    const name = this.projects.storageName(projectDir, imageId)
     const ordered = [...objects].sort((a, b) => a.index - b.index)
     const options = { conversion: settings.measurement.conversion, channels: measuredChannels(settings) }
-    const stamp = measurementStamp(ordered, options)
+    const source = await imageSource(dataRoot, image, settings.channels)
+    const stamp = measurementStamp(ordered, { ...options, source })
     const dir = path.resolve(projectDir)
     const key = `${dir}\n${imageId}\n${stamp}`
     let pending = this.running.get(key)
     if (!pending) {
       const files = this.filesOf(dir)
       pending = (async () => {
-        const stored = await files.read(image.name, stamp)
+        const stored = await files.read(name, stamp)
         if (stored) return stored
         const measurement = measureImage(await this.decode(projectDir, imageId), ordered, options)
-        await files.write(image.name, stamp, measurement)
+        await files.write(name, stamp, measurement)
         return measurement
       })().finally(() => this.running.delete(key))
       this.running.set(key, pending)

@@ -1,6 +1,6 @@
 import { IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { GroupedImage } from '../../core/grouping/groupFiles'
+import { groupingProblems, type GroupedImage } from '../../core/grouping/groupFiles'
 import type { ProjectFile } from '../../core/project/projectFile'
 import { changesGrouping } from '../../core/settings/edit'
 import { settingsProblems, type Settings } from '../../core/settings/schema'
@@ -83,11 +83,16 @@ export function ProjectSettingsDialog(props: {
     regroups && paths && 'result' in grouping
       ? regroupingSummary(props.images, grouping.result.images, { statuses: file.statuses, counts: props.counts })
       : null
+  // Checked only when regrouping: a measurement change leaves the images as they are.
+  const blocking = [
+    ...problems,
+    ...(regroups && 'result' in grouping ? groupingProblems(grouping.result) : []),
+  ]
   const notes = settingsChangeNotes(file.settings, draft, file.thresholds)
   const renamed = Object.entries(renames)
   const changed = JSON.stringify(draft) !== JSON.stringify(file.settings)
   const risky = (summary?.removedWithWork.length ?? 0) > 0
-  const canSave = changed && problems.length === 0 && (!regroups || (summary !== null && (!risky || acknowledged)))
+  const canSave = changed && blocking.length === 0 && (!regroups || (summary !== null && (!risky || acknowledged)))
 
   const save = () => {
     if (!regroups) return props.onSave(draft)
@@ -157,11 +162,11 @@ export function ProjectSettingsDialog(props: {
             )))}
       </div>
       <footer>
-        {problems.length > 0 && (
+        {blocking.length > 0 && (
           <div className="problems">
             <strong>Fix these first:</strong>
             <ul>
-              {problems.map((problem) => (
+              {blocking.map((problem) => (
                 <li key={problem}>{problem}</li>
               ))}
             </ul>

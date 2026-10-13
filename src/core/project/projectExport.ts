@@ -22,6 +22,8 @@ export type ProjectExport = {
   notDone: string[]
   /** What if-analysis would refuse, as "<image>: <problem>". */
   problems: string[]
+  /** Images left out because their annotations couldn't be read, as "<image>: <why>". */
+  skipped: string[]
   /** Measurement problems: missing thresholds, images that couldn't be measured. */
   warnings: string[]
 }
@@ -51,11 +53,18 @@ export async function exportProject(
     : project.images
   const folder = await createFolder(parent, exportFolderName(new Date()))
   const annotations = path.join(folder, ANNOTATIONS_EXPORT_FOLDER)
-  const result: ProjectExport = { folder, images: 0, objects: 0, notDone: [], problems: [], warnings: [] }
+  const result: ProjectExport = { folder, images: 0, objects: 0, notDone: [], problems: [], skipped: [], warnings: [] }
   const measured: MeasuredObjects[] = []
 
   for (const image of images) {
-    const objects = await projects.readAnnotations(projectDir, image.id)
+    let objects
+    try {
+      objects = await projects.readAnnotations(projectDir, image.id)
+    } catch (error) {
+      // One broken file (or a name another image shares) shouldn't stop the rest.
+      result.skipped.push(`${image.name}: ${error instanceof Error ? error.message : error}`)
+      continue
+    }
     const done = statuses[image.name] === 'done'
     if (!imageIds && objects.length === 0 && !done) continue
     const collection = toExportCollection(objects, {

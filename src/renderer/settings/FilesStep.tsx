@@ -37,7 +37,11 @@ function describeIssue(issue: GroupingIssue): string {
     case 'conflicting-field':
       return `${issue.image} · ${issue.field}: ${issue.values.join(' / ')}`
     case 'duplicate-name':
-      return `${issue.name} (${issue.count} images)`
+      // Names differing only in case (or in characters a file name can't
+      // hold) still share one file.
+      return new Set(issue.names).size === 1
+        ? `${issue.names[0]} (${issue.names.length} images)`
+        : `${issue.names.join(', ')} (one file name)`
   }
 }
 

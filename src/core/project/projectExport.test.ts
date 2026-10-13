@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AnnotationObject } from '../annotations/types'
 import type { LoadedImage } from '../images/types'
 import { ProjectMeasurements } from '../measurement/projectMeasurements'
+import type { Settings } from '../settings/schema'
 import { BUILT_IN_TEMPLATES } from '../settings/templates'
 import { exportFolderName, exportProject } from './projectExport'
 import { createProject } from './projectFile'
@@ -45,14 +46,14 @@ function fakeImage(id: string): LoadedImage {
   }
 }
 
-async function project() {
+async function project(settings: Settings = BUILT_IN_TEMPLATES[0]) {
   const data = path.join(root, 'plate')
   await mkdir(data)
   for (const image of ['A1ROI1', 'A1ROI2', 'B1ROI1']) {
     for (const channel of ['DAPI', 'GFP', 'TRITC']) await writeFile(path.join(data, `${image}_${channel}.tif`), '')
   }
   const projectDir = path.join(data, 'organoid-project')
-  await createProject({ projectDir, dataRoot: data, name: 'P', settings: BUILT_IN_TEMPLATES[0] })
+  await createProject({ projectDir, dataRoot: data, name: 'P', settings })
   const projects = new ProjectStore()
   const opened = await projects.open(projectDir)
   const id = (name: string) => opened.grouping!.images.find((image) => image.name === name)!.id
@@ -61,7 +62,7 @@ async function project() {
     decoded += 1
     return fakeImage(imageId)
   })
-  return { projectDir, projects, measurements, id, decodes: () => decoded }
+  return { data, projectDir, projects, measurements, id, decodes: () => decoded }
 }
 
 describe('project export', () => {
@@ -117,5 +118,45 @@ describe('project export', () => {
     await projects.writeAnnotations(projectDir, id('A1ROI1'), [square(1, 1)])
     await exportProject({ projects, measurements }, projectDir, root, [id('A1ROI1')])
     expect(decodes()).toBe(2)
+  })
+
+  it('measures again when one of the image files changes', async () => {
+    const { data, projectDir, projects, measurements, id, decodes } = await project()
+    await projects.writeAnnotations(projectDir, id('A1ROI1'), [square(1, 0)])
+    await exportProject({ projects, measurements }, projectDir, root, null)
+    expect(decodes()).toBe(1)
+    // Same name and id, other pixels: a replaced file, or a channel rule that now picks another file.
+    await writeFile(path.join(data, 'A1ROI1_GFP.tif'), 'replaced')
+    await exportProject({ projects, measurements }, projectDir, root, null)
+    expect(decodes()).toBe(2)
+  })
+
+  it('leaves out an image whose annotations cannot be read, and exports the rest', async () => {
+    const { projectDir, projects, measurements, id } = await project()
+    await projects.writeAnnotations(projectDir, id('A1ROI1'), [square(1, 0)])
+    await writeFile(path.join(projectDir, 'annotations', 'A1ROI2.geojson'), '{ broken')
+    const result = await exportProject({ projects, measurements }, projectDir, root, null)
+    expect(result.images).toBe(1)
+    expect(result.skipped).toEqual([expect.stringMatching(/^A1ROI2: A1ROI2\.geojson can't be read/)])
+  })
+})
+
+describe('image names that share a file', () => {
+  it('refuses to read, write or measure those images, so neither overwrites the other', async () => {
+    const lab = BUILT_IN_TEMPLATES[0]
+    // "{sample}" leaves the ROI out: A1ROI1 and A1ROI2 are both "A1".
+    const { projectDir, projects, measurements, id } = await project({ ...lab, inputs: { ...lab.inputs, imageName: '{sample}' } })
+    const opened = await projects.open(projectDir)
+    const [first, second] = opened.grouping!.images.filter((image) => image.name === 'A1')
+    expect(second).toBeDefined()
+    await expect(projects.writeAnnotations(projectDir, first.id, [square(1, 0)])).rejects.toThrow(/same file name as "A1"/)
+    await expect(projects.readAnnotations(projectDir, second.id)).rejects.toThrow(/same file name/)
+    await expect(measurements.measure(projectDir, first.id, [square(1, 0)])).rejects.toThrow(/same file name/)
+
+    // Other images work as before; the export reports the two it left out.
+    await projects.writeAnnotations(projectDir, id('B1'), [square(1, 0)])
+    const result = await exportProject({ projects, measurements }, projectDir, root, null)
+    expect(result.images).toBe(1)
+    expect(result.skipped).toHaveLength(2)
   })
 })

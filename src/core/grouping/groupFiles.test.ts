@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUILT_IN_TEMPLATES } from '../settings/templates'
-import { groupFiles, type GroupingSettings } from './groupFiles'
+import { fileNameClashes, groupFiles, groupingProblems, type GroupingSettings } from './groupFiles'
 
 const [lab, omeMultichannel, oneFilePerChannel] = BUILT_IN_TEMPLATES
 
@@ -139,9 +139,33 @@ describe('other layouts', () => {
     ])
   })
 
-  it('reports image names that collide', () => {
+  it('reports image names that collide, and refuses them', () => {
     const settings: GroupingSettings = { ...lab, inputs: { ...lab.inputs, imageName: '{sample}' } }
     const result = groupFiles([...fullRoi('A1ROI1'), ...fullRoi('A1ROI2')], settings)
-    expect(result.issues).toEqual([{ kind: 'duplicate-name', name: 'A1', count: 2 }])
+    expect(result.issues).toEqual([{ kind: 'duplicate-name', names: ['A1', 'A1'] }])
+    expect(groupingProblems(result)).toEqual([expect.stringMatching(/^One image name is shared by several images/)])
+    expect(groupingProblems(groupFiles(fullRoi('A1ROI1'), settings))).toEqual([])
+  })
+
+  it('reports names that differ only where file names cannot tell them apart', () => {
+    // macOS ignores case in file names: these two are one file.
+    const settings: GroupingSettings = {
+      ...lab,
+      inputs: {
+        ...lab.inputs,
+        matchOn: 'relativePath',
+        pattern: '^(?<plate>[^/]+)/(?<well>[^_]+)_(?<channel>[^_.]+)\\.tif$',
+        imageKey: ['plate', 'well'],
+        imageName: '{plate}{well}',
+      },
+      channels: lab.channels.map((channel) => ({ ...channel, required: false })),
+    }
+    const result = groupFiles(['p1/A1_GFP.tif', 'P1/a1_GFP.tif', 'p2/A1_GFP.tif'], settings)
+    expect(result.issues).toEqual([{ kind: 'duplicate-name', names: ['p1A1', 'P1a1'] }])
+    // Characters no file name may hold become "_".
+    const named = (id: string, name: string) => ({ id, name, fields: {}, files: [], missing: [] })
+    expect(fileNameClashes([named('1', 'a/b'), named('2', 'a:b'), named('3', 'a_c')])).toEqual([
+      [named('1', 'a/b'), named('2', 'a:b')],
+    ])
   })
 })

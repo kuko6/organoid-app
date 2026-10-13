@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { rankTemplates } from '../../core/grouping/detectTemplate'
+import { groupingProblems } from '../../core/grouping/groupFiles'
 import { DEFAULT_PROJECT_FOLDER } from '../../core/project/constants'
 import type { OpenedProject, SavedTemplates } from '../../core/protocol'
 import { settingsProblems, type Settings } from '../../core/settings/schema'
@@ -37,6 +38,11 @@ export function NewProjectWizard(props: {
   const grouping = useGrouping(props.paths, settings)
 
   const problems = useMemo(() => settingsProblems(settings), [settings])
+  // The template itself can be fine while these files don't fit it.
+  const blocking = useMemo(
+    () => [...problems, ...('result' in grouping ? groupingProblems(grouping.result) : [])],
+    [problems, grouping],
+  )
 
   const pickTemplate = (template: Settings) => {
     setTemplateName(template.name)
@@ -107,11 +113,11 @@ export function NewProjectWizard(props: {
               The project folder holds project.json (settings, thresholds, progress) and one GeoJSON
               file of annotations per image. Your image files are never modified.
             </p>
-            {problems.length > 0 && (
+            {blocking.length > 0 && (
               <div className="problems">
                 <strong>Fix these first:</strong>
                 <ul>
-                  {problems.map((problem) => (
+                  {blocking.map((problem) => (
                     <li key={problem}>{problem}</li>
                   ))}
                 </ul>
@@ -139,7 +145,7 @@ export function NewProjectWizard(props: {
         ) : (
           <button
             className="primary"
-            disabled={busy || problems.length > 0 || !name.trim()}
+            disabled={busy || blocking.length > 0 || !name.trim()}
             onClick={create}
           >
             Create project

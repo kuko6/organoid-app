@@ -71,6 +71,33 @@ button.primary:disabled {
   opacity: 0.45;
 }
 
+/* Quiet: no edge or fill until pointed at; a pressed one (an open panel) reads in accent. */
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+button.quiet:hover:not(:disabled) {
+  color: var(--text);
+}
+
+button.quiet[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+
+button.small {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font: var(--type-label);
+}
+
+button.icon-only {
+  width: var(--control-md);
+  padding: 0;
+}
+
 button.icon {
   padding: 2px var(--space-2);
   border: none;
@@ -657,9 +684,69 @@ tr.incomplete td {
   grid-column: 1 / -1;
   gap: var(--space-3);
   align-items: center;
-  padding: var(--space-2) var(--space-3);
+  height: var(--topbar-height);
+  padding: 0 var(--space-3);
   border-bottom: 1px solid var(--hairline);
   background: var(--surface);
+  white-space: nowrap;
+}
+
+.topbar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  font-weight: 500;
+}
+
+.topbar button.small {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+}
+
+.topbar button.icon-only {
+  padding: 0;
+}
+
+.topbar-project {
+  font-weight: 600;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pager-name {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+/* Saving and exporting: silent unless something needs saying. */
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.topbar-status.error {
+  color: var(--danger);
+}
+
+.topbar-panels {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
 }
 
 .spacer {
@@ -732,9 +819,15 @@ tr.incomplete td {
   font-variant-numeric: tabular-nums;
 }
 
+/* Every field the grouping defines, in its order; they give way before the actions do. */
 .image-fields {
   display: flex;
   gap: var(--space-3);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
 }
 
 .image-fields strong {
@@ -1351,11 +1444,6 @@ kbd {
 .score-section tfoot td {
   border-bottom: none;
   color: var(--float-muted);
-}
-
-.topbar button.selected {
-  border-color: var(--accent);
-  color: var(--accent-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

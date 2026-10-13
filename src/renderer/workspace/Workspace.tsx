@@ -10,18 +10,19 @@ import { hexToRgb } from '../lib/color'
 import { useKeyboardCommands } from '../lib/commands'
 import { callCore } from '../lib/coreClient'
 import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewer/ImageViewer'
-import type { ExportSummary } from './exportSummary'
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
 import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
+import { openPanelsTitle } from './panelToggles'
 import { MeasurementPanel } from '../measurement/MeasurementPanel'
 import { ProjectSettingsDialog } from '../settings/ProjectSettingsDialog'
 import { useMeasurementPanel } from '../measurement/useMeasurementPanel'
 import { useProjectExport } from './useProjectExport'
 import { useLoadedImage } from './useLoadedImage'
 import { useProjectFile } from './useProjectFile'
+import { Topbar } from './Topbar'
 import { workspaceCommands } from './workspaceCommands'
 
 export type ReconfigurePatch = CoreMethods['reconfigureProject']['params']['patch']
@@ -204,7 +205,7 @@ export function Workspace(props: {
     finishPolygon: tools.finishPolygon,
     undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
     redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
-    toggleMeasurements: measurements.toggle,
+    togglePanel: (panel) => measurements.toggles[panel].toggle(),
     exportAll: projectExport.exportAll,
     exportImage: () => {
       if (selectedId) projectExport.exportImage(selectedId)
@@ -217,44 +218,19 @@ export function Workspace(props: {
 
   return (
     <main className="workspace">
-      <header className="topbar">
-        <button onClick={props.onClose}>‹ Projects</button>
-        <strong>{file.name}</strong>
-        <span className="row">
-          <button className="icon" title="Previous image ([)" onClick={() => step(-1)}>
-            ‹
-          </button>
-          <span>{selected?.name ?? 'No image'}</span>
-          <button className="icon" title="Next image (])" onClick={() => step(1)}>
-            ›
-          </button>
-        </span>
-        {selected && <ImageFields fields={selected.fields} />}
-        <span className="spacer" />
-        {problem && <span className="error">Not saved: {problem}</span>}
-        <button
-          title="Thresholds and this image's scores (M)"
-          aria-pressed={measurements.open}
-          className={measurements.open ? 'selected' : undefined}
-          onClick={measurements.toggle}
-        >
-          Measurements
-        </button>
-        <button title="Files, channels, metrics, thresholds and export columns" onClick={() => setSettingsOpen(true)}>
-          Settings…
-        </button>
-        <ExportStatus {...projectExport} />
-        <button
-          title="Export annotations and measurements (⌘E; this image only: ⇧⌘E)"
-          disabled={projectExport.busy}
-          onClick={projectExport.exportAll}
-        >
-          Export…
-        </button>
-        <span className="muted">
-          {done} / {images.length} done
-        </span>
-      </header>
+      <Topbar
+        projectName={file.name}
+        imageName={selected?.name ?? null}
+        fields={selected?.fields ?? null}
+        onProjects={props.onClose}
+        onStep={step}
+        saveProblem={problem}
+        panels={measurements.toggles}
+        scopeDescription={measurements.scopeDescription}
+        onSettings={() => setSettingsOpen(true)}
+        export={projectExport}
+        done={{ count: done, total: images.length }}
+      />
 
       <ImageRail
         groups={groups}
@@ -278,7 +254,16 @@ export function Workspace(props: {
           }
           status={loading ? 'Loading…' : segmentation.busy ? 'Segmenting…' : segmentation.notice}
         />
-        {image && measurements.open && <MeasurementPanel {...measurements.panel} onClose={measurements.close} />}
+        {image && measurements.open && (
+          <MeasurementPanel
+            {...measurements.panel}
+            title={openPanelsTitle({
+              thresholds: measurements.toggles.thresholds.open,
+              measurements: measurements.toggles.measurements.open,
+            })}
+            onClose={measurements.close}
+          />
+        )}
         {settingsOpen && (
           <ProjectSettingsDialog
             file={file}
@@ -318,35 +303,6 @@ export function Workspace(props: {
         )}
       </section>
     </main>
-  )
-}
-
-function ExportStatus(props: { busy: boolean; summary: ExportSummary | null; error: string | null }) {
-  if (props.busy) return <span className="muted">Exporting…</span>
-  if (props.error) return <span className="error">Export failed: {props.error}</span>
-  if (!props.summary) return null
-  return (
-    <span className="muted" title={props.summary.warnings.join('\n')}>
-      {props.summary.text}
-      {props.summary.warnings.map((warning) => (
-        <span key={warning} className="error">
-          {' '}
-          · {warning}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-function ImageFields(props: { fields: Record<string, string> }) {
-  return (
-    <span className="image-fields muted">
-      {Object.entries(props.fields).map(([field, value]) => (
-        <span key={field}>
-          {field} <strong>{value}</strong>
-        </span>
-      ))}
-    </span>
   )
 }
 

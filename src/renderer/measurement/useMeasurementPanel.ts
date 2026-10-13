@@ -30,10 +30,11 @@ import { useThresholdHighlight } from './useThresholdHighlight'
 const NO_OBJECTS: readonly AnnotationObject[] = []
 
 /**
- * The measurement panel's state: open or closed, the channel being
- * thresholded (its histogram and highlight), the open image's measurement and
- * scores, and threshold edits (saved with the project file). Measures and
- * counts values only while the panel is open.
+ * The Thresholds and Measurements panels' state: which are open, the channel
+ * being thresholded (its histogram and highlight), the open image's
+ * measurement and scores, and threshold edits (saved with the project file).
+ * Measures only while either panel is open, and counts a channel's values and
+ * highlights them only while Thresholds is.
  */
 export function useMeasurementPanel(args: {
   projectDir: string
@@ -51,7 +52,9 @@ export function useMeasurementPanel(args: {
 }) {
   const { projectDir, file, update, images, image, channels, objects, selectedObject, onSelectObject } = args
   const { settings, thresholds } = file
-  const [open, setOpen] = useState(false)
+  const [thresholdsOpen, setThresholdsOpen] = useState(false)
+  const [measurementsOpen, setMeasurementsOpen] = useState(false)
+  const open = thresholdsOpen || measurementsOpen
   const [chosenChannel, setChannel] = useState<string | null>(null)
   const [highlight, setHighlight] = useState(true)
   const [log, setLog] = useState(false)
@@ -104,7 +107,7 @@ export function useMeasurementPanel(args: {
   const selectedLabel = selected?.label ?? null
 
   // The selected channel's values, counted once per image and channel.
-  const plane = open && image ? image.channels.find((candidate) => candidate.label === selectedLabel) : undefined
+  const plane = thresholdsOpen && image ? image.channels.find((candidate) => candidate.label === selectedLabel) : undefined
   const imageValues = useMemo(() => (plane ? planeValues(plane, conversion) : null), [plane, conversion])
   // The objects' line: the selected object's values, else every object's together.
   const objectValues = useMemo(() => {
@@ -146,19 +149,27 @@ export function useMeasurementPanel(args: {
   const layers: Layer[] = useThresholdHighlight({
     image,
     preview:
-      open && highlight && selected
+      thresholdsOpen && highlight && selected
         ? { channel: selected.label, cutoff: cutoffs[selected.label] ?? 0, color: selected.color }
         : null,
     conversion,
   })
 
   return {
+    toggles: {
+      thresholds: { open: thresholdsOpen, toggle: () => setThresholdsOpen((current) => !current) },
+      measurements: { open: measurementsOpen, toggle: () => setMeasurementsOpen((current) => !current) },
+    },
+    /** The open image's scope value in words ("patient 5"), for the Thresholds toggle. */
+    scopeDescription: key !== null ? describeThresholdKey(settings, key) : null,
     open,
-    toggle: () => setOpen((current) => !current),
-    close: () => setOpen(false),
+    close: () => {
+      setThresholdsOpen(false)
+      setMeasurementsOpen(false)
+    },
     panel: {
-      thresholds: editor,
-      scores,
+      thresholds: thresholdsOpen ? editor : null,
+      scores: measurementsOpen ? scores : null,
       metrics: scoreMetrics(settings),
       onMetricChange: setMetric,
       selectedObject,

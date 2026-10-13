@@ -1,0 +1,126 @@
+import { IconAlertTriangle, IconChartHistogram, IconChevronLeft, IconChevronRight, IconTable } from '@tabler/icons-react'
+import type { ReactNode } from 'react'
+import { keyLabel } from '../lib/commands'
+import type { ExportSummary } from './exportSummary'
+import { panelToggleTitle, type StagePanel } from './panelToggles'
+import { PANEL_KEYS } from './workspaceCommands'
+
+type PanelToggle = { open: boolean; toggle: () => void }
+
+/**
+ * The workspace's header: back to projects, the project, the open image with
+ * previous/next and its fields, the panel toggles and the project actions.
+ * Saving is silent unless it fails.
+ */
+export function Topbar(props: {
+  projectName: string
+  imageName: string | null
+  /** The image's fields in the grouping's order. */
+  fields: Record<string, string> | null
+  onProjects: () => void
+  onStep: (by: number) => void
+  /** Why the last save failed; null while saving works. */
+  saveProblem: string | null
+  panels: Record<StagePanel, PanelToggle>
+  /** The open image's threshold scope in words ("patient 5"). */
+  scopeDescription: string | null
+  onSettings: () => void
+  export: { busy: boolean; summary: ExportSummary | null; error: string | null; exportAll: () => void }
+  /** Images done, until the rail shows progress. */
+  done: { count: number; total: number }
+}) {
+  return (
+    <header className="topbar">
+      <button className="quiet small" onClick={props.onProjects}>
+        <IconChevronLeft aria-hidden="true" size={14} stroke={1.8} />
+        Projects
+      </button>
+      <span className="topbar-project">{props.projectName}</span>
+      <span className="pager">
+        <button className="quiet icon-only" title="Previous image ([)" aria-label="Previous image" onClick={() => props.onStep(-1)}>
+          <IconChevronLeft aria-hidden="true" size={18} stroke={1.6} />
+        </button>
+        <span className="pager-name">{props.imageName ?? 'No image'}</span>
+        <button className="quiet icon-only" title="Next image (])" aria-label="Next image" onClick={() => props.onStep(1)}>
+          <IconChevronRight aria-hidden="true" size={18} stroke={1.6} />
+        </button>
+      </span>
+      {props.fields && <ImageFields fields={props.fields} />}
+      <span className="spacer" />
+      <ExportStatus {...props.export} />
+      {props.saveProblem && (
+        <span className="topbar-status error" role="alert">
+          <IconAlertTriangle aria-hidden="true" size={14} stroke={1.8} />
+          Not saved: {props.saveProblem}
+        </span>
+      )}
+      <span className="muted">
+        {props.done.count} / {props.done.total} done
+      </span>
+      <span className="topbar-panels" role="group" aria-label="Panels">
+        <PanelButton panel="thresholds" toggle={props.panels.thresholds} scope={props.scopeDescription}>
+          <IconChartHistogram aria-hidden="true" size={14} stroke={1.8} />
+          Thresholds
+        </PanelButton>
+        <PanelButton panel="measurements" toggle={props.panels.measurements} scope={null}>
+          <IconTable aria-hidden="true" size={14} stroke={1.8} />
+          Measurements
+        </PanelButton>
+      </span>
+      <button title="Files, channels, metrics, thresholds and export columns" onClick={props.onSettings}>
+        Settings…
+      </button>
+      <button
+        className="primary"
+        title="Export annotations and measurements (⌘E; this image only: ⇧⌘E)"
+        disabled={props.export.busy}
+        onClick={props.export.exportAll}
+      >
+        Export…
+      </button>
+    </header>
+  )
+}
+
+function PanelButton(props: { panel: StagePanel; toggle: PanelToggle; scope: string | null; children: ReactNode }) {
+  const { open, toggle } = props.toggle
+  return (
+    <button
+      className="quiet"
+      aria-pressed={open}
+      title={panelToggleTitle(props.panel, open, keyLabel(PANEL_KEYS[props.panel]), props.scope)}
+      onClick={toggle}
+    >
+      {props.children}
+    </button>
+  )
+}
+
+function ExportStatus(props: { busy: boolean; summary: ExportSummary | null; error: string | null }) {
+  if (props.busy) return <span className="topbar-status">Exporting…</span>
+  if (props.error) return <span className="topbar-status error">Export failed: {props.error}</span>
+  if (!props.summary) return null
+  return (
+    <span className="topbar-status" title={props.summary.warnings.join('\n')}>
+      {props.summary.text}
+      {props.summary.warnings.map((warning) => (
+        <span key={warning} className="error">
+          {' '}
+          · {warning}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function ImageFields(props: { fields: Record<string, string> }) {
+  return (
+    <span className="image-fields">
+      {Object.entries(props.fields).map(([field, value]) => (
+        <span key={field}>
+          {field} <strong>{value}</strong>
+        </span>
+      ))}
+    </span>
+  )
+}

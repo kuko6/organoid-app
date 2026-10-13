@@ -55,15 +55,17 @@ export function MeasurementPanel(props: {
   selectedObject: string | null
   onSelectObject: (id: string | null) => void
   error: string | null
+  /** Which of Thresholds and Measurements it shows, until they become panels of their own. */
+  title: string
   onClose: () => void
 }) {
   const { thresholds, scores } = props
   return (
-    <aside className="floating-panel measurement-panel" aria-label="Measurements">
+    <aside className="floating-panel measurement-panel" aria-label={props.title}>
       <header className="row">
-        <strong>Measurements</strong>
+        <strong>{props.title}</strong>
         <span className="spacer" />
-        <button type="button" className="icon" onClick={props.onClose} title="Close (M)" aria-label="Close">
+        <button type="button" className="icon" onClick={props.onClose} title="Close" aria-label="Close">
           <IconX aria-hidden="true" size={14} stroke={1.8} />
         </button>
       </header>

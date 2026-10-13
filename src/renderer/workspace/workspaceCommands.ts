@@ -1,6 +1,13 @@
 import { TOOLS } from '../annotations/tools'
 import type { AnnotationTool } from '../annotations/useAnnotationTools'
-import { DIGIT_CODES, type Command } from '../lib/commands'
+import { DIGIT_CODES, type Command, type KeyBinding } from '../lib/commands'
+import type { StagePanel } from './panelToggles'
+
+/** The keys that show and hide the panels over the image; the top bar's tooltips name them. */
+export const PANEL_KEYS: Record<StagePanel, KeyBinding> = {
+  thresholds: { code: 'KeyT' },
+  measurements: { code: 'KeyM' },
+}
 
 /** What the workspace's keyboard commands do. Actions returning false had nothing to do. */
 export type WorkspaceActions = {
@@ -19,7 +26,7 @@ export type WorkspaceActions = {
   finishPolygon: () => boolean
   undo: () => boolean
   redo: () => boolean
-  toggleMeasurements: () => void
+  togglePanel: (panel: StagePanel) => void
   exportAll: () => void
   exportImage: () => void
 }
@@ -65,7 +72,18 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
       ],
       run: actions.redo,
     },
-    { id: 'view.measurements', label: 'Show or hide measurements', keys: [{ code: 'KeyM' }], run: actions.toggleMeasurements },
+    {
+      id: 'view.thresholds',
+      label: 'Show or hide the thresholds',
+      keys: [PANEL_KEYS.thresholds],
+      run: () => actions.togglePanel('thresholds'),
+    },
+    {
+      id: 'view.measurements',
+      label: "Show or hide this image's measurements",
+      keys: [PANEL_KEYS.measurements],
+      run: () => actions.togglePanel('measurements'),
+    },
     { id: 'export.project', label: 'Export annotations and measurements…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
     {
       id: 'export.image',

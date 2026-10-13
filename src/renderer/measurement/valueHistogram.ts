@@ -60,6 +60,13 @@ export function countAtOrAbove(values: ValueCounts, cutoff: number): { above: nu
  */
 export type HistogramBins = { start: number; width: number; count: number }
 
+/**
+ * Bins for histograms drawn in a panel (thresholds, channel contrast): under
+ * half a pixel each at panel width, so the steps don't show. Auto Threshold
+ * keeps the default 256, as ImageJ's does. 8-bit values get one bin each.
+ */
+export const PLOT_BINS = 512
+
 export function histogramBins(domain: MeasurementDomain, maxBins = 256): HistogramBins {
   const span = Math.max(domain.integer ? domain.max - domain.min + 1 : domain.max - domain.min, Number.EPSILON)
   if (!domain.integer) return { start: domain.min, width: span / maxBins, count: maxBins }

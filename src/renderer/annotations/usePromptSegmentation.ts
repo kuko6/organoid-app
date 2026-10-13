@@ -81,7 +81,7 @@ export function usePromptSegmentation(args: {
           const ignored = result.ignoredPoints
           setNotice(
             ignored > 0
-              ? `The closest outline misses ${ignored} of your points: move or remove ${ignored === 1 ? 'it' : 'them'} and press S again.`
+              ? `The closest outline misses ${ignored} of your clicks: move or remove ${ignored === 1 ? 'it' : 'them'} and press S again.`
               : null,
           )
         },

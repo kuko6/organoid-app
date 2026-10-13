@@ -1,67 +1,88 @@
-import { IconChevronLeft, IconX } from '@tabler/icons-react'
-import { useState } from 'react'
+import { IconCheck, IconX } from '@tabler/icons-react'
+import { useRef, useState } from 'react'
 import { AUTO_CONTRAST_PERCENTILES } from '../../core/images/pixels'
+import type { ImageChannel } from '../../core/images/types'
 import { DIGIT_CODES, keyLabel } from '../lib/commands'
-import type { ChannelPatch, ChannelView } from './channelDisplay'
+import { Kbd } from '../lib/Kbd'
 import { NumberField } from '../lib/NumberField'
+import { useDismiss } from '../lib/useDismiss'
+import type { ChannelPatch, ChannelView } from './channelDisplay'
+import { ColourField } from './ColourField'
+import { ContrastPlot } from './ContrastPlot'
 
 /**
- * Channels, floating on the right edge of the image: one row per channel
- * with its shortcut. A click toggles the channel (Shift+number shows only
- * that one); the caret opens colour and contrast beside the list.
+ * Channels, floating on the right edge of the image: the checkbox or name
+ * shows or hides a channel (number keys too; Shift+number shows only that
+ * one), and its colour square opens its colour and contrast in a panel to
+ * the left. The list never moves when the editor opens.
  */
 export function ChannelList(props: {
   channels: ChannelView[]
+  /** The open image's planes, for the editor's histogram. */
+  planes: readonly ImageChannel[]
   onToggle: (index: number) => void
   onChange: (label: string, patch: ChannelPatch) => void
 }) {
   const [editing, setEditing] = useState<string | null>(null)
+  // Kept while switching channels: it's how someone likes to read the plot.
+  const [log, setLog] = useState(false)
   const edited = props.channels.find((channel) => channel.label === editing) ?? null
+  const plane = props.planes.find((candidate) => candidate.label === editing)
 
   return (
-    <div className="floating-panel channel-list" aria-label="Channels">
-      {edited && (
+    <div className="channels-anchor">
+      <div className="floating-panel channel-list" aria-label="Channels">
+        {props.channels.map((channel, index) => {
+          // Number keys reach the first nine channels (workspaceCommands.ts).
+          const code = DIGIT_CODES[index]
+          const shortcut = code ? ` (${keyLabel({ code })}; ${keyLabel({ code, shift: true })} shows only this one)` : ''
+          const open = editing === channel.label
+          return (
+            // Like the dock, rows don't keep focus after a click (see Dock.tsx).
+            <div
+              key={channel.label}
+              className={['channel-row', !channel.visible && 'hidden', open && 'open'].filter(Boolean).join(' ')}
+              onMouseDown={(event) => event.preventDefault()}
+            >
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={channel.visible}
+                className="channel-toggle"
+                title={`${channel.visible ? 'Hide' : 'Show'} ${channel.label}${shortcut}`}
+                onClick={() => props.onToggle(index)}
+              >
+                <span className={`channel-check${channel.visible ? ' on' : ''}`} aria-hidden="true">
+                  <IconCheck size={12} stroke={3} />
+                </span>
+                <span className="channel-name">{channel.label}</span>
+                {code ? <Kbd binding={{ code }} /> : <span />}
+              </button>
+              <button
+                type="button"
+                className="channel-colour"
+                aria-expanded={open}
+                aria-label={`Colour and contrast of ${channel.label}`}
+                title={`${open ? 'Close' : 'Open'} the colour and contrast of ${channel.label}`}
+                onClick={() => setEditing(open ? null : channel.label)}
+              >
+                <span className="swatch square" style={{ background: channel.color }} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      {edited && plane && (
         <ChannelEditor
           key={edited.label}
           channel={edited}
+          plane={plane}
+          log={log}
+          onLog={setLog}
           onChange={(patch) => props.onChange(edited.label, patch)}
           onClose={() => setEditing(null)}
         />
       )}
-      {props.channels.map((channel, index) => {
-        // Number keys reach the first nine channels (commands.ts, workspaceCommands.ts).
-        const code = DIGIT_CODES[index]
-        const shortcut = code ? ` (${keyLabel({ code })}; ${keyLabel({ code, shift: true })} shows only this one)` : ''
-        return (
-          // Like the dock, rows don't keep focus after a click (see Dock.tsx).
-          <div
-            key={channel.label}
-            className={`channel-row${channel.visible ? '' : ' hidden'}`}
-            onMouseDown={(event) => event.preventDefault()}
-          >
-            <button
-              type="button"
-              className="dock-button channel-toggle"
-              aria-pressed={channel.visible}
-              title={`${channel.visible ? 'Hide' : 'Show'} ${channel.label}${shortcut}`}
-              onClick={() => props.onToggle(index)}
-            >
-              <span className="swatch" style={{ background: channel.color }} />
-              <span className="channel-label">{channel.label}</span>
-              {code && <kbd>{keyLabel({ code })}</kbd>}
-            </button>
-            <button
-              type="button"
-              className={`dock-button channel-caret${editing === channel.label ? ' selected' : ''}`}
-              aria-expanded={editing === channel.label}
-              title={`Colour and contrast of ${channel.label}`}
-              onClick={() => setEditing(editing === channel.label ? null : channel.label)}
-            >
-              <IconChevronLeft aria-hidden="true" size={13} stroke={1.8} />
-            </button>
-          </div>
-        )
-      })}
     </div>
   )
 }
@@ -69,16 +90,24 @@ export function ChannelList(props: {
 const [AUTO_LOW, AUTO_HIGH] = AUTO_CONTRAST_PERCENTILES
 const percent = (fraction: number) => `${Number((fraction * 100).toPrecision(3))}%`
 const AUTO_TITLE =
-  `Set the window from this image, clipping its darkest ${percent(AUTO_LOW)} ` +
+  `Fit the window to this image, clipping its darkest ${percent(AUTO_LOW)} ` +
   `and brightest ${percent(1 - AUTO_HIGH)}. Replaces the current window for every image.`
 
+/** One channel's colour and contrast, beside the list with its top level with the list's. */
 function ChannelEditor(props: {
   channel: ChannelView
+  plane: ImageChannel
+  log: boolean
+  onLog: (log: boolean) => void
   onChange: (patch: ChannelPatch) => void
   onClose: () => void
 }) {
   const { channel } = props
   const [low, high] = channel.contrast
+  const [colourMenu, setColourMenu] = useState(false)
+  const editor = useRef<HTMLDivElement>(null)
+  // Esc closes the colour menu first, then the editor; clicks on the image leave it open.
+  useDismiss(!colourMenu, editor, props.onClose, { outside: false })
   const setWindow = (next: [number, number]) => {
     if (!(next[0] < next[1])) return false
     props.onChange({ contrast: next })
@@ -86,39 +115,56 @@ function ChannelEditor(props: {
   }
 
   return (
-    <div className="side-popover channel-editor" role="dialog" aria-label={`${channel.label} display`}>
-      <header className="row">
-        <strong>{channel.label}</strong>
-        <span className="spacer" />
-        <button type="button" className="icon" onClick={props.onClose} title="Close" aria-label="Close">
+    <div className="floating-panel channel-editor" ref={editor} role="dialog" aria-label={`${channel.label} colour and contrast`}>
+      <div className="channel-editor-title">
+        <span>{channel.label}</span>
+        <button type="button" className="icon" onClick={props.onClose} title="Close (Esc)" aria-label="Close">
           <IconX aria-hidden="true" size={14} stroke={1.8} />
         </button>
-      </header>
-      <label className="row muted">
-        Colour
-        <input type="color" value={channel.color} onChange={(event) => props.onChange({ color: event.target.value })} />
-      </label>
+      </div>
+      <div className="editor-row">
+        <ColourField
+          label={channel.label}
+          color={channel.color}
+          onChange={(color) => props.onChange({ color })}
+          open={colourMenu}
+          onOpenChange={setColourMenu}
+        />
+        <span className="row editor-actions">
+          <button
+            type="button"
+            className="text-button"
+            aria-pressed={props.log}
+            title={props.log ? 'Show pixel counts on a linear scale' : 'Show pixel counts on a log scale, so faint signal shows'}
+            onClick={() => props.onLog(!props.log)}
+          >
+            Log
+          </button>
+          <button type="button" className="text-button accent" title={AUTO_TITLE} onClick={() => props.onChange({ contrast: channel.autoContrast })}>
+            Auto
+          </button>
+          <button
+            type="button"
+            className="text-button"
+            title="Show the whole range of the pixel type"
+            onClick={() => props.onChange({ contrast: null })}
+          >
+            Reset
+          </button>
+        </span>
+      </div>
+      <ContrastPlot label={channel.label} plane={props.plane} contrast={channel.contrast} color={channel.color} log={props.log} onChange={setWindow} />
       <div className="contrast-fields">
-        <label className="muted">
-          Low
+        <label>
+          <span className="muted">Low</span>
           <NumberField value={low} onCommit={(value) => setWindow([value, high])} />
         </label>
-        <label className="muted">
-          High
+        <label>
+          <span className="muted">High</span>
           <NumberField value={high} onCommit={(value) => setWindow([low, value])} />
         </label>
       </div>
-      <div className="row">
-        <button title={AUTO_TITLE} onClick={() => props.onChange({ contrast: channel.autoContrast })}>
-          Auto
-        </button>
-        <button title="Show the whole range of the pixel type" onClick={() => props.onChange({ contrast: null })}>
-          Full range
-        </button>
-      </div>
-      <p className="muted">
-        The window applies to every image. This image's pixels span {channel.range[0]}-{channel.range[1]}.
-      </p>
+      <p className="muted">Applies to every image. Drag the handles or type the values.</p>
     </div>
   )
 }

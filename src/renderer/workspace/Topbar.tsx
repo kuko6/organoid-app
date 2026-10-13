@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { keyLabel } from '../lib/commands'
 import type { ExportSummary } from './exportSummary'
 import { panelToggleTitle, type StagePanel } from './panelToggles'
-import { PANEL_KEYS } from './workspaceCommands'
+import { KEYS } from './workspaceCommands'
 
 type PanelToggle = { open: boolean; toggle: () => void }
 
@@ -26,8 +26,6 @@ export function Topbar(props: {
   scopeDescription: string | null
   onSettings: () => void
   export: { busy: boolean; summary: ExportSummary | null; error: string | null; exportAll: () => void }
-  /** Images done, until the rail shows progress. */
-  done: { count: number; total: number }
 }) {
   return (
     <header className="topbar">
@@ -54,9 +52,6 @@ export function Topbar(props: {
           Not saved: {props.saveProblem}
         </span>
       )}
-      <span className="muted">
-        {props.done.count} / {props.done.total} done
-      </span>
       <span className="topbar-panels" role="group" aria-label="Panels">
         <PanelButton panel="thresholds" toggle={props.panels.thresholds} scope={props.scopeDescription}>
           <IconChartHistogram aria-hidden="true" size={14} stroke={1.8} />
@@ -88,7 +83,7 @@ function PanelButton(props: { panel: StagePanel; toggle: PanelToggle; scope: str
     <button
       className="quiet"
       aria-pressed={open}
-      title={panelToggleTitle(props.panel, open, keyLabel(PANEL_KEYS[props.panel]), props.scope)}
+      title={panelToggleTitle(props.panel, open, keyLabel(KEYS[props.panel]), props.scope)}
       onClick={toggle}
     >
       {props.children}

@@ -755,15 +755,74 @@ tr.incomplete td {
 
 .rail {
   overflow: auto;
-  padding: 10px var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
   border-right: 1px solid var(--hairline);
   background: var(--surface);
 }
 
-.rail h3 {
+/* Progress, filter and Unfinished only stay put while the list scrolls. */
+.rail-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  gap: 6px;
+  padding: var(--space-3) 6px var(--space-2);
+  background: var(--surface);
+}
+
+.rail-progress-text {
   display: flex;
   justify-content: space-between;
-  margin: var(--space-3) 6px var(--space-1);
+}
+
+.progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--hairline);
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+}
+
+.search {
+  position: relative;
+  display: block;
+}
+
+.search > svg {
+  position: absolute;
+  top: 50%;
+  left: var(--space-2);
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search > input:not([type='checkbox']) {
+  height: var(--control-md);
+  padding: 0 var(--space-2) 0 28px;
+}
+
+.rail-empty {
+  margin: var(--space-3) var(--space-2);
+}
+
+/* Finder-style headings: small capitals, the group's done/total on the right. */
+.rail-group {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-3) var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .rail ul {
@@ -775,11 +834,17 @@ tr.incomplete td {
 .rail-item {
   display: flex;
   align-items: center;
+  height: 28px;
   border-radius: var(--radius-sm);
 }
 
 .rail-item:hover {
   background: var(--hover);
+}
+
+.rail-item.selected {
+  background: var(--selected);
+  font-weight: 600;
 }
 
 .rail-item button {
@@ -792,21 +857,57 @@ tr.incomplete td {
   background-image: none;
 }
 
+/* Done is a filled dot, not done a hollow ring: they differ by shape, not only colour. */
 .rail-status {
-  padding: var(--space-1) 6px var(--space-1) var(--space-2);
-  color: var(--accent-text);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.rail-status::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-full);
+}
+
+.rail-status.done {
+  color: var(--success);
+}
+
+.rail-status.done::before {
+  background: currentColor;
+}
+
+.rail-status:focus-visible {
+  outline-offset: -4px;
 }
 
 .rail-name {
   display: flex;
   flex: 1;
+  align-self: stretch;
+  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2) var(--space-1) 2px;
+  min-width: 0;
+  padding: 0 var(--space-2) 0 0;
+  font-weight: inherit;
   text-align: left;
 }
 
-.rail-item.selected {
-  background: var(--selected);
+.rail-name:focus-visible {
+  outline-offset: -2px;
+}
+
+.rail-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rail-item.incomplete .rail-name {
@@ -816,6 +917,8 @@ tr.incomplete td {
 .rail-item .count {
   margin-left: auto;
   color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
@@ -888,9 +991,10 @@ tr.incomplete td {
    pieces rather than scoping by .stage. */
 .dock,
 .dock-popover,
+.dock-over,
 .floating-panel,
-.side-popover,
-.stage-message {
+.stage-message,
+.stage-hint {
   border: 1px solid var(--float-hairline);
   border-radius: var(--radius-lg);
   color: var(--float-text);
@@ -904,63 +1008,63 @@ tr.incomplete td {
 
 /* Controls inside them. :where() keeps these as weak as the chrome defaults
    above, so the dock's and panels' own rules below still win. */
-:where(.dock, .dock-popover, .floating-panel, .side-popover, .stage-message) .muted {
+:where(.dock, .dock-popover, .floating-panel, .stage-message) .muted {
   color: var(--float-muted);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) button {
+:where(.dock, .dock-popover, .floating-panel) button {
   border-color: var(--float-control);
   color: var(--float-text);
   background: transparent;
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) button:hover:not(:disabled) {
+:where(.dock, .dock-popover, .floating-panel) button:hover:not(:disabled) {
   background: var(--float-hover);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) button:disabled {
+:where(.dock, .dock-popover, .floating-panel) button:disabled {
   color: var(--float-muted);
   opacity: 0.4;
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) button.icon {
+:where(.dock, .dock-popover, .floating-panel) button.icon {
   color: var(--float-muted);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) button.icon:hover:not(:disabled) {
+:where(.dock, .dock-popover, .floating-panel) button.icon:hover:not(:disabled) {
   color: var(--float-text);
   background: none;
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) :is(button, summary):focus-visible {
+:where(.dock, .dock-popover, .floating-panel) :is(button, summary):focus-visible {
   outline-color: var(--float-accent);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) .chip.selected {
+:where(.dock, .dock-popover, .floating-panel) .chip.selected {
   border-color: var(--float-accent);
   color: var(--float-accent);
   background: var(--float-accent-soft);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) :is(input:not([type='checkbox']):not([type='color']), select) {
+:where(.dock, .dock-popover, .floating-panel) :is(input:not([type='checkbox']):not([type='color']), select) {
   border-color: var(--float-control);
   color: var(--float-text);
   background: var(--stage);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) :is(input, select):focus {
+:where(.dock, .dock-popover, .floating-panel) :is(input, select):focus {
   outline-color: var(--float-accent);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) input:is([type='checkbox'], [type='radio']) {
+:where(.dock, .dock-popover, .floating-panel) input:is([type='checkbox'], [type='radio']) {
   accent-color: var(--float-accent);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) :is(th, td) {
+:where(.dock, .dock-popover, .floating-panel) :is(th, td) {
   border-color: var(--float-hairline);
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) th {
+:where(.dock, .dock-popover, .floating-panel) th {
   color: var(--float-muted);
 }
 
@@ -991,11 +1095,11 @@ tr.incomplete td {
   color: var(--danger);
 }
 
-/* Dock: copied from the WSI viewer's minimal annotation toolbar. */
+/* Dock: tools, then the steps to outline, keep and move on. */
 .dock {
   position: absolute;
   z-index: 10;
-  bottom: 10px;
+  bottom: var(--space-3);
   left: 50%;
   display: flex;
   align-items: center;
@@ -1030,6 +1134,19 @@ tr.incomplete td {
   background: var(--float-accent-soft);
 }
 
+/* The one suggested next step. */
+.dock-button.next,
+.dock-button.next:hover:not(:disabled) {
+  color: var(--float-on-accent);
+  background: var(--float-accent);
+  font-weight: 600;
+}
+
+.dock-button.next kbd {
+  border-color: var(--float-on-accent);
+  color: var(--float-on-accent);
+}
+
 .dock-button:disabled {
   color: var(--float-muted);
   opacity: 0.4;
@@ -1040,19 +1157,92 @@ tr.incomplete td {
   outline-offset: -2px;
 }
 
+.dock-button kbd {
+  min-width: 16px;
+  height: 16px;
+}
+
 .dock-separator {
   width: 1px;
   height: 20px;
   flex: none;
-  margin: 0 3px;
+  margin: 0 var(--space-1);
   background: var(--float-hairline);
 }
 
-/* A dock group whose menu opens above the dock, centred on the group. */
+/* A dock control with a menu that opens above the dock, centred on it. */
 .dock-group {
   position: relative;
   display: flex;
-  gap: 2px;
+  align-items: center;
+}
+
+/* Auto-outline and the channel it looks at share one highlighted button. */
+.dock-split {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.dock-split.active {
+  background: var(--float-accent-soft);
+}
+
+.dock-split.active .dock-button.selected {
+  background: transparent;
+}
+
+.dock-split-separator {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  background: var(--float-accent);
+  opacity: 0.3;
+}
+
+.dock-button.dock-channel {
+  gap: 6px;
+  padding: 0 var(--space-2);
+  color: var(--float-accent);
+}
+
+.dock-button.dock-chevron {
+  margin-left: -2px;
+  padding: 0 var(--space-1);
+}
+
+.dock-split.active .dock-chevron {
+  color: var(--float-accent);
+}
+
+/* Undo and redo float just above Done, at its width and height. */
+.dock-anchor {
+  position: relative;
+  display: flex;
+}
+
+.dock-over {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 14px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: var(--dock-button);
+}
+
+.dock-over > .dock-button {
+  flex: 1 1 0;
+  justify-content: center;
+  height: calc(var(--dock-button) - 2px);
+  padding: 0;
+}
+
+.dock-over-separator {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  background: var(--float-hairline);
 }
 
 .dock-popover {
@@ -1066,54 +1256,176 @@ tr.incomplete td {
 
 .dock-menu {
   display: grid;
-  min-width: 150px;
-  gap: 2px;
+  min-width: 168px;
+  gap: 1px;
 }
 
-.dock-menu .dock-button {
-  width: 100%;
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: var(--type-label);
+  text-align: left;
 }
 
-.dock-menu .dock-button[aria-checked='true'] {
+.menu-item > span:not(.swatch, .menu-check) {
+  flex: 1;
+}
+
+.menu-item[aria-checked='true'] {
+  background: var(--float-accent-soft);
+}
+
+.menu-check {
+  display: grid;
+  width: 14px;
+  flex: none;
+  place-items: center;
+  color: var(--float-accent);
+}
+
+/* The next step in words, top centre of the image; it never takes the pointer. */
+.stage-hint {
+  position: absolute;
+  z-index: 10;
+  top: var(--space-3);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-full);
+  font: var(--type-label);
+  font-weight: 400;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Mouse buttons read as keys too: "Left click" in a key's frame. */
+.stage-hint kbd {
+  padding: 0 5px;
   color: var(--float-text);
+  font: var(--type-label);
 }
 
-/* Channels on the right edge, vertically centred; the editor opens to their left. */
-.channel-list {
+/* Channels on the right edge, vertically centred. The anchor is only as big
+   as the list; the editor hangs off its left side, so the list never moves. */
+.channels-anchor {
   position: absolute;
   z-index: 10;
   top: 50%;
   right: var(--space-3);
   transform: translateY(-50%);
+}
+
+/* Name, key and swatch columns shared by every row (subgrid): keys sit just
+   after the longest name and the swatches line up. */
+.channel-list {
   display: grid;
-  gap: 2px;
-  min-width: 150px;
-  padding: var(--space-1);
+  grid-template-columns: auto max-content auto auto;
+  gap: 2px var(--space-2);
+  width: max-content;
+  padding: 6px;
 }
 
 .channel-row {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  /* The dock's label size: everything floating on the image reads at one scale. */
+  font: var(--type-label);
+  cursor: pointer;
 }
 
+.channel-row:hover {
+  background: var(--float-hover);
+}
+
+.channel-row.open {
+  background: var(--float-accent-soft);
+}
+
+.channel-row button {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.channel-row button:hover:not(:disabled) {
+  background: none;
+}
+
+.channel-check {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 1.5px solid var(--float-control);
+  border-radius: 4px;
+  color: transparent;
+}
+
+.channel-check.on {
+  border-color: transparent;
+  color: var(--float-on-accent);
+  background: var(--float-accent);
+}
+
+/* Checkbox, name and key show or hide the channel: they span the first three columns. */
 .channel-toggle {
-  flex: 1;
-  padding-right: 6px;
+  display: grid;
+  grid-column: 1 / 4;
+  grid-template-columns: subgrid;
+  align-items: center;
+  align-self: stretch;
+  font: inherit;
+  text-align: left;
 }
 
-.channel-label {
-  margin-right: auto;
+.channel-toggle kbd {
+  margin-left: var(--space-1);
 }
 
-.channel-row.hidden .channel-toggle {
+/* The colour square opens the editor; a ring marks it on hover and while open. */
+.channel-colour {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+}
+
+.channel-colour .swatch {
+  transition: box-shadow 110ms ease;
+}
+
+.channel-colour:hover .swatch {
+  box-shadow: 0 0 0 2px var(--float-text);
+}
+
+.channel-row.open .channel-colour .swatch {
+  box-shadow: 0 0 0 2px var(--float-accent);
+}
+
+.channel-toggle:focus-visible,
+.channel-colour:focus-visible {
+  outline-offset: 2px;
+}
+
+.channel-row.hidden .channel-name {
   color: var(--float-muted);
 }
 
 .channel-row.hidden .swatch {
-  opacity: 0.25;
-}
-
-.channel-caret {
-  padding: 0 5px;
+  opacity: 0.35;
 }
 
 .swatch {
@@ -1123,70 +1435,229 @@ tr.incomplete td {
   border-radius: var(--radius-full);
 }
 
+/* A channel's colour where the channel itself is picked. */
+.swatch.square {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
 kbd {
+  display: inline-grid;
+  place-items: center;
   min-width: 18px;
-  padding: 1px var(--space-1);
+  height: 18px;
+  padding: 0 var(--space-1);
   border: 1px solid var(--border-control);
   border-radius: 4px;
   color: var(--text-muted);
   font: var(--type-key);
-  text-align: center;
 }
 
-:where(.dock, .dock-popover, .floating-panel, .side-popover) kbd {
+:where(.dock, .dock-popover, .floating-panel, .stage-hint) kbd {
   border-color: var(--float-control);
   color: var(--float-muted);
   font-size: 10px;
 }
 
-.side-popover {
+/* One channel's colour and contrast: its own floating panel left of the list, tops level. */
+.channel-editor {
   position: absolute;
   top: 0;
-  right: calc(100% + 10px);
-  padding: 10px;
+  right: calc(100% + var(--space-3));
+  display: grid;
+  gap: 10px;
+  width: 248px;
+  padding: 10px var(--space-3) var(--space-3);
   font: var(--type-label);
   font-weight: 400;
-  box-shadow: var(--shadow-menu), var(--shadow-float);
-}
-
-.side-popover input:not([type='checkbox']):not([type='color']) {
-  padding: var(--space-1) 6px;
-}
-
-.side-popover button:not(.icon) {
-  padding: var(--space-1) 9px;
-  border-radius: var(--radius-sm);
-}
-
-.side-popover button.icon {
-  display: flex;
-  padding: 2px;
-}
-
-.side-popover input[type='color'] {
-  width: 28px;
-  height: 20px;
-}
-
-.channel-editor {
-  display: grid;
-  gap: var(--space-2);
-  width: 210px;
 }
 
 .channel-editor p {
   margin: 0;
 }
 
+.channel-editor-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  margin-bottom: -2px;
+  font: var(--type-body-strong);
+}
+
+.channel-editor-title button.icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+}
+
+.editor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.editor-actions {
+  gap: 2px;
+}
+
+/* A quiet word-button for actions inside a panel (Auto, Reset). */
+button.text-button {
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--float-muted);
+  font: var(--type-label);
+}
+
+button.text-button:hover:not(:disabled) {
+  color: var(--float-text);
+}
+
+button.text-button.accent,
+button.text-button[aria-pressed='true'] {
+  color: var(--float-accent);
+}
+
+button.text-button[aria-pressed='true'] {
+  background: var(--float-accent-soft);
+}
+
+/* The colour dropdown; its menu drops down below it. */
+.colour-field {
+  position: relative;
+}
+
+.colour-field .colour-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--stage);
+  font: var(--type-label);
+}
+
+.colour-field .colour-button:is(:hover, [aria-expanded='true']) {
+  border-color: var(--float-accent);
+  background: var(--stage);
+}
+
+.colour-button svg {
+  color: var(--float-muted);
+}
+
+.colour-menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  gap: 1px;
+  width: 168px;
+  padding: var(--space-1);
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--float-surface);
+  box-shadow: var(--shadow-menu), var(--shadow-float);
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 3px var(--space-1);
+  background: var(--float-hairline);
+}
+
+/* Present for showPicker(), never seen. */
+.colour-picker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Contrast: the histogram, dimmed outside the window; the window's edges are the handles. */
+.contrast-plot {
+  position: relative;
+  height: 64px;
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--stage);
+}
+
+.contrast-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+/* Nearly solid, so the channel's colour reads on the black ground. */
+.contrast-area {
+  fill: currentColor;
+  fill-opacity: 0.85;
+}
+
+.contrast-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.contrast-dim {
+  fill: var(--stage);
+  fill-opacity: 0.65;
+}
+
+/* A 12 px grab area along the whole height, the edge drawn in its middle. */
+.contrast-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  margin-left: -6px;
+  outline: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.contrast-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5.25px;
+  /* As thin as the threshold histogram's cutoff line. */
+  width: 1.5px;
+  background: var(--float-text);
+}
+
+.contrast-handle:hover::before,
+.contrast-handle:focus-visible::before {
+  background: var(--float-accent);
+}
+
 .contrast-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .contrast-fields label {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
+}
+
+.contrast-fields input {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Thresholds and scores, top left of the image (the channels hold the right edge). */
@@ -1449,8 +1920,9 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .dock,
   .dock-popover,
+  .dock-over,
   .floating-panel,
-  .side-popover {
+  .stage-hint {
     animation: none;
   }
 

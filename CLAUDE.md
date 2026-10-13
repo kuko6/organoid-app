@@ -43,6 +43,27 @@ saved Settings object; a **project** copies one at creation.
   skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
   file counts), lists ignored files with the reason, and offers "skip this
   file / folder" on files the pattern doesn't match.
+- The pattern can be found in the file names (`grouping/inferGrouping.ts`,
+  pure): the skeleton every name shares (token LCS from the most typical
+  name; names of another shape are outliers), the gaps as fields, then the
+  channel (few values, each image has each once; stain words or a `ch`/`w`
+  prefix decide), the image key (fewest fields that tell files apart), and
+  dependent or noise fields left unnamed. Wells (`B5`) become nested
+  well/row/column groups. Field names come from a template group capturing
+  the same text (so Gen5 files get the Lab template's sample/treatment/patient),
+  else the letters before the field (`ROI12` → roi). `settings/suggestGrouping.ts`
+  applies it to a template (channels from the templates' rules, dangling field
+  references dropped); the Files step's "Suggest from files" runs it, and
+  `rankTemplates` offers each template with it when its own pattern fits worse.
+- Fields (`settings/fields.ts`) are renamed everywhere at once (pattern,
+  image key and name, threshold field, summaries, columns, code names).
+  `valueNames` (field → code → name, e.g. patient 5 → GAL60) says what codes
+  stand for. Codes hold within one series of experiments, so the names live
+  in settings (a template per series; projects keep their copy), outside
+  `inputs` so editing them is a plain patch. The export adds a `<field>_name`
+  column (id `<field>:name`) after the field, threshold lists and the image
+  list show the names, and codes the files use without a name count against
+  a template in the ranking.
 - Per-image files (annotations, measurements) are named after the image, so
   names must give distinct file names (`imageFileKey`: case-insensitive, as
   macOS is). `fileNameClashes` finds the ones that don't; the wizard and the
@@ -172,7 +193,7 @@ imported first) so it never tries `new Function`.
   committed objects rounded as the file stores them, so the panel shows
   exactly what the export writes; metrics and cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:
-  `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
+  `columns` renames (also `object`, `n_images`, `n_objects`, `<field>:name`), `columnOrder`,
   and `summaries` (named sheets grouped `by` fields, weighted per object or
   per image). Summaries carry fields constant within a group (a sample's
   patient). Rows and groups sort like Python strings (`ROI10` < `ROI2`). The

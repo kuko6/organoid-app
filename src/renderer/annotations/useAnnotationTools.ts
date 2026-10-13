@@ -204,8 +204,10 @@ export function useAnnotationTools(args: {
     selectedId,
     /** Selects an object from outside the image (the measurement panel's table); null clears. */
     select: setSelectedId,
-    /** The Click tool's current prompts. */
+    /** Auto-outline's current clicks (prompts). */
     prompts: promptInput.prompts,
+    /** Points of the freehand stroke or polygon being drawn; 0 when nothing is in progress. */
+    drawingPoints: drawing.livePoints.length,
     /** Counts moves, deletes and flips of existing prompt points. */
     promptEdits: promptInput.edits,
     /** Shows a model's outline for the current prompts as the draft (replacing the previous answer). */

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CoreMethods, OpenedProject } from '../../core/protocol'
+import { hasPrompts } from '../../core/segmentation/prompts'
 import { segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
 import { cachedLoader } from '../../core/util/promiseCache'
 import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
@@ -13,6 +14,8 @@ import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewe
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
 import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
+import { stageHint, type DockSituation, type HintPart } from './dockState'
+import { StageHint } from './StageHint'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
 import { openPanelsTitle } from './panelToggles'
@@ -40,6 +43,7 @@ export function Workspace(props: {
   const { projectDir, dataRoot, grouping } = props.project
   const { file, update, saveError } = useProjectFile(projectDir, props.project.file)
   const viewer = useRef<ImageViewerHandle>(null)
+  const imageFilter = useRef<HTMLInputElement>(null)
 
   // --- images and navigation ------------------------------------------------
 
@@ -184,6 +188,19 @@ export function Workspace(props: {
     if (next) select(next.id)
   }
 
+  const undo = () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false)
+  const redo = () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false)
+  const dockSituation: DockSituation = {
+    tool,
+    ready: annotationDocument !== null,
+    hasClicks: hasPrompts(tools.prompts),
+    outlining: segmentation.busy,
+    outlineOnClick: file.settings.segmentation.segmentOn === 'prompt',
+    hasDraft: Boolean(ready?.state?.draft),
+    drawingPoints: tools.drawingPoints,
+    objects: ready?.state?.objects.length ?? 0,
+  }
+
   // The settings dialog is modal: shortcuts wait until it closes.
   const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -203,17 +220,17 @@ export function Workspace(props: {
     cancel: tools.cancel,
     removeLast: tools.removeLast,
     finishPolygon: tools.finishPolygon,
-    undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
-    redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
+    undo,
+    redo,
     togglePanel: (panel) => measurements.toggles[panel].toggle(),
     exportAll: projectExport.exportAll,
+    focusImageFilter: () => imageFilter.current?.select(),
     exportImage: () => {
       if (selectedId) projectExport.exportImage(selectedId)
     },
   })
   useKeyboardCommands(settingsOpen ? [] : commands)
 
-  const done = images.filter((candidate) => file.statuses[candidate.name] === 'done').length
   const problem = saveError ?? annotationSaveError
 
   return (
@@ -229,12 +246,13 @@ export function Workspace(props: {
         scopeDescription={measurements.scopeDescription}
         onSettings={() => setSettingsOpen(true)}
         export={projectExport}
-        done={{ count: done, total: images.length }}
       />
 
       <ImageRail
+        images={images}
         groups={groups}
-        grouped={Boolean(groupBy)}
+        groupBy={groupBy}
+        filterRef={imageFilter}
         statuses={file.statuses}
         counts={counts}
         selectedId={selectedId}
@@ -252,7 +270,8 @@ export function Workspace(props: {
                 ? "No images matched this project's settings."
                 : (imageError ?? annotations.error ?? segmentation.error)
           }
-          status={loading ? 'Loading…' : segmentation.busy ? 'Segmenting…' : segmentation.notice}
+          status={loading ? 'Loading…' : segmentation.busy ? 'Outlining…' : segmentation.notice}
+          hint={image ? stageHint(dockSituation) : null}
         />
         {image && measurements.open && (
           <MeasurementPanel
@@ -279,26 +298,26 @@ export function Workspace(props: {
             onClose={() => setSettingsOpen(false)}
           />
         )}
-        {image && <ChannelList channels={channels} onToggle={toggleChannel} onChange={changeChannel} />}
+        {image && (
+          <ChannelList channels={channels} planes={image.channels} onToggle={toggleChannel} onChange={changeChannel} />
+        )}
         {image && (
           <Dock
             tool={tool}
             onToolChange={setTool}
-            annotationsReady={annotationDocument !== null}
-            hasDraft={Boolean(ready?.state?.draft)}
-            onCommit={tools.commitDraft}
+            situation={dockSituation}
+            onOutline={segmentation.segment}
+            onKeep={tools.commitDraft}
             onDoneAndNext={doneAndNext}
-            segmentation={
-              tool === 'prompt'
-                ? {
-                    canSegment: segmentation.canSegment && !segmentation.busy,
-                    onSegment: segmentation.segment,
-                    inputs: segmentationSlots(file.settings).map((slot) => ({ slot, label: modelInputs[slot] })),
-                    options: modelInputOptions,
-                    onInputChange: setModelInput,
-                  }
-                : null
-            }
+            canUndo={Boolean(ready?.state?.canUndo)}
+            canRedo={Boolean(ready?.state?.canRedo)}
+            onUndo={undo}
+            onRedo={redo}
+            modelInputs={{
+              inputs: segmentationSlots(file.settings).map((slot) => ({ slot, label: modelInputs[slot] })),
+              options: modelInputOptions,
+              onChange: setModelInput,
+            }}
           />
         )}
       </section>
@@ -306,8 +325,10 @@ export function Workspace(props: {
   )
 }
 
-function StageMessage(props: { error: string | null; status: string | null }) {
+/** The top of the stage says one thing at a time: a problem, else what is happening, else the next step. */
+function StageMessage(props: { error: string | null; status: string | null; hint: HintPart[] | null }) {
   if (props.error) return <p className="stage-message error">{props.error}</p>
   if (props.status) return <p className="stage-message muted">{props.status}</p>
+  if (props.hint) return <StageHint parts={props.hint} />
   return null
 }

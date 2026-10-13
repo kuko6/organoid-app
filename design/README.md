@@ -59,12 +59,13 @@ The artifact is where design happens; `design/system/` is a snapshot of it. Neve
 |---|---|
 | Topbar | `workspace/Topbar.tsx` |
 | ImageRail | `workspace/ImageRail.tsx` |
-| Dock | `workspace/Dock.tsx`, `workspace/ModelInputPicker.tsx` |
-| ChannelList | `workspace/ChannelList.tsx` |
+| Dock | `workspace/Dock.tsx` (`dockState.ts`), `workspace/ModelInputPicker.tsx`, `workspace/DockMenu.tsx` |
+| StageHint | `workspace/StageHint.tsx` (texts in `dockState.ts`) |
+| ChannelList | `workspace/ChannelList.tsx`, `workspace/ColourField.tsx`, `workspace/ContrastPlot.tsx` (`contrastWindow.ts`) |
 | ThresholdPanel, MeasurementsPanel | `measurement/MeasurementPanel.tsx` (one panel today; the design splits it in two) |
 | AnnotationStyles | `annotations/useAnnotationLayers.ts` |
 | ProjectList | `start/StartScreen.tsx` |
 | Steps, Choice, TextField, Dialog | `wizard/`, `settings/` (wizard steps, Project settings dialog) |
-| AppSettings, StageHint | not built yet |
+| AppSettings | not built yet |
 
 Paths are under `src/renderer/`.

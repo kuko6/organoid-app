@@ -1,0 +1,17 @@
+Channel list shows and hides the image's channels; clicking a channel opens its colour and contrast in a panel beside the list.
+
+**Markup:** an `og-channels-anchor` (positioned on the stage) holding the `og-float og-channels` list and, while a channel is being edited, its `og-float og-channel-editor`. The list's `og-channel` rows: an `og-check` checkbox (`on` when shown), `og-channel-name`, its number `Kbd` and an `og-channel-swatch`; `hidden` on a hidden channel, `open` on the one being edited.
+
+- The list is only as wide as its rows. Names, keys and swatches form columns (a subgrid), so every key sits just after the longest name and the swatches line up.
+- The editor opens to the left of the list, `space-3` away, its top level with the list's top. The list never moves or grows when a channel opens.
+
+The editor, top to bottom:
+- **Title:** the channel's name (`og-channel-editor-title`) and a close button (Esc).
+- **Colour:** an `og-color-button` dropdown showing the current colour as a swatch and a name. Its `og-color-menu` drops down below it: the channel colours by name (Blue, Green, Red, Magenta, Grey) with a check on the current one, then "Custom colour…" for the system colour picker. Auto and Reset (`og-text-button`) sit on the right of the same line.
+- **Contrast:** the channel's pixel values as one area in its own colour, dimmed outside the window. The window's two edges are the handles (`og-ch-handle`, `role="slider"`): solid lines you drag anywhere along their height, with a 12 px grab area. A handle turns accent and thicker on hover and keyboard focus; arrow keys move it.
+- **Low and High fields**, which follow the handles (and the reverse), and one line saying the window applies to every image.
+
+- The checkbox shows or hides; a click anywhere else on the row opens or closes the editor. One editor open at a time.
+- Number keys toggle channels; Shift+number shows only that one.
+- Auto fits the window to this image; Reset shows the whole range of the pixel type.
+- Rows carry only the name, key and colour: no roles or other labels.

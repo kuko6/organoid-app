@@ -1,0 +1,37 @@
+<!-- @dsCard group="Navigation" height=400 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ImageRail</title>
+<style>
+  html, body { margin: 0; }
+  body { padding: 0px; }
+  body { padding: 0; }
+</style>
+</head>
+<body class="og-app">
+<nav class="og-rail">
+  <div class="og-rail-head">
+    <div class="og-row" style="justify-content: space-between"><strong>5 of 12 done</strong><span class="og-muted">42%</span></div>
+    <div class="og-progress"><span style="width: 42%"></span></div>
+    <label class="og-search"><svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M21 21l-6 -6" /></svg><input class="og-input" type="search" placeholder="Filter images" aria-label="Filter images"></label>
+    <label class="og-row og-muted"><input type="checkbox"> Unfinished only</label>
+  </div>
+  <div class="og-rail-group"><span>Patient 1</span><span>3/4</span></div>
+  <ul class="og-rail-list">
+    <li class="og-rail-item selected"><button class="og-rail-status done" aria-pressed="true" title="Done: click to mark as not done"></button><span>A1ROI1</span><span class="og-rail-count">6</span></li>
+    <li class="og-rail-item"><button class="og-rail-status done" aria-pressed="true" title="Done: click to mark as not done"></button><span>A1ROI2</span><span class="og-rail-count">4</span></li>
+    <li class="og-rail-item"><button class="og-rail-status done" aria-pressed="true" title="Done: click to mark as not done"></button><span>A1ROI3</span><span class="og-rail-count">3</span></li>
+    <li class="og-rail-item"><button class="og-rail-status" aria-pressed="false" title="Not done: click to mark as done"></button><span>A1ROI4</span></li>
+  </ul>
+  <div class="og-rail-group"><span>Patient 2</span><span>2/4</span></div>
+  <ul class="og-rail-list">
+    <li class="og-rail-item"><button class="og-rail-status done" aria-pressed="true" title="Done: click to mark as not done"></button><span>B1ROI1</span><span class="og-rail-count">5</span></li>
+    <li class="og-rail-item"><button class="og-rail-status done" aria-pressed="true" title="Done: click to mark as not done"></button><span>B1ROI2</span><span class="og-rail-count">2</span></li>
+    <li class="og-rail-item"><button class="og-rail-status" aria-pressed="false" title="Not done: click to mark as done"></button><span>B1ROI3</span><span class="og-rail-count">1</span></li>
+    <li class="og-rail-item"><button class="og-rail-status" aria-pressed="false" title="Not done: click to mark as done"></button><span>B1ROI4</span></li>
+  </ul>
+</nav>
+</body>
+</html>

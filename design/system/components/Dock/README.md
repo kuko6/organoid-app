@@ -1,0 +1,11 @@
+Dock is the tool bar floating at the bottom of the image: tools, then the steps to outline, keep and move on.
+
+**Markup:** `og-float og-dock` of `og-dock-button` (icon, label, `Kbd`), `og-dock-sep` between groups; `selected` with `aria-pressed` on the current tool; `next` on the one suggested next step; `disabled` when an action can't run yet.
+
+- Order: Select, Auto-outline (with its channel), the drawing tool, then actions (Outline, Keep), then Done.
+- Auto-outline and the channel it looks at share one highlighted button: `og-dock-split` holding the tool, an `og-dock-split-sep` and an `og-dock-channel` button (the channel's swatch, its name, chevron-up) that opens a menu of the image's channels above the dock. Only Auto-outline uses a channel, so the choice lives on it and disappears with it.
+- Freehand and Polygon are one button that shows the drawing tool in use: its icon, name and key, plus a chevron-up that opens a menu of both with their keys. F and P still pick a tool directly without the menu.
+- Undo and redo float just above Done, exactly its width and height: an `og-dock-anchor` around Done holding an `og-float og-dock-over` with the two icon buttons and an `og-dock-over-sep` between them. Their tooltips carry the keys (⌘Z, ⇧⌘Z); redo is disabled when there is nothing to redo.
+- Exactly one `next` at a time, or none: Outline once clicks are placed, Keep once an outline exists, Done once the image has objects and no draft.
+- Labels in the lab's words; the technical name goes in the tooltip.
+- The dock never takes focus after a click, so keys keep reaching the shortcuts.

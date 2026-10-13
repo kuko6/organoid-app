@@ -1,0 +1,30 @@
+<!-- @dsCard group="Forms" height=200 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TextField</title>
+<style>
+  html, body { margin: 0; }
+  body { padding: 16px; }
+</style>
+</head>
+<body class="og-app">
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 640px">
+  <label class="og-field"><span class="og-field-label">Project name</span>
+    <input class="og-input" value="Kami organoids, October">
+  </label>
+  <label class="og-field"><span class="og-field-label">Threshold applies to</span>
+    <select class="og-input"><option>Each patient</option><option>The whole project</option></select>
+  </label>
+  <label class="og-field"><span class="og-field-label">File name pattern</span>
+    <input class="og-input mono invalid" value="(?&lt;patient&gt;P\d+)_(?&lt;roi">
+    <span class="og-field-error">The pattern is not finished: a bracket is still open.</span>
+  </label>
+  <label class="og-field"><span class="og-field-label">Smoothing</span>
+    <input class="og-input" value="1.5">
+    <span class="og-field-hint">In pixels. 0 keeps the outline exactly on the mask.</span>
+  </label>
+</div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { converter, tabulated, type Conversion } from '../../core/measurement/conversion'
 import type { PixelArray } from '../../core/images/types'
-import type { Rgb } from '../color'
+import type { Rgb } from '../lib/color'
 
 // The threshold preview: every pixel of one channel at or above the cutoff
 // (in the measurement domain, so exactly the pixels the score counts) in one

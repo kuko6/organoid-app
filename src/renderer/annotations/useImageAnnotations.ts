@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { errorText } from '../coreClient'
+import { errorText } from '../lib/coreClient'
 import type { AnnotationDocument } from './annotationDocument'
 import type { AnnotationSessions } from './annotationSessions'
 

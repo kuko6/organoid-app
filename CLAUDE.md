@@ -35,7 +35,7 @@ saved Settings object; a **project** copies one at creation.
   dialog save the current settings as one. Template files cross the core
   boundary only through `dialog:openFile` / `dialog:saveFile`, which grant
   exactly the chosen file.
-- "Kami organoids (Gen5)" must keep reproducing `~/Developer/kami/if-analysis`:
+- "Lab organoids (Gen5)" must keep reproducing `~/Developer/kami/if-analysis`:
   grouping like `src/utils.py::_parse_filename`, ImageJ-style `to_uint8`, the
   thresholded-mean score, per-patient thresholds, and its GeoJSON format.
 - File filters (`inputs.include` / `exclude`) are lists of regex rules on
@@ -43,6 +43,12 @@ saved Settings object; a **project** copies one at creation.
   skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
   file counts), lists ignored files with the reason, and offers "skip this
   file / folder" on files the pattern doesn't match.
+- Per-image files (annotations, measurements) are named after the image, so
+  names must give distinct file names (`imageFileKey`: case-insensitive, as
+  macOS is). `fileNameClashes` finds the ones that don't; the wizard and the
+  settings dialog refuse them (`groupingProblems`), and `ProjectStore.storageName`
+  refuses to read or write such an image in a project that has them anyway
+  (the export skips it and says so).
 - Changing the settings shape means bumping `SETTINGS_VERSION` and adding a
   step to `migrateSettings()` (`SettingsSchema` runs it, so project files
   migrate too).
@@ -55,23 +61,34 @@ src/core/          Node side; everything except process/ is pure or plain fs
   settings/        schema, validation, channel rules, built-in templates
   grouping/        groupFiles (pure) and scanFolder (fs)
   images/          TIFF decoding (readTiff), plane layout (OME/ImageJ), pixel helpers, loadImage
-  annotations/     object type, polygon geometry, per-image GeoJSON files (if-analysis/QuPath shape)
+  annotations/     object type, polygon geometry, file names, per-image GeoJSON files (if-analysis/QuPath shape)
   segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
   measurement/     conversions, per-object histograms, metrics, export tables, measurements/ working files
   util/            shared helpers (PromiseCache), Node-free
+  io/              writeFileAtomic (temp file, fsync, rename), for every folder that saves
   project/         project.json, recents, ProjectStore (open projects, serialised saves)
   process/         the utility process: bootstrap/transport, handlers, folder access
   protocol.ts      the typed renderer ↔ core method table
-src/renderer/      React UI (browser only, no Node)
+src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the root
+  lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, NumberField
   viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
   annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
-  workspace/       rail, channel bar, project/image hooks and their pure helpers
-  wizard/, start/  new-project wizard and start screen
-  commands.ts      keyboard commands (physical-key bindings)
+  measurement/     the measurement panel: threshold histogram, auto thresholds, highlight, scores
+  settings/        settings editors (files, channels, measurement), shared by the wizard and the Settings dialog
+  workspace/       rail, dock, channel list, project/image hooks, export, and their pure helpers
+  wizard/, start/  new-project wizard (template step, then the settings editors) and start screen
 ```
 
 The renderer never touches the filesystem; it asks the core by project and
 image id. Pixel planes cross the MessagePort once per image.
+If the core process stops, main tells the page (`core-exited`): pending and
+later calls fail, and the app offers a reload, which starts a new core. If
+the page crashes, main asks (Reload / Quit) instead of leaving it blank.
+The window shows only the app's own page: main refuses new windows,
+navigation and every permission except clipboard writes, and
+`vite.config.ts` adds a Content Security Policy (strict in builds; dev allows
+Vite's inline script and live reload). zod runs jitless (`zodConfig.ts`,
+imported first) so it never tries `new Function`.
 
 ### Segmentation models
 
@@ -124,7 +141,11 @@ image id. Pixel planes cross the MessagePort once per image.
   measured channel (role `measure`) a histogram of converted values plus raw
   sums, and the image's background (median raw value outside every object,
   numpy's median). It is stamped with the outlines, conversion and channels
-  it was measured from; a stale or missing one is measured again. Saving
+  it was measured from, and with the image's files (path, channel, size,
+  modification time: `images/imageSource.ts`), since image ids follow names
+  and a regrouping or a replaced file can put other pixels behind one id; the
+  core's decoded-image and embedding caches use the same key. A stale or
+  missing one is measured again. Saving
   annotations refreshes it in the background once saves pause; it is measured
   from the outlines read back from the saved file (0.01 px), exactly what the
   export and if-analysis see.
@@ -134,7 +155,7 @@ image id. Pixel planes cross the MessagePort once per image.
 - Thresholds live in project.json `thresholds` (scope value → channel →
   cutoff, `*` for global), in the measurement domain and inclusive
   (`measurement/thresholds.ts` picks an image's scope value). The
-  measurement panel (M) edits them for the open image's scope value (and
+  measurement panel (M, `renderer/measurement/`) edits them for the open image's scope value (and
   lists every value), one channel at a time as in ImageJ's Threshold dialog:
   its histogram (`valueHistogram.ts`; the whole image in grey, the objects
   in the channel colour: the selected one (shared with the annotation tools;
@@ -156,13 +177,13 @@ image id. Pixel planes cross the MessagePort once per image.
   follows the notebook's `write_excel` (frozen header, widths 12-24). The
   column layout (`settings/columns.ts`, `measurementColumnIds`) is shared
   with the wizard.
-- The wizard's Measurement step (`wizard/MeasurementStep.tsx`) edits the
+- The wizard's Measurement step (`renderer/settings/MeasurementStep.tsx`) edits the
   conversion, metrics, threshold scope and channels, column names and order,
-  and summary sheets, through `settings/edit.ts` and `settings/columns.ts`.
+  and summary sheets, through `core/settings/edit.ts` and `core/settings/columns.ts`.
   Its texts (`measurementOptions.ts`) are written for biologists: what an
   option does to their numbers, not how it is computed.
 - An open project edits the wizard's Files, Channels and Measurement steps
-  in the workspace's Settings dialog (`ProjectSettingsDialog.tsx`, a draft
+  (`renderer/settings/`) in the workspace's Settings dialog (`ProjectSettingsDialog.tsx`, a draft
   saved as a whole). Measurement changes are an ordinary settings patch.
   Grouping or channel changes (`changesGrouping`) go through
   `reconfigureProject`: the workspace unmounts (its pending saves go first),
@@ -206,13 +227,17 @@ to extend, well organised, and commented where the *why* isn't obvious.
 - One concern per module, with one owner for each piece of state. Keep
   components thin: pure logic goes in a sibling `.ts` file with a test
   (e.g. `channelDisplay.ts`, `imageGroups.ts`).
+- A file's name says what it is: `PascalCase.tsx` a component, `useThing.ts`
+  a hook, `camelCase.ts` logic, and `camelCase.test.ts` the tests of that one
+  module. A `.ts` file exporting a class is `PascalCase.ts` (e.g.
+  `viewer/InteractiveDetailView.ts`, a deck.gl subclass).
 - New core functionality is a protocol method (`protocol.ts`) plus a handler
   (`process/handlers.ts`); `coreProcess.ts` stays bootstrap and transport.
 - Share instead of duplicating: e.g. `channelMatcher` serves both grouping
   and image loading.
 - Comments explain decisions and third-party quirks, not what the code says.
 - TypeScript strict, `noUnusedLocals` / `noUnusedParameters`.
-- Keyboard commands are data (`commands.ts`) bound by `KeyboardEvent.code`
+- Keyboard commands are data (`lib/commands.ts`) bound by `KeyboardEvent.code`
   so they work on any keyboard layout and can be listed or remapped later.
 
 ## deck.gl / Viv notes
@@ -235,6 +260,7 @@ together. No `deck.gl` meta package: import from `@deck.gl/core` etc.
   `layerFilter` hides layers without their view's tag.
 - React StrictMode stays off (its double mount breaks the single-mount viewer).
 - `VivViewer` hardcodes `getCursor` (crosshair); drive cursors from CSS.
-- Keep one viewer mounted for the app's lifetime; with no image it shows
-  `BLANK_SOURCE` instead of unmounting.
+- Keep one viewer mounted while a project is open: the workspace owns it
+  (a new one per opened project), switching images only swaps its source,
+  and with no image it shows `BLANK_SOURCE` instead of unmounting.
 - Use `useDevicePixels={false}` (Viv's high-level components hardcode `true`).

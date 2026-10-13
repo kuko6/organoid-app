@@ -1,3 +1,4 @@
+import { imageFileKey } from '../annotations/fileNames'
 import { channelMatcher } from '../settings/channelRules'
 import type { Settings } from '../settings/schema'
 
@@ -42,7 +43,8 @@ export type GroupingIssue =
   | { kind: 'duplicate-channel'; image: string; channel: string; paths: string[] }
   | { kind: 'incomplete'; image: string; missing: string[] }
   | { kind: 'conflicting-field'; image: string; field: string; values: string[] }
-  | { kind: 'duplicate-name'; name: string; count: number }
+  /** Images whose names would share their files (annotations, measurements). */
+  | { kind: 'duplicate-name'; names: string[] }
 
 /** Why a file isn't a candidate: its type, no include rule matches, or an exclude rule does. */
 export type IgnoredFile = { path: string; reason: 'extension' | 'not-included' | 'excluded' }
@@ -198,11 +200,34 @@ export function groupFiles(paths: readonly string[], settings: GroupingSettings)
 
   images.sort((a, b) => collator.compare(a.name, b.name))
 
-  const nameCounts = new Map<string, number>()
-  for (const image of images) nameCounts.set(image.name, (nameCounts.get(image.name) ?? 0) + 1)
-  for (const [name, count] of nameCounts) {
-    if (count > 1) issues.push({ kind: 'duplicate-name', name, count })
+  for (const clash of fileNameClashes(images)) {
+    issues.push({ kind: 'duplicate-name', names: clash.map((image) => image.name) })
   }
 
   return { images, files, issues, ignored }
+}
+
+/**
+ * Images whose names give one file name (`imageFileKey`), in groups of two
+ * or more. They would overwrite each other's annotations and measurements,
+ * so a project refuses them until the image name tells them apart.
+ */
+export function fileNameClashes(images: readonly GroupedImage[]): GroupedImage[][] {
+  const byKey = new Map<string, GroupedImage[]>()
+  for (const image of images) {
+    const key = imageFileKey(image.name)
+    byKey.set(key, [...(byKey.get(key) ?? []), image])
+  }
+  return [...byKey.values()].filter((group) => group.length > 1)
+}
+
+/** Why a project can't be created or regrouped with this result (empty when it can). */
+export function groupingProblems(result: GroupingResult): string[] {
+  const clashes = result.issues.filter((issue) => issue.kind === 'duplicate-name').length
+  if (clashes === 0) return []
+  const which = clashes === 1 ? 'One image name is' : `${clashes} image names are`
+  return [
+    `${which} shared by several images (listed under Files → images). ` +
+      'Annotations are saved by image name, so put the fields that tell those images apart in the image name.',
+  ]
 }

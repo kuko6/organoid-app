@@ -1,4 +1,4 @@
-import type { KeyBinding } from '../commands'
+import type { KeyBinding } from '../lib/commands'
 import type { AnnotationTool } from './useAnnotationTools'
 
 /** The annotation tools as data: the dock renders them, the keymap binds them. */

@@ -2,16 +2,17 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
-import { imageFileStem } from '../annotations/annotationFiles'
+import { imageFileStem } from '../annotations/fileNames'
 import type { AnnotationObject } from '../annotations/types'
-import { writeFileAtomic } from '../project/writeFileAtomic'
+import { writeFileAtomic } from '../io/writeFileAtomic'
 import type { Conversion } from './conversion'
 import type { ImageMeasurement } from './measure'
 
 // The project's measurements/ folder: one working file per image with what
 // measureImage found, stamped with what it was measured from (outlines,
-// conversion, channels). A file whose stamp no longer matches is out of
-// date and is measured again; nothing else ever invalidates one.
+// conversion, channels, and the image's files: images/imageSource.ts). A
+// file whose stamp no longer matches is out of date and is measured again;
+// nothing else ever invalidates one.
 
 export const MEASUREMENTS_FOLDER = 'measurements'
 const FILE_VERSION = 1
@@ -35,14 +36,15 @@ const StoredSchema = z.object({
 /** What a measurement depends on, as one short string. */
 export function measurementStamp(
   objects: readonly AnnotationObject[],
-  options: { conversion: Conversion; channels: readonly string[] },
+  options: { conversion: Conversion; channels: readonly string[]; source: string },
 ): string {
-  const source = JSON.stringify({
+  const text = JSON.stringify({
     conversion: options.conversion,
     channels: options.channels,
+    source: options.source,
     objects: objects.map((object) => [object.id, object.points]),
   })
-  return createHash('sha256').update(source).digest('hex').slice(0, 32)
+  return createHash('sha256').update(text).digest('hex').slice(0, 32)
 }
 
 export class MeasurementFiles {

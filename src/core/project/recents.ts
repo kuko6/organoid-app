@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
-import { writeFileAtomic } from './writeFileAtomic'
+import { writeFileAtomic } from '../io/writeFileAtomic'
 
 const MAX_RECENTS = 20
 

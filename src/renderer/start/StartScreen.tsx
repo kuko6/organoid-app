@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_PROJECT_FOLDER } from '../../core/project/constants'
 import type { OpenedProject, SavedTemplates } from '../../core/protocol'
 import type { RecentProject } from '../../core/project/recents'
-import { baseName, callCore, chooseFolder, errorText, joinPath } from '../coreClient'
+import { baseName, callCore, chooseFolder, errorText, joinPath } from '../lib/coreClient'
 
 export function StartScreen(props: {
   onProject: (project: OpenedProject) => void

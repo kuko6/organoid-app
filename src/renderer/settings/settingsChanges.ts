@@ -1,7 +1,7 @@
 import type { Thresholds } from '../../core/measurement/thresholds'
 import type { ProjectFile } from '../../core/project/projectFile'
 import type { Settings } from '../../core/settings/schema'
-import { CONVERSIONS } from '../wizard/measurementOptions'
+import { CONVERSIONS } from './measurementOptions'
 
 // What changing an existing project's settings does to the work already in
 // it, said before saving: thresholds keep the old conversion's values and

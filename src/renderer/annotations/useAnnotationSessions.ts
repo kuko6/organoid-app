@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import type { GroupedImage } from '../../core/grouping/groupFiles'
-import { callCore } from '../coreClient'
+import { callCore } from '../lib/coreClient'
 import { AnnotationSessions, type SaveResult } from './annotationSessions'
 
 /**

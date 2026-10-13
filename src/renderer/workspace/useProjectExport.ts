@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
-import { baseName, callCore, chooseFolder, errorText } from '../coreClient'
-import { exportSummary, type ExportSummary } from './projectExport'
+import { baseName, callCore, chooseFolder, errorText } from '../lib/coreClient'
+import { exportSummary, type ExportSummary } from './exportSummary'
 
 /**
  * Exports annotations and measurement tables into a new folder inside one

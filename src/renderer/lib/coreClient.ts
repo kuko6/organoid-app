@@ -1,8 +1,9 @@
-import type { CoreMethod, CoreMethods, CoreResponse } from '../core/protocol'
+import type { CoreMethod, CoreMethods, CoreResponse } from '../../core/protocol'
 
 // Typed request/response over the MessagePort that main hands to every page
 // load (forwarded by the preload). Requests made before the port arrives wait
-// for it.
+// for it. If the core process stops, every call fails from then on, and
+// `coreStatus` tells the UI to offer a reload (which starts a new core).
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void }
 
@@ -26,11 +27,31 @@ const port: Promise<MessagePort> = new Promise((resolve) => {
   })
 })
 
+let stopped: Error | null = null
+const stopListeners = new Set<() => void>()
+
+window.organoid.onCoreExited(() => {
+  stopped = new Error("The app's background process stopped. Reload the app to continue.")
+  for (const request of pending.values()) request.reject(stopped)
+  pending.clear()
+  for (const listener of stopListeners) listener()
+})
+
+/** Whether the core has stopped, shaped for useSyncExternalStore. */
+export const coreStatus = {
+  subscribe(listener: () => void): () => void {
+    stopListeners.add(listener)
+    return () => stopListeners.delete(listener)
+  },
+  stopped: (): boolean => stopped !== null,
+}
+
 export async function callCore<M extends CoreMethod>(
   method: M,
   params: CoreMethods[M]['params'],
 ): Promise<CoreMethods[M]['result']> {
   const target = await port
+  if (stopped) throw stopped
   const id = nextId++
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve: resolve as (value: unknown) => void, reject })

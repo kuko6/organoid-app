@@ -3,7 +3,7 @@ import { domainValue, type MeasurementDomain } from '../../core/measurement/conv
 import type { Thresholds } from '../../core/measurement/thresholds'
 import type { Metric } from '../../core/settings/schema'
 import { formatScore, type ObjectScores, type ScoreMetric } from './objectScores'
-import { NumberField } from './NumberField'
+import { NumberField } from '../lib/NumberField'
 import { ThresholdHistogram, type HistogramValues } from './ThresholdHistogram'
 
 export type ThresholdChannel = {

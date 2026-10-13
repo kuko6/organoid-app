@@ -11,7 +11,7 @@ import {
 import type { ComponentType } from 'react'
 import { TOOLS } from '../annotations/tools'
 import type { AnnotationTool } from '../annotations/useAnnotationTools'
-import { keyLabel } from '../commands'
+import { keyLabel } from '../lib/commands'
 import { ModelInputPicker, type ModelInputOption } from './ModelInputPicker'
 
 type Icon = ComponentType<IconProps>

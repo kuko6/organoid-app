@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadSettings, patternGroupNames, SETTINGS_VERSION, SettingsSchema } from './schema'
 import { BUILT_IN_TEMPLATES } from './templates'
-import kamiGen5 from './templates/kami-gen5.json'
+import labGen5 from './templates/lab-gen5.json'
 
 describe('patternGroupNames', () => {
   it('lists named groups, ignoring lookbehinds and unnamed groups', () => {
@@ -12,16 +12,16 @@ describe('patternGroupNames', () => {
 describe('built-in templates', () => {
   it('all validate', () => {
     expect(BUILT_IN_TEMPLATES.map((template) => template.name)).toEqual([
-      'Kami organoids (Gen5)',
+      'Lab organoids (Gen5)',
       'OME-TIFF multichannel',
       'One file per channel',
     ])
   })
 
   it('fill defaults', () => {
-    const kami = BUILT_IN_TEMPLATES[0]
-    expect(kami.channels.find((channel) => channel.label === 'BF')?.required).toBe(false)
-    expect(kami.channels.find((channel) => channel.label === 'GFP')?.visible).toBe(true)
+    const lab = BUILT_IN_TEMPLATES[0]
+    expect(lab.channels.find((channel) => channel.label === 'BF')?.required).toBe(false)
+    expect(lab.channels.find((channel) => channel.label === 'GFP')?.visible).toBe(true)
   })
 })
 
@@ -30,15 +30,15 @@ describe('cross-field validation', () => {
     SettingsSchema.safeParse(json).error?.issues.map((issue) => issue.message) ?? []
 
   it('rejects image keys that are not pattern groups', () => {
-    const json = { ...kamiGen5, inputs: { ...kamiGen5.inputs, imageKey: ['sample', 'well'] } }
+    const json = { ...labGen5, inputs: { ...labGen5.inputs, imageKey: ['sample', 'well'] } }
     expect(errors(json)).toContain('Pattern has no group named "well"')
   })
 
   it('rejects unknown threshold fields and channels', () => {
     const json = {
-      ...kamiGen5,
+      ...labGen5,
       measurement: {
-        ...kamiGen5.measurement,
+        ...labGen5.measurement,
         thresholds: { scope: 'field', field: 'donor', channels: ['Cy5'] },
       },
     }
@@ -52,36 +52,36 @@ describe('cross-field validation', () => {
 
   it('rejects invalid regexes and duplicate labels', () => {
     const json = {
-      ...kamiGen5,
-      inputs: { ...kamiGen5.inputs, pattern: '(?<sample>' },
-      channels: [kamiGen5.channels[0], kamiGen5.channels[0]],
+      ...labGen5,
+      inputs: { ...labGen5.inputs, pattern: '(?<sample>' },
+      channels: [labGen5.channels[0], labGen5.channels[0]],
     }
     expect(errors(json)).toContain('Not a valid regular expression')
     expect(() => loadSettings(json)).toThrow()
   })
 
   it('rejects a different schema version', () => {
-    expect(errors({ ...kamiGen5, version: SETTINGS_VERSION + 1 }).length).toBeGreaterThan(0)
+    expect(errors({ ...labGen5, version: SETTINGS_VERSION + 1 }).length).toBeGreaterThan(0)
   })
 
   it('migrates version 1 settings, whose overlap rule could be "block"', () => {
-    const v1 = { ...kamiGen5, version: 1, segmentation: { ...kamiGen5.segmentation, overlap: 'block' } }
+    const v1 = { ...labGen5, version: 1, segmentation: { ...labGen5.segmentation, overlap: 'block' } }
     const migrated = loadSettings(v1)
     expect(migrated.version).toBe(SETTINGS_VERSION)
     expect(migrated.segmentation.overlap).toBe('clip')
-    expect(loadSettings({ ...kamiGen5, version: 1 })).toEqual(loadSettings(kamiGen5))
-    expect(errors({ ...kamiGen5, segmentation: { ...kamiGen5.segmentation, overlap: 'block' } }).length).toBeGreaterThan(0)
+    expect(loadSettings({ ...labGen5, version: 1 })).toEqual(loadSettings(labGen5))
+    expect(errors({ ...labGen5, segmentation: { ...labGen5.segmentation, overlap: 'block' } }).length).toBeGreaterThan(0)
   })
 
   it('migrates version 4 filters, a single regex each, to lists of rules', () => {
-    const v4 = { ...kamiGen5, version: 4, inputs: { ...kamiGen5.inputs, include: 'ZProj' } }
+    const v4 = { ...labGen5, version: 4, inputs: { ...labGen5.inputs, include: 'ZProj' } }
     expect(loadSettings(v4).inputs).toMatchObject({ include: ['ZProj'], exclude: [] })
   })
 
   it('rejects summary sheet names Excel refuses or that repeat', () => {
     const named = (...names: string[]) => ({
-      ...kamiGen5,
-      export: { ...kamiGen5.export, summaries: names.map((name) => ({ name, by: ['sample'] })) },
+      ...labGen5,
+      export: { ...labGen5.export, summaries: names.map((name) => ({ name, by: ['sample'] })) },
     })
     expect(errors(named('Per sample'))).toEqual([])
     expect(errors(named('Per sample', 'Per sample'))).toContain('Another sheet is already called "Per sample"')
@@ -91,12 +91,12 @@ describe('cross-field validation', () => {
   })
 
   it('migrates version 3 settings, dropping the annotation coordinates', () => {
-    const v3 = { ...kamiGen5, version: 3, export: { ...kamiGen5.export, annotationCoordinates: 'centres' } }
-    expect(loadSettings(v3)).toEqual(loadSettings(kamiGen5))
+    const v3 = { ...labGen5, version: 3, export: { ...labGen5.export, annotationCoordinates: 'centres' } }
+    expect(loadSettings(v3)).toEqual(loadSettings(labGen5))
   })
 
   it('migrates version 2 summaries, plain field lists, into named sheets', () => {
-    const v2 = { ...kamiGen5, version: 2, export: { ...kamiGen5.export, summaries: [['sample', 'roi'], ['sample']] } }
+    const v2 = { ...labGen5, version: 2, export: { ...labGen5.export, summaries: [['sample', 'roi'], ['sample']] } }
     expect(loadSettings(v2).export.summaries).toEqual([
       { name: 'sample, roi summary', by: ['sample', 'roi'], weight: 'object' },
       { name: 'sample summary', by: ['sample'], weight: 'object' },

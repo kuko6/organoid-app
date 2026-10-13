@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LoadedImage } from '../../core/images/types'
-import { errorText } from '../coreClient'
+import { errorText } from '../lib/coreClient'
 import type { CachedLoader } from '../../core/util/promiseCache'
 
 /**

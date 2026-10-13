@@ -3,7 +3,7 @@ import { BitmapLayer } from '@deck.gl/layers'
 import { useMemo, useRef } from 'react'
 import type { LoadedImage } from '../../core/images/types'
 import type { Conversion } from '../../core/measurement/conversion'
-import { hexToRgb } from '../color'
+import { hexToRgb } from '../lib/color'
 import { overlayLayerId } from '../viewer/overlay'
 import { highlightColor, highlightPixels } from './thresholdHighlight'
 

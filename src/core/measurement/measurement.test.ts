@@ -8,7 +8,7 @@ import { formatCell, pythonFloat, toCsv } from './tableFiles'
 import { measurementTables, type MeasuredObjects } from './tables'
 import { setThreshold, thresholdKey, thresholdKeyLabel, thresholdKeys, thresholdScopeName } from './thresholds'
 
-const kami = BUILT_IN_TEMPLATES[0]
+const lab = BUILT_IN_TEMPLATES[0]
 
 describe('conversion', () => {
   it('stretches like if-analysis to_uint8: (v - lo) * 256 / (hi - lo + 1) + 0.5, clipped, truncated', () => {
@@ -92,7 +92,7 @@ describe('tables', () => {
   const thresholds = { '1': { GFP: 20, TRITC: 0 } }
 
   it('lays out the measurements table like if-analysis measurements.csv', () => {
-    const { tables, warnings } = measurementTables(images, kami, thresholds)
+    const { tables, warnings } = measurementTables(images, lab, thresholds)
     const [measurements] = tables
     expect(measurements.columns.map((column) => column.name)).toEqual([
       'sample', 'roi', 'organoid_id', 'channel', 'score', 'patient', 'treatment', 'threshold',
@@ -106,14 +106,14 @@ describe('tables', () => {
     ])
     expect(measurements.rows).toHaveLength(10)
     expect(warnings).toEqual([])
-    expect(measurementTables(images, kami, {}).warnings).toEqual([
+    expect(measurementTables(images, lab, {}).warnings).toEqual([
       'No GFP threshold for patient 1 (scored with 0)',
       'No TRITC threshold for patient 1 (scored with 0)',
     ])
   })
 
   it('summarises like the notebook: per ROI, per sample, and per sample with each ROI counted once', () => {
-    const [, roi, sample, roiWeighted] = measurementTables(images, kami, thresholds).tables
+    const [, roi, sample, roiWeighted] = measurementTables(images, lab, thresholds).tables
     expect(roi.columns.map((column) => column.name)).toEqual([
       'sample', 'roi', 'patient', 'treatment', 'mean_score_GFP', 'mean_score_TRITC', 'n_organoids',
     ])
@@ -136,15 +136,15 @@ describe('thresholds', () => {
   const image = (name: string, patient: string) => ({ name, fields: { patient } })
 
   it('keys images by the threshold scope and lists the project values', () => {
-    expect(thresholdKey(kami, image('A3ROI1', '3'))).toBe('3')
-    expect(thresholdKeys(kami, [image('A3ROI1', '3'), image('B10ROI1', '10'), image('B3ROI2', '3')])).toEqual(['10', '3'])
+    expect(thresholdKey(lab, image('A3ROI1', '3'))).toBe('3')
+    expect(thresholdKeys(lab, [image('A3ROI1', '3'), image('B10ROI1', '10'), image('B3ROI2', '3')])).toEqual(['10', '3'])
   })
 
   it('names scope values for the list of every threshold', () => {
-    expect(thresholdScopeName(kami)).toBe('patient')
-    expect(thresholdKeyLabel(kami, '3')).toBe('3')
-    expect(thresholdKeyLabel(kami, '')).toBe('no patient')
-    const global = { ...kami, measurement: { ...kami.measurement, thresholds: { ...kami.measurement.thresholds, scope: 'global' as const } } }
+    expect(thresholdScopeName(lab)).toBe('patient')
+    expect(thresholdKeyLabel(lab, '3')).toBe('3')
+    expect(thresholdKeyLabel(lab, '')).toBe('no patient')
+    const global = { ...lab, measurement: { ...lab.measurement, thresholds: { ...lab.measurement.thresholds, scope: 'global' as const } } }
     expect(thresholdScopeName(global)).toBeNull()
     expect(thresholdKeyLabel(global, '*')).toBe('every image')
   })

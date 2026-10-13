@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Point } from '../../core/annotations/types'
 import { NO_PROMPTS, type Prompts } from '../../core/segmentation/prompts'
-import { isTyping } from '../commands'
+import { isTyping } from '../lib/commands'
 import { claim, hasAltKey, isSecondaryButton, pointOf, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 
 type Box = [number, number, number, number]

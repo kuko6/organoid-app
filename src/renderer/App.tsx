@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { OpenedProject, SavedTemplates } from '../core/protocol'
-import { callCore, errorText } from './coreClient'
+import { callCore, coreStatus, errorText } from './lib/coreClient'
 import { StartScreen } from './start/StartScreen'
 import { NewProjectWizard } from './wizard/NewProjectWizard'
 import { Workspace, type ReconfigurePatch } from './workspace/Workspace'
@@ -12,6 +12,16 @@ type Screen =
   | { kind: 'reconfiguring'; projectDir: string; patch: ReconfigurePatch }
 
 export function App() {
+  const coreStopped = useSyncExternalStore(coreStatus.subscribe, coreStatus.stopped)
+  return (
+    <>
+      <Screens />
+      {coreStopped && <CoreStopped />}
+    </>
+  )
+}
+
+function Screens() {
   const [screen, setScreen] = useState<Screen>({ kind: 'start' })
   const open = (project: OpenedProject) => setScreen({ kind: 'workspace', project })
   const home = () => setScreen({ kind: 'start' })
@@ -45,6 +55,39 @@ export function App() {
     case 'reconfiguring':
       return <Reconfiguring projectDir={screen.projectDir} patch={screen.patch} onOpened={open} onCancel={home} />
   }
+}
+
+/**
+ * The core process stopped (a crash): nothing can be loaded or saved any
+ * more, and its open projects are gone. A reload starts a new core and goes
+ * back to the projects list. Esc doesn't close this; the app is unusable
+ * until then.
+ */
+function CoreStopped() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={dialog}
+      className="core-stopped"
+      aria-labelledby="core-stopped-title"
+      onCancel={(event) => event.preventDefault()}
+    >
+      <h2 id="core-stopped-title">The app needs to reload</h2>
+      <p>
+        Its background process, which reads images, runs segmentation and saves your work, stopped unexpectedly.
+        Everything saved before that is safe; the latest edits may not have been saved.
+      </p>
+      <div className="row">
+        <span className="spacer" />
+        <button className="primary" autoFocus onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      </div>
+    </dialog>
+  )
 }
 
 /**

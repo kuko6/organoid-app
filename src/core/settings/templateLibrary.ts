@@ -1,6 +1,6 @@
 import { readdir, readFile, unlink } from 'node:fs/promises'
 import path from 'node:path'
-import { writeFileAtomic } from '../project/writeFileAtomic'
+import { writeFileAtomic } from '../io/writeFileAtomic'
 import { loadSettings, type Settings } from './schema'
 import { BUILT_IN_TEMPLATE_NAMES, isBuiltInName, templateFileName, uniqueTemplateName } from './templateNames'
 

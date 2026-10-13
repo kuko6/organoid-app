@@ -222,6 +222,10 @@ to extend, well organised, and commented where the *why* isn't obvious.
 - One concern per module, with one owner for each piece of state. Keep
   components thin: pure logic goes in a sibling `.ts` file with a test
   (e.g. `channelDisplay.ts`, `imageGroups.ts`).
+- A file's name says what it is: `PascalCase.tsx` a component, `useThing.ts`
+  a hook, `camelCase.ts` logic, and `camelCase.test.ts` the tests of that one
+  module. A `.ts` file exporting a class is `PascalCase.ts` (e.g.
+  `viewer/InteractiveDetailView.ts`, a deck.gl subclass).
 - New core functionality is a protocol method (`protocol.ts`) plus a handler
   (`process/handlers.ts`); `coreProcess.ts` stays bootstrap and transport.
 - Share instead of duplicating: e.g. `channelMatcher` serves both grouping
@@ -251,6 +255,7 @@ together. No `deck.gl` meta package: import from `@deck.gl/core` etc.
   `layerFilter` hides layers without their view's tag.
 - React StrictMode stays off (its double mount breaks the single-mount viewer).
 - `VivViewer` hardcodes `getCursor` (crosshair); drive cursors from CSS.
-- Keep one viewer mounted for the app's lifetime; with no image it shows
-  `BLANK_SOURCE` instead of unmounting.
+- Keep one viewer mounted while a project is open: the workspace owns it
+  (a new one per opened project), switching images only swaps its source,
+  and with no image it shows `BLANK_SOURCE` instead of unmounting.
 - Use `useDevicePixels={false}` (Viv's high-level components hardcode `true`).

@@ -1,17 +1,14 @@
+/* Every colour, radius, shadow, size and type style comes from theme/tokens.css,
+   which main.tsx imports first. Chrome uses the themed tokens (surface, text,
+   accent…); the stage and everything floating on it use the float-* ones,
+   which stay dark in every theme. */
+
 :root {
   color-scheme: dark;
-  --bg: #050506;
-  --surface: rgba(20, 20, 21, 0.9);
-  --surface-strong: #111112;
-  --border: rgba(255, 255, 255, 0.12);
-  --text: #f1f1f2;
-  --muted: #929297;
-  --accent-rgb: 142 226 250;
-  --accent: rgb(var(--accent-rgb));
-  --danger: #ff7a7a;
-  /* Floating chrome, from the WSI viewer's minimal surface. */
-  --surface-floating: rgba(17, 17, 18, 0.96);
-  --blur: blur(16px) saturate(115%);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
 }
 
 * {
@@ -25,9 +22,8 @@ body,
   margin: 0;
   overflow: hidden;
   color: var(--text);
-  background: var(--bg);
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 13px;
+  background: var(--window);
+  font: var(--type-body);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -39,43 +35,72 @@ select {
 }
 
 button {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface-strong);
+  padding: 6px var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface);
   cursor: pointer;
+  transition:
+    color 110ms ease,
+    background 110ms ease;
 }
 
 button:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.28);
+  background-image: linear-gradient(var(--hover), var(--hover));
 }
 
 button:disabled {
-  opacity: 0.45;
+  color: var(--text-disabled);
   cursor: default;
+}
+
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button.primary {
   border-color: transparent;
-  background: rgb(var(--accent-rgb) / 0.9);
-  color: #04131a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
+button.primary:disabled {
+  opacity: 0.45;
+}
+
 button.icon {
-  padding: 2px 8px;
+  padding: 2px var(--space-2);
   border: none;
   background: none;
-  color: var(--muted);
+  color: var(--text-muted);
+}
+
+button.icon:hover:not(:disabled) {
+  color: var(--text);
+  background-image: none;
 }
 
 input:not([type='checkbox']):not([type='color']),
 select {
   width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: #0b0b0c;
+  padding: 6px var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+input:not([type='checkbox']):not([type='color']):focus,
+select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
 }
 
 input[type='color'] {
@@ -87,21 +112,21 @@ input[type='color'] {
 }
 
 h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
+  margin: 0 0 var(--space-1);
+  font: var(--type-title);
 }
 
 h2 {
-  font-size: 15px;
+  font: var(--type-heading);
 }
 
 h3 {
-  font-size: 12px;
+  font: var(--type-label);
   font-weight: 600;
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .error {
@@ -109,13 +134,12 @@ h3 {
 }
 
 .mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font: var(--type-numeric);
 }
 
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -123,13 +147,18 @@ h3 {
 .start {
   max-width: 640px;
   margin: 0 auto;
-  padding: 72px 24px;
+  padding: var(--space-8) var(--space-5);
+}
+
+.start h1 {
+  font: var(--type-display);
+  letter-spacing: var(--type-display-tracking);
 }
 
 .start-actions {
   display: flex;
   gap: 10px;
-  margin: 24px 0;
+  margin: var(--space-5) 0;
 }
 
 .recent ul {
@@ -140,14 +169,14 @@ h3 {
 .recent li {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .recent-open {
   display: flex;
   flex: 1;
   justify-content: space-between;
-  padding: 10px 4px;
+  padding: 10px var(--space-1);
   border: none;
   background: none;
   text-align: left;
@@ -161,13 +190,14 @@ h3 {
 }
 
 .wizard-header {
-  padding: 20px 24px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 20px var(--space-5) 0;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
 }
 
 .wizard-steps {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
@@ -178,7 +208,9 @@ h3 {
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: none;
-  color: var(--muted);
+  color: var(--text-muted);
+  font: var(--type-body);
+  font-weight: 500;
 }
 
 .wizard-steps .current button {
@@ -192,16 +224,17 @@ h3 {
 
 .wizard-body {
   overflow: auto;
-  padding: 20px 24px;
+  padding: 20px var(--space-5);
 }
 
 .wizard-footer {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: flex-end;
   align-items: center;
-  padding: 12px 24px;
-  border-top: 1px solid var(--border);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
 }
 
 .wizard-footer .error {
@@ -221,19 +254,22 @@ h3 {
 
 .template-pick {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   width: 100%;
-  padding: 12px 80px 12px 14px;
+  padding: var(--space-3) 80px var(--space-3) 14px;
+  border-color: var(--hairline);
+  border-radius: var(--radius-lg);
   text-align: left;
 }
 
 .template-option.selected .template-pick {
   border-color: var(--accent);
+  background: var(--selected);
 }
 
 .template-actions {
   position: absolute;
-  top: 8px;
+  top: var(--space-2);
   right: 6px;
   display: flex;
 }
@@ -241,10 +277,10 @@ h3 {
 .tag {
   margin-left: 6px;
   padding: 1px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 11px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  font: var(--type-caption);
   font-weight: 500;
 }
 
@@ -256,21 +292,21 @@ h3 {
 
 .save-template label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 16px;
-  margin: 12px 0 16px;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0 var(--space-4);
 }
 
 .form-grid label,
 .form-grid > div,
 .project-step label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .form-grid .wide {
@@ -285,12 +321,15 @@ h3 {
 
 .chip {
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  font: var(--type-label);
 }
 
 .chip.selected {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
+  background: var(--selected);
 }
 
 .summary {
@@ -307,20 +346,19 @@ h3 {
 }
 
 .issue-group.ignored summary {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .issue-group .chip.skip {
-  margin-left: 8px;
-  padding: 0 8px;
-  font-size: 12px;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
 }
 
 .file-rules {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
-  margin-bottom: 16px;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .rule-list {
@@ -330,18 +368,17 @@ h3 {
 }
 
 .rule-list code {
-  padding: 0 4px;
-  border-radius: 4px;
-  background: #0b0b0c;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font: var(--type-numeric);
 }
 
 .rule {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -349,19 +386,21 @@ h3 {
   overflow: auto;
   max-height: 46vh;
   margin-top: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
   padding: 5px 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
   text-align: left;
   white-space: nowrap;
 }
@@ -369,13 +408,13 @@ td {
 th {
   position: sticky;
   top: 0;
-  background: var(--surface-strong);
-  color: var(--muted);
-  font-weight: 500;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font: var(--type-label);
 }
 
 tr.incomplete td {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .channels-step table input {
@@ -391,19 +430,19 @@ tr.incomplete td {
 }
 
 .seen-channels li {
-  margin: 4px 0;
+  margin: var(--space-1) 0;
 }
 
 .seen-channels .add-seen {
-  margin-left: 8px;
-  padding: 1px 8px;
+  margin-left: var(--space-2);
+  padding: 1px var(--space-2);
 }
 
 /* Secondary: channels found in the files are added from their list. */
 .channels-step > .add-empty {
   border-color: transparent;
   background: none;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .project-step {
@@ -414,8 +453,8 @@ tr.incomplete td {
 
 .problems {
   padding: 10px 14px;
-  border: 1px solid rgba(255, 122, 122, 0.4);
-  border-radius: 8px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-lg);
   color: var(--danger);
 }
 
@@ -426,40 +465,43 @@ tr.incomplete td {
 }
 
 .measurement-step h3 {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-1);
 }
 
 .measurement-step h4 {
-  margin: 14px 0 4px;
+  margin: 14px 0 var(--space-1);
+  font: var(--type-body-strong);
 }
 
 .measurement-step p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 
 .choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 /* A radio button or checkbox with a name and a plain description. */
 .choice {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-start;
   padding: 6px 0;
   cursor: pointer;
 }
 
 .choices .choice {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .choices .choice.selected {
   border-color: var(--accent);
+  background: var(--selected);
 }
 
 .choice input {
@@ -474,7 +516,7 @@ tr.incomplete td {
 .metric-groups {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 24px;
+  gap: 0 var(--space-5);
 }
 
 .metric-group h4 {
@@ -500,7 +542,7 @@ tr.incomplete td {
 }
 
 .export-preview {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   white-space: normal;
 }
 
@@ -509,7 +551,7 @@ tr.incomplete td {
   grid-template-columns: 200px minmax(0, 1fr) 190px auto;
   gap: 10px;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 /* An open project's measurement and export settings, over the workspace. */
@@ -518,11 +560,11 @@ tr.incomplete td {
   width: min(980px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
   color: var(--text);
-  background: var(--surface-strong);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-dialog);
 }
 
 /* Only once open: a display on the element itself would show a closed <dialog>. */
@@ -530,30 +572,31 @@ tr.incomplete td {
   display: grid;
 }
 
-.settings-dialog::backdrop {
+/* The design system has no scrim token; this one only dims what's behind a dialog. */
+.settings-dialog::backdrop,
+.core-stopped::backdrop {
   background: rgba(0, 0, 0, 0.55);
 }
 
 .settings-dialog > header {
   padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .settings-dialog h2 {
   margin: 0;
-  font-size: 15px;
 }
 
 .settings-body {
   overflow: auto;
-  padding: 16px 20px;
+  padding: var(--space-4) 20px;
 }
 
 .settings-dialog > footer {
   display: grid;
-  gap: 8px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
+  gap: var(--space-2);
+  padding: var(--space-3) 20px;
+  border-top: 1px solid var(--hairline);
 }
 
 .settings-dialog .wizard-steps {
@@ -573,20 +616,15 @@ tr.incomplete td {
 .core-stopped {
   width: min(460px, calc(100vw - 48px));
   padding: 18px 20px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
   color: var(--text);
-  background: var(--surface-strong);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-}
-
-.core-stopped::backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-dialog);
 }
 
 .core-stopped h2 {
-  margin: 0 0 8px;
-  font-size: 15px;
+  margin: 0 0 var(--space-2);
 }
 
 .core-stopped p {
@@ -597,7 +635,7 @@ tr.incomplete td {
 .reloading {
   display: grid;
   place-content: center;
-  gap: 12px;
+  gap: var(--space-3);
   height: 100%;
 }
 
@@ -609,7 +647,7 @@ tr.incomplete td {
 /* Workspace */
 .workspace {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: var(--rail-width) 1fr;
   grid-template-rows: auto 1fr;
   height: 100%;
 }
@@ -617,10 +655,11 @@ tr.incomplete td {
 .topbar {
   display: flex;
   grid-column: 1 / -1;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
 }
 
 .spacer {
@@ -629,14 +668,15 @@ tr.incomplete td {
 
 .rail {
   overflow: auto;
-  padding: 10px 8px;
-  border-right: 1px solid var(--border);
+  padding: 10px var(--space-2);
+  border-right: 1px solid var(--hairline);
+  background: var(--surface);
 }
 
 .rail h3 {
   display: flex;
   justify-content: space-between;
-  margin: 12px 6px 4px;
+  margin: var(--space-3) 6px var(--space-1);
 }
 
 .rail ul {
@@ -648,7 +688,11 @@ tr.incomplete td {
 .rail-item {
   display: flex;
   align-items: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.rail-item:hover {
+  background: var(--hover);
 }
 
 .rail-item button {
@@ -656,36 +700,41 @@ tr.incomplete td {
   background: none;
 }
 
+/* The row has the hover, not the buttons in it. */
+.rail-item button:hover:not(:disabled) {
+  background-image: none;
+}
+
 .rail-status {
-  padding: 4px 6px 4px 8px;
-  color: var(--accent);
+  padding: var(--space-1) 6px var(--space-1) var(--space-2);
+  color: var(--accent-text);
 }
 
 .rail-name {
   display: flex;
   flex: 1;
-  gap: 8px;
-  padding: 4px 8px 4px 2px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) 2px;
   text-align: left;
 }
 
 .rail-item.selected {
-  background: rgb(var(--accent-rgb) / 0.14);
+  background: var(--selected);
 }
 
 .rail-item.incomplete .rail-name {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .rail-item .count {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .image-fields {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .image-fields strong {
@@ -697,7 +746,8 @@ tr.incomplete td {
 .stage {
   position: relative;
   overflow: hidden;
-  background: #000;
+  color: var(--float-text);
+  background: var(--stage);
 }
 
 .image-viewer {
@@ -740,16 +790,112 @@ tr.incomplete td {
   cursor: grabbing !important;
 }
 
+/* Everything floating on the stage: the same dark glass in every theme. The
+   settings dialog also renders inside .stage, so these list the floating
+   pieces rather than scoping by .stage. */
+.dock,
+.dock-popover,
+.floating-panel,
+.side-popover,
+.stage-message {
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-lg);
+  color: var(--float-text);
+  background: var(--float-surface);
+  box-shadow: var(--shadow-float);
+  /* The design system's floating blur; it has no token. */
+  backdrop-filter: blur(16px) saturate(115%);
+  color-scheme: dark;
+  animation: float-rise 120ms ease-out;
+}
+
+/* Controls inside them. :where() keeps these as weak as the chrome defaults
+   above, so the dock's and panels' own rules below still win. */
+:where(.dock, .dock-popover, .floating-panel, .side-popover, .stage-message) .muted {
+  color: var(--float-muted);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) button {
+  border-color: var(--float-control);
+  color: var(--float-text);
+  background: transparent;
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) button:hover:not(:disabled) {
+  background: var(--float-hover);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) button:disabled {
+  color: var(--float-muted);
+  opacity: 0.4;
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) button.icon {
+  color: var(--float-muted);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) button.icon:hover:not(:disabled) {
+  color: var(--float-text);
+  background: none;
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) :is(button, summary):focus-visible {
+  outline-color: var(--float-accent);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) .chip.selected {
+  border-color: var(--float-accent);
+  color: var(--float-accent);
+  background: var(--float-accent-soft);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) :is(input:not([type='checkbox']):not([type='color']), select) {
+  border-color: var(--float-control);
+  color: var(--float-text);
+  background: var(--stage);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) :is(input, select):focus {
+  outline-color: var(--float-accent);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--float-accent);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) :is(th, td) {
+  border-color: var(--float-hairline);
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) th {
+  color: var(--float-muted);
+}
+
+@keyframes float-rise {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
 .stage-message {
   position: absolute;
-  top: 12px;
+  top: var(--space-3);
   left: 50%;
   margin: 0;
-  padding: 6px 12px;
-  border-radius: 7px;
-  background: var(--surface);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-md);
   transform: translateX(-50%);
   pointer-events: none;
+  animation: none;
+}
+
+.stage-message.muted {
+  color: var(--float-muted);
+}
+
+.stage-message.error {
+  color: var(--danger);
 }
 
 /* Dock: copied from the WSI viewer's minimal annotation toolbar. */
@@ -762,51 +908,42 @@ tr.incomplete td {
   align-items: center;
   gap: 2px;
   max-width: calc(100% - 16px);
-  padding: 4px;
+  padding: var(--space-1);
   transform: translateX(-50%);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  color: var(--text);
-  background: var(--surface-floating);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
-  backdrop-filter: var(--blur);
-  animation: dock-rise 120ms ease-out;
 }
 
 .dock-button {
   display: flex;
-  height: 34px;
+  height: var(--dock-button);
   flex: none;
   align-items: center;
   gap: 7px;
   padding: 0 10px;
   border: 0;
-  border-radius: 5px;
-  color: #c7c7ca;
+  border-radius: var(--radius-sm);
+  color: var(--float-muted);
   background: transparent;
-  /* The WSI viewer's 0.72rem on its 16px root; this app's root is 13px. */
-  font-size: 11.5px;
+  font: var(--type-label);
   white-space: nowrap;
-  transition: color 110ms ease, background 110ms ease;
 }
 
 .dock-button:hover:not(:disabled) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.055);
+  color: var(--float-text);
+  background: var(--float-hover);
 }
 
 .dock-button.selected {
-  color: var(--accent);
-  background: rgb(var(--accent-rgb) / 0.07);
+  color: var(--float-accent);
+  background: var(--float-accent-soft);
 }
 
 .dock-button:disabled {
-  color: #69696e;
-  opacity: 1;
+  color: var(--float-muted);
+  opacity: 0.4;
 }
 
 .dock-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--float-accent);
   outline-offset: -2px;
 }
 
@@ -815,7 +952,7 @@ tr.incomplete td {
   height: 20px;
   flex: none;
   margin: 0 3px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--float-hairline);
 }
 
 /* A dock group whose menu opens above the dock, centred on the group. */
@@ -830,13 +967,8 @@ tr.incomplete td {
   bottom: calc(100% + 14px);
   left: 50%;
   transform: translateX(-50%);
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-floating);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
-  backdrop-filter: var(--blur);
-  animation: dock-rise 100ms ease-out;
+  padding: var(--space-1);
+  box-shadow: var(--shadow-menu), var(--shadow-float);
 }
 
 .dock-menu {
@@ -850,25 +982,7 @@ tr.incomplete td {
 }
 
 .dock-menu .dock-button[aria-checked='true'] {
-  color: var(--text);
-}
-
-/* Panels floating over the image, in the dock's style. */
-.floating-panel {
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  color: var(--text);
-  background: var(--surface-floating);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
-  backdrop-filter: var(--blur);
-  animation: dock-rise 120ms ease-out;
-}
-
-@keyframes dock-rise {
-  from {
-    opacity: 0;
-    translate: 0 4px;
-  }
+  color: var(--float-text);
 }
 
 /* Channels on the right edge, vertically centred; the editor opens to their left. */
@@ -876,12 +990,12 @@ tr.incomplete td {
   position: absolute;
   z-index: 10;
   top: 50%;
-  right: 12px;
+  right: var(--space-3);
   transform: translateY(-50%);
   display: grid;
   gap: 2px;
   min-width: 150px;
-  padding: 4px;
+  padding: var(--space-1);
 }
 
 .channel-row {
@@ -898,7 +1012,7 @@ tr.incomplete td {
 }
 
 .channel-row.hidden .channel-toggle {
-  color: #69696e;
+  color: var(--float-muted);
 }
 
 .channel-row.hidden .swatch {
@@ -913,17 +1027,23 @@ tr.incomplete td {
   width: 10px;
   height: 10px;
   flex: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
 }
 
 kbd {
   min-width: 18px;
-  padding: 1px 4px;
-  border: 1px solid var(--border);
+  padding: 1px var(--space-1);
+  border: 1px solid var(--border-control);
   border-radius: 4px;
-  color: var(--muted);
-  font: 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-muted);
+  font: var(--type-key);
   text-align: center;
+}
+
+:where(.dock, .dock-popover, .floating-panel, .side-popover) kbd {
+  border-color: var(--float-control);
+  color: var(--float-muted);
+  font-size: 10px;
 }
 
 .side-popover {
@@ -931,24 +1051,18 @@ kbd {
   top: 0;
   right: calc(100% + 10px);
   padding: 10px;
-  /* The dock's scale, not the app's 13px base used by the start screen. */
-  font-size: 11.5px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-floating);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
-  backdrop-filter: var(--blur);
-  animation: dock-rise 100ms ease-out;
+  font: var(--type-label);
+  font-weight: 400;
+  box-shadow: var(--shadow-menu), var(--shadow-float);
 }
 
 .side-popover input:not([type='checkbox']):not([type='color']) {
-  padding: 4px 6px;
-  border-radius: 5px;
+  padding: var(--space-1) 6px;
 }
 
 .side-popover button:not(.icon) {
-  padding: 4px 9px;
-  border-radius: 5px;
+  padding: var(--space-1) 9px;
+  border-radius: var(--radius-sm);
 }
 
 .side-popover button.icon {
@@ -963,7 +1077,7 @@ kbd {
 
 .channel-editor {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   width: 210px;
 }
 
@@ -986,17 +1100,18 @@ kbd {
 .measurement-panel {
   position: absolute;
   z-index: 10;
-  top: 12px;
-  left: 12px;
+  top: var(--space-3);
+  left: var(--space-3);
   display: grid;
   /* minmax(0, …): wide content (a long table) scrolls inside its section instead of widening the panel. */
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  width: 280px;
+  width: var(--panel-width);
   max-height: calc(100% - 80px);
   overflow: auto;
   padding: 10px;
-  font-size: 11.5px;
+  font: var(--type-label);
+  font-weight: 400;
 }
 
 .measurement-panel h3,
@@ -1014,30 +1129,29 @@ kbd {
 }
 
 .measurement-panel button.icon.selected {
-  color: var(--accent);
+  color: var(--float-accent);
 }
 
 .measurement-panel input {
   padding: 3px 6px;
-  border-radius: 5px;
   font-variant-numeric: tabular-nums;
 }
 
 .measurement-panel th,
 .measurement-panel td {
   padding: 3px 6px;
-  font-variant-numeric: tabular-nums;
 }
 
 .measurement-panel th {
   background: none;
+  font: inherit;
 }
 
 .threshold-channels .chip {
   display: flex;
   gap: 5px;
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px var(--space-2);
 }
 
 .threshold-histogram {
@@ -1048,15 +1162,15 @@ kbd {
 
 .threshold-plot {
   height: 90px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--stage);
   cursor: ew-resize;
   touch-action: none;
 }
 
 .threshold-plot:focus-visible {
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--float-accent);
 }
 
 .threshold-plot svg {
@@ -1066,7 +1180,7 @@ kbd {
 }
 
 .threshold-plot .image-values {
-  fill: var(--muted);
+  fill: var(--float-muted);
   opacity: 0.55;
 }
 
@@ -1081,7 +1195,7 @@ kbd {
 }
 
 .threshold-plot .suggested {
-  stroke: var(--text);
+  stroke: var(--float-text);
   stroke-width: 1;
   stroke-dasharray: 3 3;
   vector-effect: non-scaling-stroke;
@@ -1093,7 +1207,7 @@ kbd {
 }
 
 .threshold-axis {
-  font-size: 10.5px;
+  font: var(--type-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1113,22 +1227,22 @@ kbd {
   top: calc(100% + 4px);
   right: 0;
   left: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-strong);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  padding: 6px var(--space-2);
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--float-surface);
+  box-shadow: var(--shadow-menu);
   line-height: 1.4;
   pointer-events: none;
 }
 
 .threshold-auto .chip {
-  padding: 1px 8px;
+  padding: 1px var(--space-2);
 }
 
 /* The numbers stand out of the muted sentence. */
 .threshold-share strong {
-  color: var(--text);
+  color: var(--float-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1142,12 +1256,12 @@ kbd {
 }
 
 .threshold-controls button:not(.icon) {
-  padding: 2px 8px;
+  padding: 2px var(--space-2);
 }
 
 .threshold-controls button.selected {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--float-accent);
+  color: var(--float-accent);
 }
 
 .score-section h3 select {
@@ -1158,11 +1272,11 @@ kbd {
 
 /* Every scope value's cutoffs, folded under the histogram. */
 .threshold-all {
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 .threshold-all summary {
-  gap: 4px;
+  gap: var(--space-1);
   cursor: pointer;
   list-style: none;
 }
@@ -1182,7 +1296,7 @@ kbd {
 .threshold-all-scroll {
   overflow: auto;
   max-height: 30vh;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .threshold-all table {
@@ -1195,7 +1309,7 @@ kbd {
 }
 
 .threshold-all th.scope-name {
-  color: var(--muted);
+  color: var(--float-muted);
   text-transform: capitalize;
 }
 
@@ -1209,11 +1323,11 @@ kbd {
 }
 
 .threshold-all td.missing input {
-  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  border-style: dashed;
 }
 
 .threshold-all tr.current td:first-child {
-  color: var(--accent);
+  color: var(--float-accent);
   font-weight: 600;
 }
 
@@ -1227,21 +1341,21 @@ kbd {
 }
 
 .score-section tbody tr:hover td {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--float-hover);
 }
 
 .score-section tbody tr.selected td {
-  background: rgb(var(--accent-rgb) / 0.14);
+  background: var(--float-accent-soft);
 }
 
 .score-section tfoot td {
   border-bottom: none;
-  color: var(--muted);
+  color: var(--float-muted);
 }
 
 .topbar button.selected {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1252,7 +1366,7 @@ kbd {
     animation: none;
   }
 
-  .dock-button,
+  button,
   .threshold-all .caret {
     transition: none;
   }

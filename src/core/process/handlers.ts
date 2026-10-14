@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { z } from 'zod'
 import { roundPoint } from '../annotations/geojson'
 import { AnnotationObjectSchema, PointSchema } from '../annotations/types'
@@ -74,6 +75,7 @@ export function createHandlers(deps: {
     if (opened.dataRoot) access.grant(opened.dataRoot)
     await recents.touch({
       projectDir: opened.projectDir,
+      dataRoot: opened.dataRoot ?? undefined,
       name: opened.file.name,
       openedAt: new Date().toISOString(),
       done: Object.keys(opened.file.statuses).length,
@@ -145,7 +147,7 @@ export function createHandlers(deps: {
       return exportProject({ projects, measurements }, projectDir, await access.resolve(parent), ids)
     },
     async listRecent() {
-      return recents.list()
+      return { home: homedir(), projects: await recents.list() }
     },
     async forgetRecent({ projectDir }) {
       await recents.remove(projectDir)

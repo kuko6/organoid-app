@@ -93,6 +93,14 @@ button.small {
   font: var(--type-label);
 }
 
+button.large {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: var(--control-lg);
+  padding: 0 var(--space-4);
+}
+
 button.icon-only {
   width: var(--control-md);
   padding: 0;
@@ -170,56 +178,123 @@ h3 {
   align-items: center;
 }
 
-/* Start screen */
+/* Start screen (design system: ProjectList) */
 .start {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: var(--space-8) var(--space-5);
+  position: relative;
+  height: 100%;
+  overflow: auto;
 }
 
-.start-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.start h1 {
-  margin: 0;
-  font: var(--type-display);
-  letter-spacing: var(--type-display-tracking);
-}
-
-.start-header button {
+.start-settings {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
   display: grid;
   height: var(--control-md);
   place-items: center;
 }
 
-.start-actions {
-  display: flex;
-  gap: 10px;
-  margin: var(--space-5) 0;
+.start-column {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-5) var(--space-8);
 }
 
-.recent ul {
+.start h1 {
+  margin: 0 0 var(--space-1);
+  font: var(--type-display);
+  letter-spacing: var(--type-display-tracking);
+}
+
+.start-tagline {
+  margin: 0 0 var(--space-5);
+}
+
+.start-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.recent h2 {
+  margin: 0 0 var(--space-2);
+}
+
+.projects {
+  display: grid;
+  gap: 2px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.recent li {
-  display: flex;
+/* The row is the open button plus a remove button that shows on hover. */
+.project {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  border-bottom: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
 }
 
-.recent-open {
-  display: flex;
-  flex: 1;
-  justify-content: space-between;
-  padding: 10px var(--space-1);
+.project:hover,
+.project:focus-within {
+  background: var(--surface-raised);
+}
+
+.project-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: var(--space-4);
+  align-items: center;
+  padding: 10px 12px;
   border: none;
   background: none;
   text-align: left;
+}
+
+.project-open:hover:not(:disabled) {
+  background-image: none;
+}
+
+.project-text {
+  display: grid;
+  min-width: 0;
+}
+
+.project-name {
+  font: var(--type-body-strong);
+}
+
+.project-path {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--type-numeric);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-progress {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+  text-align: right;
+}
+
+.project-forget {
+  display: grid;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-right: var(--space-2);
+  padding: 0;
+  place-items: center;
+  visibility: hidden;
+}
+
+.project:hover .project-forget,
+.project:focus-within .project-forget {
+  visibility: visible;
 }
 
 /* Wizard */

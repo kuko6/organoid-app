@@ -6,6 +6,8 @@ const MAX_RECENTS = 20
 
 const RecentSchema = z.object({
   projectDir: z.string(),
+  /** The image folder, which people know their projects by; older entries lack it. */
+  dataRoot: z.string().optional(),
   name: z.string(),
   openedAt: z.string(),
   done: z.number().int().nonnegative(),

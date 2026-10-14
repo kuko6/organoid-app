@@ -81,7 +81,8 @@ export type CoreMethods = {
     params: { projectDir: string; parent: string; imageIds: string[] | null }
     result: ProjectExport
   }
-  listRecent: { params: Record<string, never>; result: RecentProject[] }
+  /** `home` lets the start screen write paths below it as ~/… */
+  listRecent: { params: Record<string, never>; result: { home: string; projects: RecentProject[] } }
   forgetRecent: { params: { projectDir: string }; result: null }
   /** The user's saved templates (the built-in ones ship with the renderer). */
   listTemplates: { params: Record<string, never>; result: SavedTemplates }

@@ -19,7 +19,7 @@ import type { ProjectFile } from '../../core/project/projectFile'
 import type { ProjectPatch } from '../../core/protocol'
 import { measuredChannels } from '../../core/settings/channelRules'
 import type { ChannelView } from '../workspace/channelDisplay'
-import type { ThresholdChannel, ThresholdEditor } from './MeasurementPanel'
+import type { ThresholdChannel, ThresholdEditor } from './ThresholdPanel'
 import { highlightColor } from './thresholdHighlight'
 import { mergeValues, planeValues } from './valueHistogram'
 import type { Metric } from '../../core/settings/schema'
@@ -70,10 +70,11 @@ export function useMeasurementPanel(args: {
     enabled: open,
   })
 
-  const cutoffs = useMemo(
+  // Undefined where the open image's scope value has no threshold yet: scores show "–" there.
+  const cutoffs = useMemo<Record<string, number | undefined>>(
     () =>
       grouped
-        ? Object.fromEntries(measuredChannels(settings).map((channel) => [channel, cutoff(settings, thresholds, grouped, channel) ?? 0]))
+        ? Object.fromEntries(measuredChannels(settings).map((channel) => [channel, cutoff(settings, thresholds, grouped, channel)]))
         : {},
     [settings, thresholds, grouped],
   )
@@ -163,19 +164,28 @@ export function useMeasurementPanel(args: {
     /** The open image's scope value in words ("patient 5"), for the Thresholds toggle. */
     scopeDescription: key !== null ? describeThresholdKey(settings, key) : null,
     open,
-    close: () => {
-      setThresholdsOpen(false)
-      setMeasurementsOpen(false)
-    },
-    panel: {
-      thresholds: thresholdsOpen ? editor : null,
-      scores: measurementsOpen ? scores : null,
-      metrics: scoreMetrics(settings),
-      onMetricChange: setMetric,
-      selectedObject,
-      onSelectObject,
-      error,
-    },
+    /** The Thresholds panel's editor while it is open (null until the image's values are ready). */
+    thresholds: thresholdsOpen ? editor : null,
+    /** The Measurements panel while it is open. */
+    measurements: measurementsOpen
+      ? {
+          imageName: grouped?.name ?? null,
+          scores,
+          metrics: scoreMetrics(settings),
+          onMetricChange: setMetric,
+          selectedObject,
+          onSelectObject,
+          error,
+          scopeDescription: key !== null ? describeThresholdKey(settings, key) : null,
+          // "Set threshold…": the Thresholds panel, on that channel.
+          onSetThreshold: (channel: string) => {
+            setChannel(channel)
+            setThresholdsOpen(true)
+          },
+        }
+      : null,
+    /** Why the open image couldn't be measured; both panels say so. */
+    measurementError: error,
     layers,
   }
 }

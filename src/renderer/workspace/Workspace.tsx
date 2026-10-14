@@ -18,8 +18,9 @@ import { stageHint, type DockSituation, type HintPart } from './dockState'
 import { StageHint } from './StageHint'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
-import { openPanelsTitle } from './panelToggles'
-import { MeasurementPanel } from '../measurement/MeasurementPanel'
+import { MeasurementsPanel } from '../measurement/MeasurementsPanel'
+import { ThresholdPanel } from '../measurement/ThresholdPanel'
+import { useObjectLabelLayer } from '../annotations/useObjectLabelLayer'
 import { ProjectSettingsDialog } from '../settings/ProjectSettingsDialog'
 import { useMeasurementPanel } from '../measurement/useMeasurementPanel'
 import { useProjectExport } from './useProjectExport'
@@ -172,9 +173,15 @@ export function Workspace(props: {
     selectedObject: tools.selectedId,
     onSelectObject: tools.select,
   })
-  // The threshold highlight sits under the annotation layers.
+  // Object numbers show with the Measurements panel, numbered like its rows.
+  const labelLayers = useObjectLabelLayer(
+    ready?.state?.objects ?? null,
+    tools.selectedId,
+    measurements.toggles.measurements.open,
+  )
+  // The threshold highlight sits under the annotation layers, the numbers over them.
   const overlay = annotationDocument
-    ? { ...tools.overlay, layers: [...measurements.layers, ...tools.overlay.layers] }
+    ? { ...tools.overlay, layers: [...measurements.layers, ...tools.overlay.layers, ...labelLayers] }
     : undefined
 
   const setImageDone = (name: string, done: boolean) =>
@@ -274,14 +281,19 @@ export function Workspace(props: {
           hint={image ? stageHint(dockSituation) : null}
         />
         {image && measurements.open && (
-          <MeasurementPanel
-            {...measurements.panel}
-            title={openPanelsTitle({
-              thresholds: measurements.toggles.thresholds.open,
-              measurements: measurements.toggles.measurements.open,
-            })}
-            onClose={measurements.close}
-          />
+          // Thresholds above Measurements, in one column at the top left.
+          <div className="stage-panels">
+            {measurements.thresholds && (
+              <ThresholdPanel
+                editor={measurements.thresholds}
+                error={measurements.measurementError}
+                onClose={measurements.toggles.thresholds.toggle}
+              />
+            )}
+            {measurements.measurements && (
+              <MeasurementsPanel {...measurements.measurements} onClose={measurements.toggles.measurements.toggle} />
+            )}
+          </div>
         )}
         {settingsOpen && (
           <ProjectSettingsDialog

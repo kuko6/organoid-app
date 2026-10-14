@@ -1660,68 +1660,84 @@ button.text-button[aria-pressed='true'] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Thresholds and scores, top left of the image (the channels hold the right edge). */
-.measurement-panel {
+/* Thresholds and Measurements: one column at the top left of the image (the
+   channels hold the right edge), Thresholds above. Each panel scrolls inside
+   itself when the column runs out of height above the dock. */
+.stage-panels {
   position: absolute;
   z-index: 10;
   top: var(--space-3);
   left: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100% - 88px);
+}
+
+.stage-panel {
   display: grid;
-  /* minmax(0, …): wide content (a long table) scrolls inside its section instead of widening the panel. */
+  flex: 0 1 auto;
+  /* minmax(0, …): a wide table scrolls inside its frame instead of widening the panel. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--space-3);
   width: var(--panel-width);
-  max-height: calc(100% - 80px);
+  min-height: 0;
   overflow: auto;
-  padding: 10px;
+  padding: var(--space-3);
   font: var(--type-label);
   font-weight: 400;
 }
 
-.measurement-panel h3,
-.measurement-panel p {
+.stage-panel p {
   margin: 0;
 }
 
-.measurement-panel h3 {
-  margin-bottom: 6px;
-}
-
-.measurement-panel button.icon {
+.panel-title {
   display: flex;
-  padding: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: var(--type-body-strong);
 }
 
-.measurement-panel button.icon.selected {
-  color: var(--float-accent);
+.panel-sub {
+  color: var(--float-muted);
+  font-weight: 400;
 }
 
-.measurement-panel input {
-  padding: 3px 6px;
+.stage-panel button.icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+}
+
+.stage-panel input {
   font-variant-numeric: tabular-nums;
 }
 
-.measurement-panel th,
-.measurement-panel td {
-  padding: 3px 6px;
-}
-
-.measurement-panel th {
-  background: none;
-  font: inherit;
-}
-
+/* Channel chips carry their cutoff, muted unless the chip is the one shown. */
 .threshold-channels .chip {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
-  padding: 2px var(--space-2);
+  height: var(--control-sm);
+  padding: 0 10px;
+}
+
+.chip-value {
+  color: var(--float-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.selected .chip-value {
+  color: inherit;
 }
 
 .threshold-histogram {
   display: grid;
-  gap: 3px;
-  margin-top: 6px;
+  gap: 6px;
 }
 
 .threshold-plot {
@@ -1734,7 +1750,8 @@ button.text-button[aria-pressed='true'] {
 }
 
 .threshold-plot:focus-visible {
-  outline: 1px solid var(--float-accent);
+  outline: 2px solid var(--float-accent);
+  outline-offset: 2px;
 }
 
 .threshold-plot svg {
@@ -1771,6 +1788,7 @@ button.text-button[aria-pressed='true'] {
 }
 
 .threshold-axis {
+  margin-top: -2px;
   font: var(--type-caption);
   font-variant-numeric: tabular-nums;
 }
@@ -1781,7 +1799,12 @@ button.text-button[aria-pressed='true'] {
 
 .threshold-auto .row {
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
+}
+
+.threshold-auto .chip {
+  height: var(--control-sm);
+  padding: 0 10px;
 }
 
 /* Over the content below, so pointing at a button doesn't shift the panel. */
@@ -1800,121 +1823,168 @@ button.text-button[aria-pressed='true'] {
   pointer-events: none;
 }
 
-.threshold-auto .chip {
-  padding: 1px var(--space-2);
-}
-
 /* The numbers stand out of the muted sentence. */
 .threshold-share strong {
   color: var(--float-text);
   font-variant-numeric: tabular-nums;
 }
 
-.threshold-controls {
+/* The cutoff: the channel's field beside the histogram's toggles. */
+.cutoff {
+  display: flex;
+  align-items: center;
   gap: 6px;
-  margin-top: 6px;
 }
 
-.threshold-controls label input {
+.cutoff-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+/* The same size as the fields in All thresholds. */
+.cutoff-field input:not([type='checkbox']) {
   width: 64px;
+  height: 26px;
+  padding: 0 6px;
 }
 
-.threshold-controls button:not(.icon) {
-  padding: 2px var(--space-2);
+.cutoff .chip {
+  display: grid;
+  height: var(--control-md);
+  place-items: center;
 }
 
-.threshold-controls button.selected {
-  border-color: var(--float-accent);
-  color: var(--float-accent);
-}
-
-.score-section h3 select {
-  width: auto;
-  padding: 2px 6px;
-  font-weight: 400;
-}
-
-/* Every scope value's cutoffs, folded under the histogram. */
-.threshold-all {
-  margin-top: var(--space-2);
-}
-
-.threshold-all summary {
+.disclosure > summary {
+  display: flex;
+  align-items: center;
   gap: var(--space-1);
-  cursor: pointer;
+  font-weight: 600;
   list-style: none;
+  cursor: pointer;
 }
 
-.threshold-all summary::-webkit-details-marker {
+.disclosure > summary::-webkit-details-marker {
   display: none;
 }
 
-.threshold-all .caret {
+.disclosure .caret {
   transition: transform 120ms ease;
 }
 
-.threshold-all[open] .caret {
+.disclosure[open] .caret {
   transform: rotate(90deg);
 }
 
-.threshold-all-scroll {
-  overflow: auto;
-  max-height: 30vh;
-  margin-top: var(--space-1);
+.disclosure-note {
+  margin-left: auto;
+  color: var(--warning);
+  font-weight: 400;
 }
 
-.threshold-all table {
+.disclosure > .table-wrap {
+  margin-top: var(--space-2);
+}
+
+/* Tables on the stage: framed, compact, numbers right-aligned in tabular figures. */
+.stage-panel .table-wrap {
+  overflow: auto;
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-lg);
+}
+
+.stage-panel table {
   width: 100%;
 }
 
-.threshold-all th {
-  font-weight: 500;
-  text-align: left;
+.stage-panel th,
+.stage-panel td {
+  height: 24px;
+  padding: 0 6px;
 }
 
-.threshold-all th.scope-name {
+.stage-panel th {
+  background: var(--float-surface);
+  font: inherit;
+}
+
+.stage-panel tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.stage-panel .num {
+  text-align: right;
+}
+
+.stage-panel .swatch {
+  display: inline-block;
+  margin-right: var(--space-1);
+}
+
+.score-table {
+  max-height: 40vh;
+}
+
+.score-table tbody tr {
+  cursor: pointer;
+}
+
+.score-table tbody tr:hover td {
+  background: var(--float-hover);
+}
+
+.score-table tbody tr.selected td {
+  background: var(--float-accent-soft);
+}
+
+.score-table tfoot td {
+  border-top: 1px solid var(--float-hairline);
+  border-bottom: 0;
+  color: var(--float-muted);
+}
+
+.score-table td.missing {
+  color: var(--float-muted);
+}
+
+.threshold-table {
+  max-height: 30vh;
+}
+
+.threshold-table th.scope-name {
   color: var(--float-muted);
   text-transform: capitalize;
 }
 
-.threshold-all th .row {
-  gap: 5px;
+.threshold-table td {
+  height: 34px;
 }
 
 /* Inputs default to width: 100%, which lets an auto-sized table column grow. */
-.threshold-all td input {
-  width: 56px;
+.threshold-table td input:not([type='checkbox']) {
+  width: 64px;
+  height: 26px;
+  padding: 0 6px;
 }
 
-.threshold-all td.missing input {
+.threshold-table td.missing input {
   border-style: dashed;
 }
 
-.threshold-all tr.current td:first-child {
+.threshold-table tr.current td:first-child {
   color: var(--float-accent);
   font-weight: 600;
 }
 
-.score-scroll {
-  overflow: auto;
-  max-height: 40vh;
+.metric-choice select {
+  width: auto;
+  padding: 2px 6px;
 }
 
-.score-section tbody tr {
-  cursor: pointer;
-}
-
-.score-section tbody tr:hover td {
-  background: var(--float-hover);
-}
-
-.score-section tbody tr.selected td {
-  background: var(--float-accent-soft);
-}
-
-.score-section tfoot td {
-  border-bottom: none;
-  color: var(--float-muted);
+.missing-note .text-button {
+  margin-left: -6px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1927,7 +1997,7 @@ button.text-button[aria-pressed='true'] {
   }
 
   button,
-  .threshold-all .caret {
+  .disclosure .caret {
     transition: none;
   }
 }

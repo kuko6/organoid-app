@@ -13,9 +13,3 @@ export function panelToggleTitle(panel: StagePanel, open: boolean, key: string, 
   }
   return `${open ? 'Hide' : 'Show'} this image's measurements (${key})`
 }
-
-/** The shared panel's title for the panels that are open (one panel until they are split). */
-export function openPanelsTitle(open: Record<StagePanel, boolean>): string {
-  if (open.thresholds && open.measurements) return 'Thresholds and measurements'
-  return open.thresholds ? 'Thresholds' : 'Measurements'
-}

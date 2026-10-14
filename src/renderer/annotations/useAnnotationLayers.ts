@@ -29,7 +29,8 @@ const PROMPT_BOX: Rgba = [142, 226, 250, 255]
 /** Overlays always draw on top of the image and never occlude each other. */
 const OVERLAY_PARAMETERS = { depthCompare: 'always' as const, depthWriteEnabled: false }
 
-const COMMON = {
+/** Shared by every overlay layer: image pixel coordinates, drawn over the image. */
+export const OVERLAY_LAYER_PROPS = {
   coordinateSystem: COORDINATE_SYSTEM.CARTESIAN,
   parameters: OVERLAY_PARAMETERS,
 }
@@ -106,7 +107,7 @@ export function useAnnotationLayers(args: {
     }))
     const layers: Layer[] = [
       new PathLayer<Path>({
-        ...COMMON,
+        ...OVERLAY_LAYER_PROPS,
         id: overlayLayerId('annotation-outlines'),
         data: paths,
         getPath: (datum) => datum.path,
@@ -118,7 +119,7 @@ export function useAnnotationLayers(args: {
     if (draft) {
       layers.push(
         new PathLayer<Path, PathStyleExtensionProps<Path>>({
-          ...COMMON,
+          ...OVERLAY_LAYER_PROPS,
           id: overlayLayerId('annotation-draft'),
           data: [{ path: closed(draft.points), color: DRAFT }],
           getPath: (datum) => datum.path,
@@ -140,7 +141,7 @@ export function useAnnotationLayers(args: {
     const path = tool === 'polygon' && hover ? [...points, hover] : points
     const layers: Layer[] = [
       new PathLayer<{ path: Point[] }>({
-        ...COMMON,
+        ...OVERLAY_LAYER_PROPS,
         id: overlayLayerId('annotation-drawing'),
         data: [{ path }],
         getPath: (datum) => datum.path,
@@ -152,7 +153,7 @@ export function useAnnotationLayers(args: {
     if (tool === 'polygon') {
       layers.push(
         new ScatterplotLayer<{ index: number; position: Point }>({
-          ...COMMON,
+          ...OVERLAY_LAYER_PROPS,
           id: overlayLayerId('annotation-polygon-points'),
           data: points.map((position, index) => ({ index, position })),
           pickable: true,
@@ -179,7 +180,7 @@ export function useAnnotationLayers(args: {
     const layers: Layer[] = [
       // Invisible fill: dragging anywhere inside moves the outline.
       new PolygonLayer<{ points: Point[] }>({
-        ...COMMON,
+        ...OVERLAY_LAYER_PROPS,
         id: overlayLayerId('annotation-edit-body'),
         data: [shape],
         pickable: true,
@@ -193,7 +194,7 @@ export function useAnnotationLayers(args: {
       }),
       // A wide invisible stroke: a forgiving target for adding vertices.
       new PathLayer<{ points: Point[] }>({
-        ...COMMON,
+        ...OVERLAY_LAYER_PROPS,
         id: overlayLayerId('annotation-edit-edge'),
         data: [shape],
         pickable: true,
@@ -208,7 +209,7 @@ export function useAnnotationLayers(args: {
     if (insertion) {
       layers.push(
         new ScatterplotLayer<InsertionHandle>({
-          ...COMMON,
+          ...OVERLAY_LAYER_PROPS,
           id: overlayLayerId('annotation-edit-insertion'),
           data: [insertion],
           getPosition: (datum) => datum.position,
@@ -224,7 +225,7 @@ export function useAnnotationLayers(args: {
     }
     layers.push(
       new ScatterplotLayer<VertexHandle>({
-        ...COMMON,
+        ...OVERLAY_LAYER_PROPS,
         id: overlayLayerId('annotation-edit-vertices'),
         data: vertices,
         pickable: true,
@@ -253,7 +254,7 @@ export function useAnnotationLayers(args: {
     if (box) {
       layers.push(
         new PathLayer<Path, PathStyleExtensionProps<Path>>({
-          ...COMMON,
+          ...OVERLAY_LAYER_PROPS,
           id: overlayLayerId('annotation-prompt-box'),
           data: [{ path: boxPath(box), color: PROMPT_BOX }],
           getPath: (datum) => datum.path,
@@ -268,7 +269,7 @@ export function useAnnotationLayers(args: {
     if (promptPoints.length > 0) {
       layers.push(
         new ScatterplotLayer<PromptPoint & { index: number }>({
-          ...COMMON,
+          ...OVERLAY_LAYER_PROPS,
           id: overlayLayerId('annotation-prompt-points'),
           data: promptPoints.map((point, index) => ({ ...point, index })),
           getPosition: (point) => [point.x, point.y],

@@ -43,27 +43,6 @@ saved Settings object; a **project** copies one at creation.
   skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
   file counts), lists ignored files with the reason, and offers "skip this
   file / folder" on files the pattern doesn't match.
-- The pattern can be found in the file names (`grouping/inferGrouping.ts`,
-  pure): the skeleton every name shares (token LCS from the most typical
-  name; names of another shape are outliers), the gaps as fields, then the
-  channel (few values, each image has each once; stain words or a `ch`/`w`
-  prefix decide), the image key (fewest fields that tell files apart), and
-  dependent or noise fields left unnamed. Wells (`B5`) become nested
-  well/row/column groups. Field names come from a template group capturing
-  the same text (so Gen5 files get the Lab template's sample/treatment/patient),
-  else the letters before the field (`ROI12` → roi). `settings/suggestGrouping.ts`
-  applies it to a template (channels from the templates' rules, dangling field
-  references dropped); the Files step's "Suggest from files" runs it, and
-  `rankTemplates` offers each template with it when its own pattern fits worse.
-- Fields (`settings/fields.ts`) are renamed everywhere at once (pattern,
-  image key and name, threshold field, summaries, columns, code names).
-  `valueNames` (field → code → name, e.g. patient 5 → GAL60) says what codes
-  stand for. Codes hold within one series of experiments, so the names live
-  in settings (a template per series; projects keep their copy), outside
-  `inputs` so editing them is a plain patch. The export adds a `<field>_name`
-  column (id `<field>:name`) after the field, threshold lists and the image
-  list show the names, and codes the files use without a name count against
-  a template in the ranking.
 - Per-image files (annotations, measurements) are named after the image, so
   names must give distinct file names (`imageFileKey`: case-insensitive, as
   macOS is). `fileNameClashes` finds the ones that don't; the wizard and the
@@ -94,7 +73,7 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
   lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, NumberField
   viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
   annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
-  measurement/     the measurement panel: threshold histogram, auto thresholds, highlight, scores
+  measurement/     the Thresholds and Measurements panels: histogram, auto thresholds, highlight, scores
   settings/        settings editors (files, channels, measurement), shared by the wizard and the Settings dialog
   workspace/       rail, dock, channel list, project/image hooks, export, and their pure helpers
   wizard/, start/  new-project wizard (template step, then the settings editors) and start screen
@@ -179,7 +158,7 @@ imported first) so it never tries `new Function`.
 - Thresholds live in project.json `thresholds` (scope value → channel →
   cutoff, `*` for global), in the measurement domain and inclusive
   (`measurement/thresholds.ts` picks an image's scope value). The
-  measurement panel (M, `renderer/measurement/`) edits them for the open image's scope value (and
+  Thresholds panel (T, `renderer/measurement/ThresholdPanel.tsx`) edits them for the open image's scope value (and
   lists every value), one channel at a time as in ImageJ's Threshold dialog:
   its histogram (`valueHistogram.ts`; the whole image in grey, the objects
   in the channel colour: the selected one (shared with the annotation tools;
@@ -188,12 +167,18 @@ imported first) so it never tries `new Function`.
   cutoff, or an automatic suggestion from the image's histogram is picked
   (`autoThreshold.ts`: Otsu, Triangle; bright signal on a dark background),
   while its pixels at or above it are highlighted live
-  (`thresholdHighlight.ts`, a BitmapLayer under the annotations). It also
-  lists the image's scores. Those come from `measureObjects`: the core measures the
-  committed objects rounded as the file stores them, so the panel shows
-  exactly what the export writes; metrics and cutoffs apply in the renderer.
+  (`thresholdHighlight.ts`, a BitmapLayer under the annotations). The
+  Measurements panel (M, `MeasurementsPanel.tsx`, below Thresholds in one
+  column) lists the image's objects with their area and one metric per
+  channel (`objectScores.ts`), numbered as the export numbers them and as
+  drawn on the outlines while it is open (`annotations/objectLabels.ts`). A
+  channel whose metric needs a missing threshold shows "–" (the export scores
+  it with 0 and reports it) with "Set threshold…". Scores come from
+  `measureObjects`: the core measures the committed objects rounded as the
+  file stores them, so the panel shows what the export writes; metrics and
+  cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:
-  `columns` renames (also `object`, `n_images`, `n_objects`, `<field>:name`), `columnOrder`,
+  `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
   and `summaries` (named sheets grouped `by` fields, weighted per object or
   per image). Summaries carry fields constant within a group (a sample's
   patient). Rows and groups sort like Python strings (`ROI10` < `ROI2`). The

@@ -3,19 +3,27 @@ import { isWholeNumberMetric, meanOf, objectMetrics, usesThreshold } from '../..
 import { measuredChannels } from '../../core/settings/channelRules'
 import type { Metric, Settings } from '../../core/settings/schema'
 
-// The open image's objects with one metric's values per measured channel, as
-// the measurement panel lists them: numbered like the export (index order),
-// with the image's mean (the ROI summary row). One metric at a time keeps the
-// panel narrow however many metrics the settings list. Pure.
+// The open image's objects as the Measurements panel lists them: numbered
+// like the export (index order), each with its area and one metric per
+// measured channel, and the image's mean (the ROI summary row). One metric at
+// a time keeps the panel narrow however many metrics the settings list. Pure.
 
 export type ScoreMetric = { metric: Metric; name: string }
 
 export type ObjectScores = ScoreMetric & {
   whole: boolean
   channels: string[]
-  rows: { id: string; number: number; values: (number | null)[] }[]
+  /**
+   * Channels the metric needs a threshold for that the open image's scope
+   * value doesn't have yet: their values are null (shown as "–").
+   */
+  missing: string[]
+  /** The area column, left out when the metric shown is the area itself. */
+  showArea: boolean
+  rows: { id: string; number: number; area: number | null; values: (number | null)[] }[]
   /** Per channel: the mean over the image's objects. */
   means: (number | null)[]
+  meanArea: number | null
 }
 
 /** The settings' metrics under their export names (e.g. "score"). */
@@ -29,31 +37,45 @@ export function defaultScoreMetric(settings: Settings): Metric {
   return metrics.find(usesThreshold) ?? metrics[0]
 }
 
+/** `cutoffs` holds each channel's threshold for the open image; undefined where none is set. */
 export function objectScores(
   measurement: ImageMeasurement,
   settings: Settings,
-  cutoffs: Readonly<Record<string, number>>,
+  cutoffs: Readonly<Record<string, number | undefined>>,
   metric: Metric,
 ): ObjectScores {
   const channels = measuredChannels(settings)
-  const values = objectMetrics(measurement, channels, [metric], cutoffs)
+  const missing = usesThreshold(metric) ? channels.filter((channel) => cutoffs[channel] === undefined) : []
+  const set = Object.fromEntries(channels.map((channel) => [channel, cutoffs[channel] ?? 0]))
+  const values = objectMetrics(measurement, channels, [metric], set)
   const rows = measurement.objects.map((object, at) => ({
     id: object.id,
     number: at + 1,
-    values: channels.map((channel) => values[at][channel][metric] ?? null),
+    // Every channel counts the same pixels: the object's area.
+    area: Object.values(object.channels)[0]?.pixels ?? null,
+    values: channels.map((channel) => (missing.includes(channel) ? null : (values[at][channel][metric] ?? null))),
   }))
   return {
     metric,
     name: settings.export.columns[metric] ?? metric,
     whole: isWholeNumberMetric(metric),
     channels,
+    missing,
+    showArea: metric !== 'area',
     rows,
     means: channels.map((_, column) => meanOf(rows.map((row) => row.values[column]))),
+    meanArea: meanOf(rows.map((row) => row.area)),
   }
 }
 
-/** A value for the panel: whole numbers bare, others with two decimals. */
+/** A value for the panel: whole numbers bare, others with two decimals; "–" when there is none. */
 export function formatScore(value: number | null, whole: boolean): string {
-  if (value === null) return ''
+  if (value === null) return '–'
   return whole ? String(value) : value.toFixed(2)
+}
+
+/** A pixel count with thin spaces between thousands, as the design writes numbers: "18 420". */
+export function formatCount(value: number | null): string {
+  if (value === null) return '–'
+  return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 }

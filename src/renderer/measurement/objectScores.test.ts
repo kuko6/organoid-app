@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ImageMeasurement } from '../../core/measurement/measure'
 import { BUILT_IN_TEMPLATES } from '../../core/settings/templates'
-import { defaultScoreMetric, formatScore, objectScores } from './objectScores'
+import { defaultScoreMetric, formatCount, formatScore, objectScores } from './objectScores'
 
 const lab = BUILT_IN_TEMPLATES[0]
 
@@ -23,13 +23,37 @@ describe('object scores', () => {
     const scores = objectScores(measurement, lab, { GFP: 20, TRITC: 0 }, 'thresholded_mean')
     expect(scores.name).toBe('score')
     expect(scores.channels).toEqual(['GFP', 'TRITC'])
+    expect(scores.missing).toEqual([])
     expect(scores.rows).toEqual([
-      { id: 'a', number: 1, values: [25, 5] },
-      { id: 'b', number: 2, values: [40, 1] },
+      { id: 'a', number: 1, area: 2, values: [25, 5] },
+      { id: 'b', number: 2, area: 1, values: [40, 1] },
     ])
     expect(scores.means).toEqual([32.5, 3])
+    expect(scores.meanArea).toBe(1.5)
     expect(formatScore(32.5, false)).toBe('32.50')
-    expect(objectScores(measurement, lab, {}, 'area').rows[0].values).toEqual([2, 2])
-    expect(formatScore(null, false)).toBe('')
+  })
+
+  it('leaves channels without a threshold empty, for metrics that need one', () => {
+    const scores = objectScores(measurement, lab, { GFP: 20 }, 'thresholded_mean')
+    expect(scores.missing).toEqual(['TRITC'])
+    expect(scores.rows[0].values).toEqual([25, null])
+    expect(scores.means).toEqual([32.5, null])
+    expect(formatScore(null, false)).toBe('–')
+    expect(objectScores(measurement, lab, {}, 'mean').missing).toEqual([])
+  })
+
+  it('drops the area column when the area is the metric shown', () => {
+    const scores = objectScores(measurement, lab, {}, 'area')
+    expect(scores.showArea).toBe(false)
+    expect(scores.rows[0].values).toEqual([2, 2])
+  })
+})
+
+describe('formatCount', () => {
+  it('groups thousands with thin spaces', () => {
+    expect(formatCount(18420)).toBe('18 420')
+    expect(formatCount(1234567)).toBe('1 234 567')
+    expect(formatCount(999)).toBe('999')
+    expect(formatCount(null)).toBe('–')
   })
 })

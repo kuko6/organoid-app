@@ -1,9 +1,10 @@
 import { COORDINATE_SYSTEM, type Layer } from '@deck.gl/core'
 import { PathStyleExtension, type PathStyleExtensionProps } from '@deck.gl/extensions'
-import { PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers'
+import { IconLayer, PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers'
 import { useMemo } from 'react'
 import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { PromptPoint } from '../../core/segmentation/prompts'
+import { usePreferences } from '../preferences/usePreferences'
 import { overlayLayerId, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 import type { Draft } from './annotationDocument'
 import type { InsertionHandle, VertexHandle } from './useShapeEditing'
@@ -23,7 +24,24 @@ const HANDLE_OUTLINE: Rgba = [20, 158, 255, 255]
 const TRANSPARENT: Rgba = [0, 0, 0, 0]
 const PROMPT_POSITIVE: Rgba = [61, 220, 132, 255]
 const PROMPT_NEGATIVE: Rgba = [255, 90, 90, 255]
+// Colour-blind mode (the tokens' Colour-blind safe prompt colours): white and
+// deep orange, told apart by lightness, with + and − marks.
+const PROMPT_POSITIVE_SAFE: Rgba = [255, 255, 255, 255]
+const PROMPT_NEGATIVE_SAFE: Rgba = [230, 92, 0, 255]
 const PROMPT_OUTLINE: Rgba = [10, 10, 12, 230]
+
+/**
+ * The + and − marks as icons, drawn on the centre of their square: text
+ * glyphs centre on the line box, not the glyph, so a "+" sits off the dot's
+ * centre. White masks, tinted when drawn; deck.gl fetches them, which the
+ * CSP allows for data: URLs (vite.config.ts).
+ */
+function markIcon(id: string, path: string) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24"><path d="${path}" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg>`
+  return { id, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, width: 48, height: 48, anchorY: 24, mask: true }
+}
+const MARK_INCLUDE = markIcon('include', 'M6 12H18M12 6V18')
+const MARK_EXCLUDE = markIcon('exclude', 'M6 12H18')
 const PROMPT_BOX: Rgba = [142, 226, 250, 255]
 
 /** Overlays always draw on top of the image and never occlude each other. */
@@ -248,6 +266,7 @@ export function useAnnotationLayers(args: {
   }, [editing])
 
   const { points: promptPoints, box: promptBox, liveBox, hovered: hoveredPrompt, handlers: promptHandlers } = prompts
+  const { colourBlind } = usePreferences()
   const promptLayers = useMemo(() => {
     const layers: Layer[] = []
     const box = liveBox ?? promptBox
@@ -273,9 +292,10 @@ export function useAnnotationLayers(args: {
           id: overlayLayerId('annotation-prompt-points'),
           data: promptPoints.map((point, index) => ({ ...point, index })),
           getPosition: (point) => [point.x, point.y],
-          // The hovered point grows: it will be grabbed, not a new one added.
-          getRadius: (point) => (point.index === hoveredPrompt ? 6.5 : 5),
-          updateTriggers: { getRadius: hoveredPrompt },
+          // The hovered point grows: it will be grabbed, not a new one added. With
+          // marks (colour-blind mode) every point is a little larger to hold them.
+          getRadius: (point) => (point.index === hoveredPrompt ? 6.5 : 5) + (colourBlind ? 1 : 0),
+          updateTriggers: { getRadius: [hoveredPrompt, colourBlind], getFillColor: colourBlind },
           radiusUnits: 'pixels',
           pickable: promptHandlers !== null,
           onHover: promptHandlers?.onHover,
@@ -284,15 +304,38 @@ export function useAnnotationLayers(args: {
           onDrag: promptHandlers?.onDrag,
           onDragEnd: promptHandlers?.onDragEnd,
           stroked: true,
-          getFillColor: (point) => (point.positive ? PROMPT_POSITIVE : PROMPT_NEGATIVE),
+          getFillColor: (point) =>
+            colourBlind
+              ? point.positive
+                ? PROMPT_POSITIVE_SAFE
+                : PROMPT_NEGATIVE_SAFE
+              : point.positive
+                ? PROMPT_POSITIVE
+                : PROMPT_NEGATIVE,
           getLineColor: PROMPT_OUTLINE,
           lineWidthUnits: 'pixels',
           getLineWidth: 1.5,
         }),
       )
+      if (colourBlind) {
+        layers.push(
+          new IconLayer<PromptPoint>({
+            ...OVERLAY_LAYER_PROPS,
+            id: overlayLayerId('annotation-prompt-marks'),
+            data: [...promptPoints],
+            getPosition: (point) => [point.x, point.y],
+            getIcon: (point) => (point.positive ? MARK_INCLUDE : MARK_EXCLUDE),
+            getColor: PROMPT_OUTLINE,
+            getSize: 12,
+            sizeUnits: 'pixels',
+            // The marks only label: the points under them take the pointer.
+            pickable: false,
+          }),
+        )
+      }
     }
     return layers
-  }, [promptPoints, promptBox, liveBox, hoveredPrompt, promptHandlers])
+  }, [promptPoints, promptBox, liveBox, hoveredPrompt, promptHandlers, colourBlind])
 
   return useMemo(
     () => [...outlines, ...edit, ...drawing, ...promptLayers],

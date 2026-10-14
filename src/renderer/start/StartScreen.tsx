@@ -1,3 +1,4 @@
+import { IconSettings } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { DEFAULT_PROJECT_FOLDER } from '../../core/project/constants'
 import type { OpenedProject, SavedTemplates } from '../../core/protocol'
@@ -8,6 +9,8 @@ export function StartScreen(props: {
   onProject: (project: OpenedProject) => void
   /** `saved`: the user's templates, ranked with the built-in ones from the start. */
   onNewProject: (dataRoot: string, paths: string[], saved: SavedTemplates) => void
+  /** Opens the app's Settings (theme, colour-blind colours). */
+  onSettings: () => void
 }) {
   const [recent, setRecent] = useState<RecentProject[]>([])
   const [busy, setBusy] = useState(false)
@@ -61,7 +64,12 @@ export function StartScreen(props: {
 
   return (
     <main className="start">
-      <h1>Organoid app</h1>
+      <header className="start-header">
+        <h1>Organoid app</h1>
+        <button className="quiet icon-only" title="Settings (⌘,)" aria-label="Settings" onClick={props.onSettings}>
+          <IconSettings aria-hidden="true" size={18} stroke={1.6} />
+        </button>
+      </header>
       <div className="start-actions">
         <button className="primary" disabled={busy} onClick={newProject}>
           New project from folder…

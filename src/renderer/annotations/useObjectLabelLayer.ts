@@ -12,9 +12,9 @@ type Rgba = [number, number, number, number]
 // light text, the selected one filled in the outline colour. deck.gl takes
 // RGBA, so the tokens' values are repeated here as the other overlay colours are.
 const PILL: Rgba = [0, 0, 0, 255] // stage
-const TEXT: Rgba = [242, 242, 244, 255] // float-text
+const TEXT: Rgba = [242, 242, 244, 255] // on-stage
 const PILL_SELECTED: Rgba = [142, 226, 250, 255] // outline
-const TEXT_SELECTED: Rgba = [4, 19, 26, 255] // float-on-accent
+const TEXT_SELECTED: Rgba = [4, 19, 26, 255] // float-on-accent (Dark); the pill is on the image in every theme
 
 /** The objects' numbers on their outlines, while `visible` (the Measurements panel is open). */
 export function useObjectLabelLayer(

@@ -177,9 +177,22 @@ h3 {
   padding: var(--space-8) var(--space-5);
 }
 
+.start-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .start h1 {
+  margin: 0;
   font: var(--type-display);
   letter-spacing: var(--type-display-tracking);
+}
+
+.start-header button {
+  display: grid;
+  height: var(--control-md);
+  place-items: center;
 }
 
 .start-actions {
@@ -601,6 +614,7 @@ tr.incomplete td {
 
 /* The design system has no scrim token; this one only dims what's behind a dialog. */
 .settings-dialog::backdrop,
+.app-settings::backdrop,
 .core-stopped::backdrop {
   background: rgba(0, 0, 0, 0.55);
 }
@@ -637,6 +651,177 @@ tr.incomplete td {
 
 .regrouping p {
   margin: 0;
+}
+
+/* The app's own Settings (⌘,): a label and hint on the left, the control on the right. */
+.app-settings {
+  width: min(520px, calc(100vw - 48px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-dialog);
+}
+
+.app-settings > header {
+  padding: var(--space-4) 20px 0;
+}
+
+.app-settings h2 {
+  margin: 0;
+}
+
+.app-settings-body {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-4) 20px var(--space-5);
+}
+
+.app-settings > footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+.app-settings > footer .muted {
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.settings-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.settings-row > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.field-label {
+  font: var(--type-label);
+}
+
+.field-hint {
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+/* One of a few choices, side by side (the theme). */
+.segmented {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.segmented > button {
+  height: 24px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  background: none;
+  font: var(--type-label);
+}
+
+.segmented > button[aria-checked='true'] {
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 1px var(--border-control);
+}
+
+/* On or off, applied at once. */
+button.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+}
+
+button.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--text-muted);
+  transition: translate 120ms ease;
+}
+
+button.switch[aria-checked='true'] {
+  border-color: transparent;
+  background: var(--accent);
+}
+
+button.switch[aria-checked='true']::after {
+  translate: 16px 0;
+  background: var(--on-accent);
+}
+
+/* The clicks with the setting off and on, on the stage's black. Both are
+   shown at once while only one mode is active, so the colours are the tokens'
+   prompt-include and prompt-exclude values for each mode, written out. */
+.click-compare {
+  display: flex;
+  gap: var(--space-4);
+  justify-self: start;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--on-stage-muted);
+  background: var(--stage);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.click-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.click-sample circle {
+  stroke: var(--prompt-ring);
+  stroke-width: 1.5;
+}
+
+.click-sample path {
+  fill: none;
+  stroke: var(--prompt-ring);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.click-sample.off .include circle {
+  fill: #3ddc84;
+}
+
+.click-sample.off .exclude circle {
+  fill: #ff5a5a;
+}
+
+.click-sample.on .include circle {
+  fill: #ffffff;
+}
+
+.click-sample.on .exclude circle {
+  fill: #e65c00;
 }
 
 /* The core process stopped: over everything until the page reloads. */
@@ -986,9 +1171,9 @@ tr.incomplete td {
   cursor: grabbing !important;
 }
 
-/* Everything floating on the stage: the same dark glass in every theme. The
-   settings dialog also renders inside .stage, so these list the floating
-   pieces rather than scoping by .stage. */
+/* Everything floating on the stage: dark glass in Dark, white glass in Light
+   (the float-* tokens). The settings dialog also renders inside .stage, so
+   these list the floating pieces rather than scoping by .stage. */
 .dock,
 .dock-popover,
 .dock-over,
@@ -1002,7 +1187,6 @@ tr.incomplete td {
   box-shadow: var(--shadow-float);
   /* The design system's floating blur; it has no token. */
   backdrop-filter: blur(16px) saturate(115%);
-  color-scheme: dark;
   animation: float-rise 120ms ease-out;
 }
 
@@ -1049,7 +1233,7 @@ tr.incomplete td {
 :where(.dock, .dock-popover, .floating-panel) :is(input:not([type='checkbox']):not([type='color']), select) {
   border-color: var(--float-control);
   color: var(--float-text);
-  background: var(--stage);
+  background: var(--float-field);
 }
 
 :where(.dock, .dock-popover, .floating-panel) :is(input, select):focus {
@@ -1540,13 +1724,13 @@ button.text-button[aria-pressed='true'] {
   height: 26px;
   padding: 0 6px 0 var(--space-2);
   border-radius: var(--radius-sm);
-  background: var(--stage);
+  background: var(--float-field);
   font: var(--type-label);
 }
 
 .colour-field .colour-button:is(:hover, [aria-expanded='true']) {
   border-color: var(--float-accent);
-  background: var(--stage);
+  background: var(--float-field);
 }
 
 .colour-button svg {
@@ -1584,10 +1768,11 @@ button.text-button[aria-pressed='true'] {
 }
 
 /* Contrast: the histogram, dimmed outside the window; the window's edges are the handles. */
+/* Image values: as black as the image in every theme, drawn with the on-stage tokens. */
 .contrast-plot {
   position: relative;
   height: 64px;
-  border: 1px solid var(--float-hairline);
+  border: 1px solid var(--stage-hairline);
   border-radius: var(--radius-sm);
   background: var(--stage);
 }
@@ -1637,7 +1822,7 @@ button.text-button[aria-pressed='true'] {
   left: 5.25px;
   /* As thin as the threshold histogram's cutoff line. */
   width: 1.5px;
-  background: var(--float-text);
+  background: var(--on-stage);
 }
 
 .contrast-handle:hover::before,
@@ -1740,9 +1925,10 @@ button.text-button[aria-pressed='true'] {
   gap: 6px;
 }
 
+/* Image values: as black as the image in every theme, drawn with the on-stage tokens. */
 .threshold-plot {
   height: 90px;
-  border: 1px solid var(--float-hairline);
+  border: 1px solid var(--stage-hairline);
   border-radius: var(--radius-sm);
   background: var(--stage);
   cursor: ew-resize;
@@ -1761,7 +1947,7 @@ button.text-button[aria-pressed='true'] {
 }
 
 .threshold-plot .image-values {
-  fill: var(--float-muted);
+  fill: var(--on-stage-muted);
   opacity: 0.55;
 }
 
@@ -1776,7 +1962,7 @@ button.text-button[aria-pressed='true'] {
 }
 
 .threshold-plot .suggested {
-  stroke: var(--float-text);
+  stroke: var(--on-stage);
   stroke-width: 1;
   stroke-dasharray: 3 3;
   vector-effect: non-scaling-stroke;
@@ -1997,6 +2183,7 @@ button.text-button[aria-pressed='true'] {
   }
 
   button,
+  button.switch::after,
   .disclosure .caret {
     transition: none;
   }

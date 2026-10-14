@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { OpenedProject, SavedTemplates } from '../core/protocol'
 import { callCore, coreStatus, errorText } from './lib/coreClient'
+import { AppSettingsDialog } from './preferences/AppSettingsDialog'
+import { PreferencesProvider } from './preferences/PreferencesProvider'
 import { StartScreen } from './start/StartScreen'
 import { NewProjectWizard } from './wizard/NewProjectWizard'
 import { Workspace, type ReconfigurePatch } from './workspace/Workspace'
@@ -13,15 +15,19 @@ type Screen =
 
 export function App() {
   const coreStopped = useSyncExternalStore(coreStatus.subscribe, coreStatus.stopped)
+  // The app's own Settings, from the app menu (⌘,) or the start screen's gear.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  useEffect(() => window.organoid.onOpenSettings(() => setSettingsOpen(true)), [])
   return (
-    <>
-      <Screens />
+    <PreferencesProvider>
+      <Screens onSettings={() => setSettingsOpen(true)} />
+      {settingsOpen && <AppSettingsDialog onClose={() => setSettingsOpen(false)} />}
       {coreStopped && <CoreStopped />}
-    </>
+    </PreferencesProvider>
   )
 }
 
-function Screens() {
+function Screens(props: { onSettings: () => void }) {
   const [screen, setScreen] = useState<Screen>({ kind: 'start' })
   const open = (project: OpenedProject) => setScreen({ kind: 'workspace', project })
   const home = () => setScreen({ kind: 'start' })
@@ -31,6 +37,7 @@ function Screens() {
       return (
         <StartScreen
           onProject={open}
+          onSettings={props.onSettings}
           onNewProject={(dataRoot, paths, saved) => setScreen({ kind: 'wizard', dataRoot, paths, saved })}
         />
       )

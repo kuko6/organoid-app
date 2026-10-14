@@ -23,8 +23,9 @@ Organoid is a desktop tool for biologists who outline organoids, spheroids and o
 
 ## Colour
 
-- Two themes: **Dark** (default, the workspace) and **Light** (for people who prefer it), chosen in Settings (⌘,) as System, Dark or Light. Both change only the chrome: `window`, `surface`, `surface-raised`, `surface-sunken`, `text`, `text-muted`, `hairline`, `border-control`, `accent`.
-- The stage and everything floating on it (dock, channel list, threshold and measurements panels, hints) use the `float-*` tokens, which are the same in both themes.
+- Two themes: **Dark** (default, the workspace) and **Light** (for people who prefer it), chosen in Settings (⌘,) as System, Dark or Light. Both change the chrome (`window`, `surface`, `surface-raised`, `surface-sunken`, `text`, `text-muted`, `hairline`, `border-control`, `accent`) and the panels floating on the stage (`float-*`); the stage itself stays black.
+- Everything floating on the stage (dock, channel list, threshold and measurements panels, menus, hints) uses the `float-*` tokens: dark glass in Dark, white glass in Light. Fields on them sink into `float-field`.
+- Whatever shows image values inside a panel (the threshold histogram, the contrast plot) stays as black as the image in every theme: draw on it with `on-stage`, `on-stage-muted` and `stage-hairline`, which never change with the theme.
 - Layering in the chrome: `window` → `surface` (rail, top bar, cards) → `surface-raised` (dialogs, menus). Fields sink into `surface-sunken`.
 - Text: `text` for anything someone must read, `text-muted` for paths, counts and hints, `text-disabled` only on disabled controls. All three read at 4.5:1 on every chrome ground in both themes (disabled excepted).
 - Status uses `success` (done), `warning` (missing channel, missing threshold) and `danger` (not saved, invalid). Each comes with a shape, an icon or a word: the filled dot of a done image, a triangle, "Not saved".

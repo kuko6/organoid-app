@@ -9,5 +9,7 @@ interface Window {
     chooseSaveFile(title: string, defaultName?: string): Promise<string | null>
     /** Called once if the core process stops (crashes); a reload starts a new one. */
     onCoreExited(listener: () => void): void
+    /** Called when Settings… (⌘,) is chosen in the app menu; returns a function that stops listening. */
+    onOpenSettings(listener: () => void): () => void
   }
 }

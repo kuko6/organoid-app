@@ -1,5 +1,14 @@
 import { useMemo } from 'react'
-import { addChannelFor, removeChannel, renameChannel, segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
+import {
+  addChannelFor,
+  COLOUR_BLIND_CHANNEL_COLORS,
+  NEW_CHANNEL_COLORS,
+  removeChannel,
+  renameChannel,
+  segmentationSlots,
+  setSegmentationInput,
+} from '../../core/settings/edit'
+import { usePreferences } from '../preferences/usePreferences'
 import type { ChannelSettings, Settings } from '../../core/settings/schema'
 import type { Grouping } from './useGrouping'
 
@@ -12,6 +21,8 @@ export function ChannelsStep(props: {
 }) {
   const { settings } = props
   const modelSlots = segmentationSlots(settings)
+  // Channels added from the files get magenta instead of red in colour-blind mode.
+  const newChannelColors = usePreferences().colourBlind ? COLOUR_BLIND_CHANNEL_COLORS : NEW_CHANNEL_COLORS
 
   // Every channel text found in the file names, and what it maps to now.
   const seen = useMemo(() => {
@@ -151,7 +162,7 @@ export function ChannelsStep(props: {
                 <span className="mono">{raw}</span> → {label ?? <span className="error">not recognised</span>}{' '}
                 <span className="muted">({count} files)</span>
                 {label === null && (
-                  <button type="button" className="add-seen" onClick={() => props.onChange(addChannelFor(settings, raw))}>
+                  <button type="button" className="add-seen" onClick={() => props.onChange(addChannelFor(settings, raw, newChannelColors))}>
                     Add as a channel
                   </button>
                 )}

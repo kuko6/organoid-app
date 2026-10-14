@@ -67,6 +67,6 @@ The artifact is where design happens; `design/system/` is a snapshot of it. Neve
 | AnnotationStyles | `annotations/useAnnotationLayers.ts`, `annotations/useObjectLabelLayer.ts` (object numbers) |
 | ProjectList | `start/StartScreen.tsx` |
 | Steps, Choice, TextField, Dialog | `wizard/`, `settings/` (wizard steps, Project settings dialog) |
-| AppSettings | not built yet |
+| AppSettings | `preferences/AppSettingsDialog.tsx` (`preferences.ts`, `PreferencesProvider.tsx`) |
 
 Paths are under `src/renderer/`.

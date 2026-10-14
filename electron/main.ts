@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   MessageChannelMain,
   session,
   utilityProcess,
@@ -173,10 +174,43 @@ app.on('before-quit', () => {
   core?.kill()
 })
 
+/**
+ * Electron's default macOS menus, plus Settings… (⌘,) in the app menu, as
+ * every Mac app has it. The page opens its Settings dialog when told.
+ */
+function setApplicationMenu() {
+  const openSettings = () => window?.webContents.send('open-settings')
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: app.name,
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: openSettings },
+          { type: 'separator' },
+          { role: 'services' },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' },
+        ],
+      },
+      { role: 'fileMenu' },
+      { role: 'editMenu' },
+      { role: 'viewMenu' },
+      { role: 'windowMenu' },
+    ]),
+  )
+}
+
 void app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>
     callback(ALLOWED_PERMISSIONS.has(permission)),
   )
+  setApplicationMenu()
   startCore()
   createWindow()
 })

@@ -5,6 +5,7 @@ import { columnName, duplicateColumnNames, measurementColumnIds, moveColumn, ren
 import {
   addChannelFor,
   addSummary,
+  COLOUR_BLIND_CHANNEL_COLORS,
   changesGrouping,
   removeChannel,
   removeSummary,
@@ -139,5 +140,11 @@ describe('channels from the files', () => {
 
   it('keeps labels unique', () => {
     expect(addChannelFor(lab, '_GFP').channels.at(-1)?.label).toBe('GFP 2')
+  })
+
+  it('offers magenta instead of red in colour-blind mode', () => {
+    const none = { ...lab, channels: [] }
+    expect(addChannelFor(none, 'Cy5').channels[0].color).toBe('#ff5a5a')
+    expect(addChannelFor(none, 'Cy5', COLOUR_BLIND_CHANNEL_COLORS).channels[0].color).toBe('#ff4fff')
   })
 })

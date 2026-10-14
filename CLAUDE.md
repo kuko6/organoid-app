@@ -77,6 +77,7 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
   settings/        settings editors (files, channels, measurement), shared by the wizard and the Settings dialog
   workspace/       rail, dock, channel list, project/image hooks, export, and their pure helpers
   wizard/, start/  new-project wizard (template step, then the settings editors) and start screen
+  preferences/     the person's own settings (theme, colour-blind colours) and the Settings dialog (⌘,)
   theme/           tokens.css (generated from the design system) and its generator
 design/            the design system's repo copy (system/), mockup links, icon drafts
 scripts/           build-time scripts, run with node (syncTokens.ts)
@@ -225,6 +226,13 @@ has the workflow and a map from design components to app files).
   sync, read the artifact's `project/` files and overwrite the copy.
 - Themes: `data-theme='dark' | 'light'` on `<html>` (dark is the default);
   colour-blind mode is `data-colour-vision='safe'`, combinable with either.
+  Both come from the person's preferences (`preferences/`): System, Dark or
+  Light, and colour-blind friendly colours, kept in the page's localStorage
+  so `main.tsx` applies them before the first paint. They belong to the
+  person, not a project. Settings… (⌘,) in the app menu (`electron/main.ts`)
+  or the start screen's gear opens them. Overlays drawn in deck.gl (clicks,
+  their + and − marks) and new-channel colours (`COLOUR_BLIND_CHANNEL_COLORS`)
+  read `usePreferences()`; everything else follows the tokens.
 
 ## Commands
 

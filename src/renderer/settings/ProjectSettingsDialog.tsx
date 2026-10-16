@@ -9,6 +9,7 @@ import { ChannelsStep } from './ChannelsStep'
 import { FilesStep } from './FilesStep'
 import { MeasurementStep } from './MeasurementStep'
 import { SaveTemplate } from './SaveTemplate'
+import { Steps, type Step } from './Steps'
 import { useGrouping } from './useGrouping'
 import {
   regroupingSummary,
@@ -18,14 +19,14 @@ import {
   type ChannelRenames,
 } from './settingsChanges'
 
-const TABS = [
-  { id: 'files', label: 'Files → images' },
+type Tab = 'files' | 'channels' | 'measurement' | 'template'
+
+const TABS: readonly Step<Tab>[] = [
+  { id: 'files', label: 'Files' },
   { id: 'channels', label: 'Channels' },
   { id: 'measurement', label: 'Measurement' },
   { id: 'template', label: 'Save as template' },
-] as const
-
-type Tab = (typeof TABS)[number]['id']
+]
 
 /** How many removed image names the dialog lists before "and N more". */
 const LISTED_NAMES = 6
@@ -126,19 +127,16 @@ export function ProjectSettingsDialog(props: {
             <IconX aria-hidden="true" size={16} stroke={1.8} />
           </button>
         </div>
-        <ol className="wizard-steps" role="tablist">
-          {TABS.map(({ id, label }) => (
-            <li key={id} className={id === tab ? 'current' : ''}>
-              <button type="button" role="tab" aria-selected={id === tab} onClick={() => setTab(id)}>
-                {label}
-              </button>
-            </li>
-          ))}
-        </ol>
+        <Steps steps={TABS} current={tab} onSelect={setTab} />
       </header>
       <div className="settings-body">
         {tab === 'measurement' && (
-          <MeasurementStep settings={draft} onChange={setDraft} measuredNote="choose them on the Channels tab" />
+          <MeasurementStep
+            settings={draft}
+            image={'result' in grouping ? grouping.result.images[0] : props.images[0]}
+            onChange={setDraft}
+            measuredNote="choose them on the Channels tab"
+          />
         )}
         {tab === 'template' && (
           <SaveTemplate

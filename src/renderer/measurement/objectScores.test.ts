@@ -42,10 +42,11 @@ describe('object scores', () => {
     expect(objectScores(measurement, lab, {}, 'mean').missing).toEqual([])
   })
 
-  it('drops the area column when the area is the metric shown', () => {
+  it('shows the area once, not per channel, when the area is the metric shown', () => {
     const scores = objectScores(measurement, lab, {}, 'area')
-    expect(scores.showArea).toBe(false)
-    expect(scores.rows[0].values).toEqual([2, 2])
+    expect(scores.channels).toEqual([])
+    expect(scores.rows[0]).toMatchObject({ area: 2, values: [] })
+    expect(scores.means).toEqual([])
   })
 })
 

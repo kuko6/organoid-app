@@ -61,12 +61,18 @@ The artifact is where design happens; `design/system/` is a snapshot of it. Neve
 | ImageRail | `workspace/ImageRail.tsx` |
 | Dock | `workspace/Dock.tsx` (`dockState.ts`), `workspace/ModelInputPicker.tsx`, `workspace/DockMenu.tsx` |
 | StageHint | `workspace/StageHint.tsx` (texts in `dockState.ts`) |
-| ChannelList | `workspace/ChannelList.tsx`, `workspace/ColourField.tsx`, `workspace/ContrastPlot.tsx` (`contrastWindow.ts`) |
+| ChannelList | `workspace/ChannelList.tsx`, `lib/ColourField.tsx`, `workspace/ContrastPlot.tsx` (`contrastWindow.ts`) |
 | ThresholdPanel | `measurement/ThresholdPanel.tsx`, `measurement/ThresholdHistogram.tsx` |
 | MeasurementsPanel | `measurement/MeasurementsPanel.tsx` (`objectScores.ts`) |
 | AnnotationStyles | `annotations/useAnnotationLayers.ts`, `annotations/useObjectLabelLayer.ts` (object numbers) |
-| ProjectList | `start/StartScreen.tsx` |
-| Steps, Choice, TextField, Dialog | `wizard/`, `settings/` (wizard steps, Project settings dialog) |
+| ProjectList | `start/StartScreen.tsx` (`recentProjects.ts`) |
+| Steps | `settings/Steps.tsx` (wizard and Project settings dialog) |
+| Choice | `wizard/StartingPoint.tsx` (starting-point cards) |
+| Notice | `lib/Notice.tsx` |
+| Table | `.table-scroll` in the wizard steps; `settings/ExportPreview.tsx` (column menus, drag to reorder) |
+| TextField, Chip, Button | `.field`, `.chip`, `button` styles in `app.css`, used across `wizard/` and `settings/` |
+| Dialog | `settings/ProjectSettingsDialog.tsx` |
+| Fold | `settings/Fold.tsx` (More options, Skip or keep files, Save as a template) |
 | AppSettings | `preferences/AppSettingsDialog.tsx` (`preferences.ts`, `PreferencesProvider.tsx`) |
 
 Paths are under `src/renderer/`.

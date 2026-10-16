@@ -1,7 +1,7 @@
 import { IconCheck, IconChevronDown } from '@tabler/icons-react'
 import { useRef } from 'react'
-import { channelPalette, colourName } from '../lib/channelColours'
-import { useDismiss } from '../lib/useDismiss'
+import { channelPalette, colourName } from './channelColours'
+import { useDismiss } from './useDismiss'
 
 /**
  * A channel's colour as a dropdown: the current colour's swatch and name,
@@ -15,6 +15,8 @@ export function ColourField(props: {
   onChange: (color: string) => void
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Only the swatch, for a table column of colours (the name is in the tooltip). */
+  swatchOnly?: boolean
 }) {
   const field = useRef<HTMLSpanElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -25,15 +27,19 @@ export function ColourField(props: {
     <span className="colour-field" ref={field}>
       <button
         type="button"
-        className="colour-button"
+        className={props.swatchOnly ? 'colour-swatch-button' : 'colour-button'}
         aria-haspopup="menu"
         aria-expanded={props.open}
-        title={`Colour of ${props.label}`}
+        title={`Colour of ${props.label}${props.swatchOnly ? `: ${colourName(props.color, palette)}` : ''}`}
         onClick={() => props.onOpenChange(!props.open)}
       >
         <span className="swatch square" style={{ background: props.color }} />
-        {colourName(props.color, palette)}
-        <IconChevronDown aria-hidden="true" size={14} stroke={1.8} />
+        {!props.swatchOnly && (
+          <>
+            {colourName(props.color, palette)}
+            <IconChevronDown aria-hidden="true" size={14} stroke={1.8} />
+          </>
+        )}
       </button>
       {props.open && (
         <div className="colour-menu" role="menu" aria-label={`Colour of ${props.label}`}>

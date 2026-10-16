@@ -85,7 +85,6 @@
 [data-colour-vision='safe'] {
   --prompt-include: #ffffff;
   --prompt-exclude: #e65c00;
-  --channel-red: #ff4fff;
 }
 
 :root {

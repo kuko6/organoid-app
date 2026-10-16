@@ -29,7 +29,8 @@ body,
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -118,8 +119,9 @@ button.icon:hover:not(:disabled) {
   background-image: none;
 }
 
-input:not([type='checkbox']):not([type='color']),
-select {
+input:not([type='checkbox']):not([type='radio']):not([type='color']),
+select,
+textarea {
   width: 100%;
   padding: 6px var(--space-2);
   border: 1px solid var(--border-control);
@@ -127,8 +129,9 @@ select {
   background: var(--surface-sunken);
 }
 
-input:not([type='checkbox']):not([type='color']):focus,
-select:focus {
+input:not([type='checkbox']):not([type='radio']):not([type='color']):focus,
+select:focus,
+textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
@@ -297,29 +300,115 @@ h3 {
   visibility: visible;
 }
 
-/* Wizard */
+/* Wizard: header, scrolling body and footer, each centred in one column */
 .wizard {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
 }
 
+.wizard-column {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 0 var(--space-5);
+}
+
 .wizard-header {
-  padding: 20px var(--space-5) 0;
-  border-bottom: 1px solid var(--hairline);
+  padding-top: var(--space-5);
+}
+
+.wizard-title {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+  margin-bottom: var(--space-3);
+}
+
+.wizard-title h1 {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.wizard-title .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wizard-body {
+  overflow: auto;
+}
+
+.wizard-body > .wizard-column {
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-6);
+}
+
+.wizard-footer {
+  border-top: 1px solid var(--hairline);
   background: var(--surface);
 }
 
-.wizard-steps {
+.wizard-footer > .wizard-column {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+.wizard-footer .muted,
+.wizard-footer .error {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.with-icon {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* A titled part of a step: heading, one muted sentence, then its fields. */
+.wizard-section + .wizard-section,
+.wizard-section + * {
+  margin-top: var(--space-6);
+}
+
+.wizard-section h2 {
+  margin: 0 0 var(--space-1);
+}
+
+.wizard-section h2 + p {
+  margin: 0 0 var(--space-3);
+}
+
+.section-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+/* Steps (design system: Steps), shared with the project settings dialog */
+.steps {
   display: flex;
   gap: var(--space-1);
-  margin: 14px 0 0;
+  margin: 0;
   padding: 0;
+  border-bottom: 1px solid var(--hairline);
   list-style: none;
 }
 
-.wizard-steps button {
-  border: none;
+.step {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: none;
@@ -328,65 +417,101 @@ h3 {
   font-weight: 500;
 }
 
-.wizard-steps .current button {
+.step:hover:not(:disabled) {
+  background-image: none;
+  color: var(--text);
+}
+
+.step-num {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-full);
+  font: var(--type-caption);
+  font-weight: 500;
+}
+
+.step.done {
+  color: var(--text);
+}
+
+.step.done .step-num {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.step.current {
   border-bottom-color: var(--accent);
   color: var(--text);
 }
 
-.wizard-steps .done button {
-  color: var(--text);
+.step.current .step-num {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-.wizard-body {
-  overflow: auto;
-  padding: 20px var(--space-5);
-}
-
-.wizard-footer {
-  display: flex;
-  gap: var(--space-2);
-  justify-content: flex-end;
-  align-items: center;
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--hairline);
-  background: var(--surface);
-}
-
-.wizard-footer .error {
-  margin-right: auto;
-}
-
-.template-list {
-  display: grid;
-  gap: 10px;
-  max-width: 720px;
-}
-
-/* A card: the whole card picks the template, its actions sit in the corner. */
-.template-option {
+/* Starting point: one card per template; the card's label picks it, its actions sit in the corner. */
+.choices .template-card {
   position: relative;
+  padding: 0;
 }
 
-.template-pick {
+.template-card > label {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: 10px var(--space-3);
+  cursor: pointer;
+}
+
+/* Long descriptions stop at three lines; the card's title shows them whole. */
+.template-card .choice-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.choice-body {
   display: grid;
-  gap: var(--space-1);
-  width: 100%;
-  padding: var(--space-3) 80px var(--space-3) 14px;
-  border-color: var(--hairline);
-  border-radius: var(--radius-lg);
-  text-align: left;
+  gap: 2px;
 }
 
-.template-option.selected .template-pick {
-  border-color: var(--accent);
-  background: var(--selected);
+.choice-name {
+  font: var(--type-body-strong);
+}
+
+.choice-text {
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.template-fit {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-label);
+}
+
+.template-card.selected .template-fit {
+  color: var(--text);
 }
 
 .template-actions {
   position: absolute;
-  top: var(--space-2);
+  top: 6px;
   right: 6px;
   display: flex;
+  visibility: hidden;
+}
+
+.template-card:hover .template-actions,
+.template-card:focus-within .template-actions {
+  visibility: visible;
 }
 
 .tag {
@@ -401,31 +526,12 @@ h3 {
 
 .save-template {
   display: grid;
-  gap: 10px;
-  max-width: 640px;
+  gap: var(--space-3);
 }
 
-.save-template label {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-4);
-  margin: var(--space-3) 0 var(--space-4);
-}
-
-.form-grid label,
-.form-grid > div,
-.project-step label {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.form-grid .wide {
-  grid-column: span 2;
+.save-template > p,
+.save-template .form-columns {
+  margin: 0;
 }
 
 .chips {
@@ -435,7 +541,11 @@ h3 {
 }
 
 .chip {
-  padding: 3px 10px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: var(--control-sm);
+  padding: 0 10px;
   border-radius: var(--radius-full);
   background: transparent;
   font: var(--type-label);
@@ -447,12 +557,8 @@ h3 {
   background: var(--selected);
 }
 
-.summary {
-  font-weight: 600;
-}
-
 .issue-group {
-  margin: 6px 0;
+  margin: 0;
 }
 
 .issue-group summary {
@@ -464,9 +570,172 @@ h3 {
   color: var(--text-muted);
 }
 
+.issue-group ul {
+  margin: var(--space-1) 0 0;
+}
+
 .issue-group .chip.skip {
+  height: auto;
   margin-left: var(--space-2);
   padding: 0 var(--space-2);
+}
+
+/* Settings forms: three columns of fields (the Files step's pattern spans two). */
+.form-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.field.wide {
+  grid-column: span 2;
+}
+
+.input-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.input-row textarea {
+  min-height: var(--control-md);
+  resize: none;
+  word-break: break-all;
+}
+
+.input-row button {
+  flex: none;
+  height: var(--control-md);
+}
+
+.files-result {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.files-result .table-scroll {
+  margin-top: 0;
+}
+
+/* Notice (design system: Notice) */
+.notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.notice > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.notice-title {
+  font: var(--type-body-strong);
+}
+
+.notice-text {
+  color: var(--text-muted);
+}
+
+.notice.success {
+  border-color: var(--success);
+}
+
+.notice.success > svg {
+  color: var(--success);
+}
+
+.notice.warning {
+  border-color: var(--warning);
+}
+
+.notice.warning > svg {
+  color: var(--warning);
+}
+
+.notice.error {
+  border-color: var(--danger);
+}
+
+.notice.error > svg {
+  color: var(--danger);
+}
+
+/* Fold: options most people leave alone, under a title and a line of what's inside. */
+.fold {
+  margin-top: var(--space-5);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.fold > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px var(--space-3);
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary > span {
+  display: grid;
+}
+
+.fold-chevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 120ms ease;
+}
+
+.fold[open] .fold-chevron {
+  transform: rotate(90deg);
+}
+
+.fold-title {
+  font: var(--type-body-strong);
+}
+
+.fold-text {
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.fold-body {
+  padding: var(--space-1) var(--space-3) var(--space-3) 38px;
+}
+
+.fold-body .file-rules {
+  margin-bottom: 0;
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+}
+
+button.link:hover:not(:disabled) {
+  background-image: none;
+  color: var(--text);
 }
 
 .file-rules {
@@ -483,7 +752,7 @@ h3 {
 }
 
 .rule-list code {
-  padding: 0 var(--space-1);
+  padding: 0 3px;
   border-radius: var(--radius-sm);
   background: var(--surface-sunken);
   color: var(--text);
@@ -495,6 +764,15 @@ h3 {
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-2);
   align-items: center;
+}
+
+.rule input,
+.rule button:not(.icon) {
+  height: var(--control-md);
+}
+
+.rule button:not(.icon) {
+  padding: 0 var(--space-3);
 }
 
 .table-scroll {
@@ -528,42 +806,133 @@ th {
   font: var(--type-label);
 }
 
+.table-scroll th,
+.table-scroll td {
+  height: 36px;
+  padding: 0 var(--space-3);
+}
+
+.table-scroll table:not(:has(tfoot)) tbody tr:last-child td,
+.table-scroll tfoot tr:last-child td {
+  border-bottom: 0;
+}
+
 tr.incomplete td {
   color: var(--text-muted);
 }
 
-.channels-step table input {
-  min-width: 120px;
+/* Channels step */
+.table-scroll .num {
+  text-align: right;
 }
 
-.channels-step > button {
-  margin-top: 10px;
+/* A table whose cells open menus: nothing clips them, so the header rounds its own corners. */
+.table-scroll.table-menus {
+  overflow: visible;
+  max-height: none;
 }
 
-.seen-channels {
-  padding-left: 18px;
+.table-menus thead th:first-child {
+  border-top-left-radius: var(--radius-lg);
 }
 
-.seen-channels li {
-  margin: var(--space-1) 0;
+.table-menus thead th:last-child {
+  border-top-right-radius: var(--radius-lg);
 }
 
-.seen-channels .add-seen {
-  margin-left: var(--space-2);
-  padding: 1px var(--space-2);
+.channel-rules input:not([type='checkbox']) {
+  height: 26px;
+  padding: 0 var(--space-2);
 }
 
-/* Secondary: channels found in the files are added from their list. */
-.channels-step > .add-empty {
-  border-color: transparent;
-  background: none;
-  color: var(--text-muted);
+.channel-rules td:nth-child(2) {
+  width: 22%;
 }
 
-.project-step {
+.channel-rules td:nth-child(3) {
+  width: 34%;
+}
+
+.channel-rules td.row-action {
+  width: 1%;
+  padding: 0 var(--space-2);
+}
+
+.colour-swatch-button {
   display: grid;
-  gap: 14px;
-  max-width: 640px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.colour-swatch-button[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+/* The colour menu in the window's colours here; on the stage it takes the floating ones. */
+.channel-rules .colour-menu {
+  border-color: var(--hairline);
+  background: var(--surface-raised);
+}
+
+.channel-rules .menu-item {
+  width: 100%;
+  background: transparent;
+}
+
+.channel-rules .menu-item:hover {
+  background: var(--hover);
+}
+
+.channel-rules .menu-item[aria-checked='true'] {
+  background: var(--selected);
+}
+
+.channel-rules .menu-separator {
+  background: var(--hairline);
+}
+
+.add-channel {
+  margin-top: var(--space-2);
+}
+
+.channel-name {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Project step: the ready notice above a summary of the earlier steps. */
+.project-summary {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.project-summary .table-scroll {
+  margin-top: 0;
+}
+
+.summary-table th {
+  position: static;
+  width: 180px;
+  background: none;
+  font: var(--type-body);
+}
+
+.channel-names {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.notice ul {
+  margin: var(--space-1) 0 0;
+  padding-left: 18px;
 }
 
 .problems {
@@ -571,25 +940,6 @@ tr.incomplete td {
   border: 1px solid var(--danger);
   border-radius: var(--radius-lg);
   color: var(--danger);
-}
-
-.measurement-step {
-  display: grid;
-  gap: 26px;
-  max-width: 920px;
-}
-
-.measurement-step h3 {
-  margin: 0 0 var(--space-1);
-}
-
-.measurement-step h4 {
-  margin: 14px 0 var(--space-1);
-  font: var(--type-body-strong);
-}
-
-.measurement-step p {
-  margin: 0 0 var(--space-2);
 }
 
 .choices {
@@ -619,8 +969,19 @@ tr.incomplete td {
   background: var(--selected);
 }
 
+/* The card shows keyboard focus, not the radio button inside it. */
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.choice input:focus-visible {
+  outline: none;
+}
+
 .choice input {
-  margin-top: 2px;
+  flex: none;
+  margin: 2px 0 0;
 }
 
 .choice > span {
@@ -628,37 +989,147 @@ tr.incomplete td {
   gap: 2px;
 }
 
-.metric-groups {
+/* Measurement step: the example table's headers open a column's menu. */
+/* Sticky headers each stack on their own: the one with an open menu goes on top of its neighbours. */
+.export-preview th:has([aria-expanded='true']) {
+  z-index: 1;
+}
+
+.column-head {
+  position: relative;
+  display: inline-block;
+}
+
+.column-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  user-select: none;
+}
+
+/* The table scrolls sideways, which would clip a menu inside it: the open
+   column's menu is fixed to the viewport and anchored to its header instead. */
+.column-button[aria-expanded='true'] {
+  anchor-name: --column-menu;
+}
+
+.export-preview .popover {
+  position: fixed;
+  position-anchor: --column-menu;
+  top: calc(anchor(bottom) + 10px);
+  left: anchor(left);
+  position-try-fallbacks: flip-inline;
+}
+
+.export-preview .popover.align-right {
+  right: anchor(right);
+  left: auto;
+}
+
+.column-button:hover:not(:disabled),
+.column-button[aria-expanded='true'] {
+  background-image: none;
+  color: var(--text);
+}
+
+.column-button.add {
+  color: var(--accent-text);
+}
+
+.column-button[draggable='true'] {
+  cursor: grab;
+}
+
+/* Dragging a column: it fades, and an accent line marks where it would land. */
+.export-preview th.dragging {
+  opacity: 0.5;
+}
+
+.export-preview th.drop-before {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.export-preview th.drop-after {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+
+.export-preview th.add-column,
+.export-preview td:last-child {
+  width: 1%;
+}
+
+/* A small panel over the page (a column's menu): the menu surface, the body type. */
+.popover {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 10px);
+  left: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 var(--space-5);
+  gap: 10px;
+  width: 260px;
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font: var(--type-body);
+  text-align: left;
+  white-space: normal;
 }
 
-.metric-group h4 {
-  margin-top: 6px;
+.popover.align-right {
+  right: 0;
+  left: auto;
 }
 
-.export-columns {
-  max-height: none;
+.add-popover {
+  gap: var(--space-2);
+  width: 300px;
+  max-height: 380px;
+  padding: 6px;
+  overflow: auto;
 }
 
-/* The flex box sits inside the cell: a flex td stops being a table cell and loses the row's height. */
-.export-columns .order {
-  display: flex;
+.add-group {
+  display: grid;
   gap: 2px;
 }
 
-.export-columns td {
-  vertical-align: middle;
+.add-group-name {
+  padding: var(--space-1) 6px 0;
+  color: var(--text-muted);
+  font: var(--type-label);
 }
 
-.export-columns td input {
-  min-width: 180px;
+.add-group > .field-hint {
+  padding: 0 6px var(--space-1);
 }
 
-.export-preview {
-  margin-top: var(--space-2);
-  white-space: normal;
+.add-item {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+}
+
+.add-item-name {
+  font: var(--type-body-strong);
+}
+
+.more-options {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.summary-sheets {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .summary-row {
@@ -666,7 +1137,13 @@ tr.incomplete td {
   grid-template-columns: 200px minmax(0, 1fr) 190px auto;
   gap: 10px;
   align-items: center;
-  margin-bottom: var(--space-2);
+}
+
+.summary-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-2);
 }
 
 /* An open project's measurement and export settings, over the workspace. */
@@ -695,8 +1172,7 @@ tr.incomplete td {
 }
 
 .settings-dialog > header {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--hairline);
+  padding: 14px 20px 0;
 }
 
 .settings-dialog h2 {
@@ -715,7 +1191,7 @@ tr.incomplete td {
   border-top: 1px solid var(--hairline);
 }
 
-.settings-dialog .wizard-steps {
+.settings-dialog .steps {
   margin-top: 10px;
 }
 

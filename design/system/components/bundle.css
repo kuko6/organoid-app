@@ -364,7 +364,7 @@
 /* The cutoff: a field big enough to type in, beside the histogram's toggles */
 .og-cutoff { display: flex; align-items: center; gap: 6px; }
 .og-cutoff-field { display: flex; flex: 1; align-items: center; gap: var(--space-2); font-weight: 500; }
-.og-cutoff-field .og-input { width: 96px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.og-cutoff-field .og-input { width: 64px; height: 26px; font-variant-numeric: tabular-nums; }
 .og-cutoff .og-chip { height: var(--control-md); }
 
 .og-disclosure > summary { display: flex; align-items: center; gap: 4px; font: 600 12px/16px var(--font-sans); list-style: none; cursor: pointer; }
@@ -394,3 +394,17 @@
 @keyframes og-rise { from { opacity: 0; translate: 0 4px; } }
 .og-float { animation: og-rise 120ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .og-float { animation: none; } }
+
+/* Fold: options most people leave alone */
+.og-fold { border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--surface); }
+.og-fold > summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; list-style: none; cursor: pointer; }
+.og-fold > summary::-webkit-details-marker { display: none; }
+.og-fold > summary > span { display: grid; }
+.og-fold > summary > .og-icon { flex: none; color: var(--text-muted); transition: transform 120ms ease; }
+.og-fold[open] > summary > .og-icon { transform: rotate(90deg); }
+.og-fold-title { font-weight: 600; }
+.og-fold-text { color: var(--text-muted); font-size: 12px; line-height: 16px; }
+.og-fold-body { display: grid; gap: var(--space-3); padding: 4px 12px 12px 38px; }
+
+/* Popover: a small panel over the page, anchored to what opened it (a table header's menu) */
+.og-popover { display: grid; gap: 10px; width: 260px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: var(--shadow-menu); }

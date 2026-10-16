@@ -9,10 +9,12 @@ export type Preferences = {
   theme: ThemeChoice
   /** The Colour-blind safe stage colours, and + and − marks on clicks. */
   colourBlind: boolean
+  /** The hint at the top of the image saying what to do next (Auto-outline). */
+  hints: boolean
 }
 
 /** Dark until someone chooses otherwise: the workspace is designed dark first. */
-export const DEFAULT_PREFERENCES: Preferences = { theme: 'dark', colourBlind: false }
+export const DEFAULT_PREFERENCES: Preferences = { theme: 'dark', colourBlind: false, hints: true }
 
 const STORAGE_KEY = 'organoid.preferences'
 const THEMES: readonly ThemeChoice[] = ['system', 'dark', 'light']
@@ -26,10 +28,11 @@ export function parsePreferences(text: string | null): Preferences {
     return DEFAULT_PREFERENCES
   }
   if (typeof stored !== 'object' || stored === null) return DEFAULT_PREFERENCES
-  const { theme, colourBlind } = stored as Record<string, unknown>
+  const { theme, colourBlind, hints } = stored as Record<string, unknown>
   return {
     theme: THEMES.includes(theme as ThemeChoice) ? (theme as ThemeChoice) : DEFAULT_PREFERENCES.theme,
     colourBlind: typeof colourBlind === 'boolean' ? colourBlind : DEFAULT_PREFERENCES.colourBlind,
+    hints: typeof hints === 'boolean' ? hints : DEFAULT_PREFERENCES.hints,
   }
 }
 
@@ -59,10 +62,17 @@ export function systemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 
-/** Puts the preferences on <html>, where tokens.css picks them up. */
+/**
+ * Puts the preferences on <html>, where tokens.css picks them up, and tells
+ * main the theme and its window colour (the native window behind the page,
+ * and the colour the next launch opens with).
+ */
 export function applyPreferences(preferences: Preferences, systemDark: boolean): void {
   const root = document.documentElement
-  root.dataset.theme = resolveTheme(preferences.theme, systemDark)
+  const resolved = resolveTheme(preferences.theme, systemDark)
+  root.dataset.theme = resolved
   if (preferences.colourBlind) root.dataset.colourVision = 'safe'
   else delete root.dataset.colourVision
+  const background = getComputedStyle(root).getPropertyValue('--window').trim()
+  window.organoid?.reportAppearance({ theme: preferences.theme, resolved, background })
 }

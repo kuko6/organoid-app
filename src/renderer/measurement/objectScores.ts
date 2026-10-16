@@ -5,21 +5,21 @@ import type { Metric, Settings } from '../../core/settings/schema'
 
 // The open image's objects as the Measurements panel lists them: numbered
 // like the export (index order), each with its area and one metric per
-// measured channel, and the image's mean (the ROI summary row). One metric at
+// measured channel (only the area when that is the metric), and the image's
+// mean (the ROI summary row). One metric at
 // a time keeps the panel narrow however many metrics the settings list. Pure.
 
 export type ScoreMetric = { metric: Metric; name: string }
 
 export type ObjectScores = ScoreMetric & {
   whole: boolean
+  /** The channel columns; none when the metric is the area, which every channel shares. */
   channels: string[]
   /**
    * Channels the metric needs a threshold for that the open image's scope
    * value doesn't have yet: their values are null (shown as "–").
    */
   missing: string[]
-  /** The area column, left out when the metric shown is the area itself. */
-  showArea: boolean
   rows: { id: string; number: number; area: number | null; values: (number | null)[] }[]
   /** Per channel: the mean over the image's objects. */
   means: (number | null)[]
@@ -44,7 +44,7 @@ export function objectScores(
   cutoffs: Readonly<Record<string, number | undefined>>,
   metric: Metric,
 ): ObjectScores {
-  const channels = measuredChannels(settings)
+  const channels = metric === 'area' ? [] : measuredChannels(settings)
   const missing = usesThreshold(metric) ? channels.filter((channel) => cutoffs[channel] === undefined) : []
   const set = Object.fromEntries(channels.map((channel) => [channel, cutoffs[channel] ?? 0]))
   const values = objectMetrics(measurement, channels, [metric], set)
@@ -61,7 +61,6 @@ export function objectScores(
     whole: isWholeNumberMetric(metric),
     channels,
     missing,
-    showArea: metric !== 'area',
     rows,
     means: channels.map((_, column) => meanOf(rows.map((row) => row.values[column]))),
     meanArea: meanOf(rows.map((row) => row.area)),

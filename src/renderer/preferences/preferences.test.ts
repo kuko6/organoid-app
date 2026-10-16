@@ -3,7 +3,11 @@ import { DEFAULT_PREFERENCES, parsePreferences, resolveTheme } from './preferenc
 
 describe('parsePreferences', () => {
   it('reads stored preferences', () => {
-    expect(parsePreferences('{"theme":"light","colourBlind":true}')).toEqual({ theme: 'light', colourBlind: true })
+    expect(parsePreferences('{"theme":"light","colourBlind":true,"hints":false}')).toEqual({
+      theme: 'light',
+      colourBlind: true,
+      hints: false,
+    })
   })
 
   it('falls back to the defaults for missing or unreadable storage', () => {
@@ -13,7 +17,7 @@ describe('parsePreferences', () => {
   })
 
   it('keeps the valid fields of a partly broken entry', () => {
-    expect(parsePreferences('{"theme":"sepia","colourBlind":true}')).toEqual({ theme: 'dark', colourBlind: true })
+    expect(parsePreferences('{"theme":"sepia","colourBlind":true}')).toEqual({ theme: 'dark', colourBlind: true, hints: true })
   })
 })
 

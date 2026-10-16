@@ -1,13 +1,14 @@
 import type { Conversion } from '../../core/measurement/conversion'
-import type { Metric } from '../../core/settings/schema'
+import type { Metric, Settings } from '../../core/settings/schema'
 
 // What the measurement step offers, in words for the biologists choosing:
 // what each option does to their numbers, not how it is computed.
 
-export const CONVERSIONS: readonly { value: Conversion; name: string; description: string }[] = [
+export const CONVERSIONS: readonly { value: Conversion; name: string; summary: string; description: string }[] = [
   {
     value: 'imagej-8bit',
     name: 'ImageJ 8-bit',
+    summary: "Each image is stretched like ImageJ's 8-bit conversion, so scores match analyses done in ImageJ.",
     description:
       "Each channel of each image is stretched from its darkest to its brightest pixel into 0-255, like ImageJ's " +
       "8-bit conversion. A threshold then means the same share of every image's range, not the same brightness.",
@@ -15,6 +16,7 @@ export const CONVERSIONS: readonly { value: Conversion; name: string; descriptio
   {
     value: 'fixed-8bit',
     name: 'Fixed 8-bit',
+    summary: 'The same conversion for every image, so values compare between images.',
     description:
       '16-bit values are divided by 256, the same way for every image, so values compare between images. ' +
       '8-bit images stay as they are.',
@@ -22,6 +24,7 @@ export const CONVERSIONS: readonly { value: Conversion; name: string; descriptio
   {
     value: 'raw',
     name: 'Raw values',
+    summary: 'The values stored in the files, unchanged.',
     description: 'The values stored in the files, unchanged.',
   },
 ]
@@ -84,4 +87,18 @@ export const COLUMN_DESCRIPTIONS: Readonly<Record<string, string>> = {
   threshold: 'Threshold used for the row',
   n_images: 'Images in a summary row',
   n_objects: 'Objects in a summary row',
+}
+
+/** What a threshold scope means for the person setting cutoffs ("One cutoff for" in the Measurement step). */
+export function scopeHint(scope: Settings['measurement']['thresholds']['scope'], field?: string): string {
+  switch (scope) {
+    case 'none':
+      return 'No cutoffs: measurements that need one count every pixel as signal.'
+    case 'global':
+      return 'One cutoff per channel for every image. You set it in the workspace while you outline.'
+    case 'field':
+      return `One cutoff per ${field ?? 'field'} and channel. You set the cutoffs in the workspace while you outline.`
+    case 'image':
+      return 'Each image gets its own cutoffs. You set them in the workspace while you outline.'
+  }
 }

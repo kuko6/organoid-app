@@ -31,7 +31,7 @@ Organoid is a desktop tool for biologists who outline organoids, spheroids and o
 - Status uses `success` (done), `warning` (missing channel, missing threshold) and `danger` (not saved, invalid). Each comes with a shape, an icon or a word: the filled dot of a done image, a triangle, "Not saved".
 - **Channel colours** (`channel-nuclei`, `channel-green`, `channel-red`, `channel-far-red`, `channel-brightfield`) are the defaults for new channels and appear only where a channel is meant: its swatch, its histogram, its pixels. Never reuse them for UI state.
 - **Annotation colours** on the image: kept outlines in `outline`, the outline being made in `draft` (dashed), handles `handle` with a `handle-ring`. Clicks for the automatic outline are plain dots, `prompt-include` inside the object and `prompt-exclude` outside it, both ringed with `prompt-ring`.
-- **Colour-blind mode** (Settings → Colour-blind friendly colours) is the **Colour-blind safe** theme: it combines with Dark or Light and changes only the image area. Include clicks turn white with a + mark, exclude clicks deep orange with a − mark (3.6:1 apart in lightness), and `channel-red` becomes magenta for new channels. Existing channel colours stay as the project set them.
+- **Colour-blind mode** (Settings → Colour-blind friendly colours) is the **Colour-blind safe** theme: it combines with Dark or Light and changes only the image area. Include clicks turn white with a + mark, exclude clicks deep orange with a − mark (3.6:1 apart in lightness). Channel colours stay as they are for now: colour-blind channel defaults are still to be designed.
 
 ## Type
 

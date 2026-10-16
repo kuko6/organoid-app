@@ -76,7 +76,7 @@ function ScoreTable(props: { scores: ObjectScores; selected: string | null; onSe
         <thead>
           <tr>
             <th>#</th>
-            {scores.showArea && <th className="num">Area (px)</th>}
+            <th className="num">Area (px)</th>
             {scores.channels.map((channel) => (
               <th key={channel} className="num" title={`${channel} ${scores.name}`}>
                 {channel}
@@ -94,7 +94,7 @@ function ScoreTable(props: { scores: ObjectScores; selected: string | null; onSe
               onClick={() => props.onSelect(row.id === props.selected ? null : row.id)}
             >
               <td>{row.number}</td>
-              {scores.showArea && <td className="num">{formatCount(row.area)}</td>}
+              <td className="num">{formatCount(row.area)}</td>
               {row.values.map((value, at) => (
                 <td key={scores.channels[at]} className={missing(at)}>
                   {formatScore(value, scores.whole)}
@@ -106,7 +106,7 @@ function ScoreTable(props: { scores: ObjectScores; selected: string | null; onSe
         <tfoot>
           <tr>
             <td>Mean</td>
-            {scores.showArea && <td className="num">{formatCount(scores.meanArea)}</td>}
+            <td className="num">{formatCount(scores.meanArea)}</td>
             {scores.means.map((value, at) => (
               <td key={scores.channels[at]} className={missing(at)}>
                 {formatScore(value, false)}

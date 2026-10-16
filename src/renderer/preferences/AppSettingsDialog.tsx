@@ -9,8 +9,8 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
 ]
 
 /**
- * The app's own Settings (⌘,), not a project's: the theme and colour-blind
- * friendly colours. Changes apply as they are made, so there is no Cancel;
+ * The app's own Settings (⌘,), not a project's: the theme, hints on the
+ * image and colour-blind friendly colours. Changes apply as they are made, so there is no Cancel;
  * Esc or Done closes it.
  */
 export function AppSettingsDialog(props: { onClose: () => void }) {
@@ -56,10 +56,23 @@ export function AppSettingsDialog(props: { onClose: () => void }) {
         </div>
         <div className="settings-row">
           <div>
+            <div className="field-label">Hints on the image</div>
+            <div className="field-hint">While you outline, a line at the top of the image says what to do next.</div>
+          </div>
+          <button
+            type="button"
+            className="switch"
+            role="switch"
+            aria-checked={preferences.hints}
+            aria-label="Hints on the image"
+            onClick={() => preferences.update({ hints: !preferences.hints })}
+          />
+        </div>
+        <div className="settings-row">
+          <div>
             <div className="field-label">Colour-blind friendly colours</div>
             <div className="field-hint">
-              Clicks on the image use white and orange with + and − marks instead of green and red. New channels use
-              magenta instead of red.
+              Clicks on the image use white and orange with + and − marks instead of green and red.
             </div>
             <ClickSample />
           </div>

@@ -30,7 +30,7 @@ saved Settings object; a **project** copies one at creation.
 - Saved templates (`settings/templateLibrary.ts`) are the same JSON, one file
   each in `<userData>/templates/`, known by name (file names are storage;
   built-in names are reserved, an imported name that is taken gets a number).
-  The wizard's Template step ranks them with the built-in ones and loads,
+  The wizard's Files step ranks them with the built-in ones as starting points and loads,
   shares (save dialog) and removes them; its Project step and the settings
   dialog save the current settings as one. Template files cross the core
   boundary only through `dialog:openFile` / `dialog:saveFile`, which grant
@@ -70,14 +70,14 @@ src/core/          Node side; everything except process/ is pure or plain fs
   process/         the utility process: bootstrap/transport, handlers, folder access
   protocol.ts      the typed renderer ↔ core method table
 src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the root
-  lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, NumberField
+  lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, ColourField, NumberField, Notice
   viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
   annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
   measurement/     the Thresholds and Measurements panels: histogram, auto thresholds, highlight, scores
   settings/        settings editors (files, channels, measurement), shared by the wizard and the Settings dialog
   workspace/       rail, dock, channel list, project/image hooks, export, and their pure helpers
-  wizard/, start/  new-project wizard (template step, then the settings editors) and start screen
-  preferences/     the person's own settings (theme, colour-blind colours) and the Settings dialog (⌘,)
+  wizard/, start/  new-project wizard (Files, Channels, Measurement, Project; starting points first) and start screen
+  preferences/     the person's own settings (theme, hints on the image, colour-blind colours) and the Settings dialog (⌘,)
   theme/           tokens.css (generated from the design system) and its generator
 design/            the design system's repo copy (system/), mockup links, icon drafts
 scripts/           build-time scripts, run with node (syncTokens.ts)
@@ -227,12 +227,16 @@ has the workflow and a map from design components to app files).
 - Themes: `data-theme='dark' | 'light'` on `<html>` (dark is the default);
   colour-blind mode is `data-colour-vision='safe'`, combinable with either.
   Both come from the person's preferences (`preferences/`): System, Dark or
-  Light, and colour-blind friendly colours, kept in the page's localStorage
-  so `main.tsx` applies them before the first paint. They belong to the
-  person, not a project. Settings… (⌘,) in the app menu (`electron/main.ts`)
-  or the start screen's gear opens them. Overlays drawn in deck.gl (clicks,
-  their + and − marks) and new-channel colours (`COLOUR_BLIND_CHANNEL_COLORS`)
-  read `usePreferences()`; everything else follows the tokens.
+  Light, and colour-blind friendly colours (with whether the stage shows its
+  next-step hint), kept in the page's localStorage
+  so `main.tsx` applies them before the first paint. The page reports the
+  theme and its `window` colour to main (`electron/appearance.ts`), which
+  sets the native window, title bar and dialogs to it and keeps a copy in
+  `<userData>/appearance.json`, so the next launch opens in that colour
+  instead of flashing dark. They belong to the person, not a project. Settings… (⌘,) in the app menu (`electron/main.ts`)
+  or the start screen's gear opens them. Colour-blind mode changes only the
+  clicks for now (channel colours are still to be designed); deck.gl draws
+  them, so their colours and + and − marks read `usePreferences()`.
 
 ## Commands
 

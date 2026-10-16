@@ -8,10 +8,11 @@ Channel list shows and hides the image's channels; clicking a channel opens its 
 The editor, top to bottom:
 - **Title:** the channel's name (`og-channel-editor-title`) and a close button (Esc).
 - **Colour:** an `og-color-button` dropdown showing the current colour as a swatch and a name. Its `og-color-menu` drops down below it: the channel colours by name (Blue, Green, Red, Magenta, Grey) with a check on the current one, then "Custom colour…" for the system colour picker. Auto and Reset (`og-text-button`) sit on the right of the same line.
-- **Contrast:** the channel's pixel values as one area in its own colour, dimmed outside the window. The window's two edges are the handles (`og-ch-handle`, `role="slider"`): solid lines you drag anywhere along their height, with a 12 px grab area. A handle turns accent and thicker on hover and keyboard focus; arrow keys move it.
+- **Contrast:** the channel's pixel values (512 bins) as one area in its own colour, dimmed outside the window; linear, with a Log chip for faint tails. The window's two edges are the handles (`og-ch-handle`, `role="slider"`): 1.5 px lines you drag anywhere along their height, with a 12 px grab area. A handle turns accent on hover and keyboard focus (its width stays); arrow keys move it.
 - **Low and High fields**, which follow the handles (and the reverse), and one line saying the window applies to every image.
 
-- The checkbox shows or hides; a click anywhere else on the row opens or closes the editor. One editor open at a time.
+- The checkbox or the name shows or hides the channel; the colour square opens or closes the editor. One editor open at a time.
+- Rows are 30 px high with names in `label` (12 px).
 - Number keys toggle channels; Shift+number shows only that one.
 - Auto fits the window to this image; Reset shows the whole range of the pixel type.
 - Rows carry only the name, key and colour: no roles or other labels.

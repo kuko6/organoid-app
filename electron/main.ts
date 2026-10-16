@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   MessageChannelMain,
+  nativeTheme,
   session,
   utilityProcess,
   type UtilityProcess,
@@ -12,6 +13,15 @@ import {
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import type { CoreControlMessage } from '../src/core/protocol'
+import {
+  applyReport,
+  DEFAULT_APPEARANCE,
+  launchBackground,
+  loadAppearance,
+  readReport,
+  saveAppearance,
+  type Appearance,
+} from './appearance'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DIST = path.join(here, '..', 'dist')
@@ -21,6 +31,9 @@ let window: BrowserWindow | null = null
 let core: UtilityProcess | null = null
 /** Set on quit, when the core is stopped on purpose. */
 let quitting = false
+/** The person's theme as the page last reported it (appearance.ts); read once the app is ready. */
+let appearance: Appearance = DEFAULT_APPEARANCE
+const appearanceFile = () => path.join(app.getPath('userData'), 'appearance.json')
 
 function sendToCore(message: CoreControlMessage, transfer?: Electron.MessagePortMain[]) {
   core?.postMessage(message, transfer)
@@ -57,7 +70,8 @@ function createWindow() {
   window = new BrowserWindow({
     width: 1440,
     height: 900,
-    backgroundColor: '#050506',
+    // The page's own window colour, so a light theme doesn't open on a dark frame.
+    backgroundColor: launchBackground(appearance, nativeTheme.shouldUseDarkColors),
     title: 'Organoid app',
     webPreferences: {
       preload: path.join(here, 'preload.mjs'),
@@ -206,7 +220,22 @@ function setApplicationMenu() {
   )
 }
 
+// The page reports its theme whenever it applies one: the window behind it,
+// the title bar and native dialogs follow, and the next launch starts in it.
+ipcMain.on('appearance', (event, value: unknown) => {
+  const report = readReport(value)
+  if (!report) return
+  nativeTheme.themeSource = report.theme
+  BrowserWindow.fromWebContents(event.sender)?.setBackgroundColor(report.background)
+  const next = applyReport(appearance, report)
+  if (JSON.stringify(next) === JSON.stringify(appearance)) return
+  appearance = next
+  saveAppearance(appearanceFile(), appearance)
+})
+
 void app.whenReady().then(() => {
+  appearance = loadAppearance(appearanceFile())
+  nativeTheme.themeSource = appearance.theme
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>
     callback(ALLOWED_PERMISSIONS.has(permission)),
   )

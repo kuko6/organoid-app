@@ -164,28 +164,21 @@ export function changesGrouping(before: Settings, after: Settings): boolean {
 }
 
 /** Colours offered to new channels, in order; the first one no channel uses yet is taken. */
-export const NEW_CHANNEL_COLORS = ['#ff5a5a', '#3ddc84', '#4c8dff', '#ffd166', '#c77dff', '#ff9f43', '#2ec4b6', '#d9d9d9']
-
-/**
- * The same for someone who asked for colour-blind friendly colours: magenta
- * instead of red (the design tokens' Colour-blind safe channel-red), so red
- * and green are never the only difference between two channels.
- */
-export const COLOUR_BLIND_CHANNEL_COLORS = NEW_CHANNEL_COLORS.map((color) => (color === '#ff5a5a' ? '#ff4fff' : color))
+const NEW_CHANNEL_COLORS = ['#ff5a5a', '#3ddc84', '#4c8dff', '#ffd166', '#c77dff', '#ff9f43', '#2ec4b6', '#d9d9d9']
 
 /**
  * A channel for channel text no rule recognises (as found in the files):
  * matching exactly that text, labelled after it, in an unused colour. Not
  * required, so images without it aren't reported incomplete.
  */
-export function addChannelFor(settings: Settings, text: string, colors: readonly string[] = NEW_CHANNEL_COLORS): Settings {
+export function addChannelFor(settings: Settings, text: string): Settings {
   const labels = new Set(settings.channels.map((channel) => channel.label))
   // Separators around the text ("_Cy5") aren't part of the name.
   const base = text.replace(/^[\s_.-]+|[\s_.-]+$/g, '') || 'Channel'
   let label = base
   for (let number = 2; labels.has(label); number++) label = `${base} ${number}`
   const used = new Set(settings.channels.map((channel) => channel.color.toLowerCase()))
-  const color = colors.find((candidate) => !used.has(candidate)) ?? '#ffffff'
+  const color = NEW_CHANNEL_COLORS.find((candidate) => !used.has(candidate)) ?? '#ffffff'
   const channel = {
     match: `^${escapeRegExp(text)}$`,
     label,

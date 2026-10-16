@@ -10,6 +10,7 @@ import { usePromptSegmentation } from '../annotations/usePromptSegmentation'
 import { hexToRgb } from '../lib/color'
 import { useKeyboardCommands } from '../lib/commands'
 import { callCore } from '../lib/coreClient'
+import { usePreferences } from '../preferences/usePreferences'
 import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewer/ImageViewer'
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
 import { ChannelList } from './ChannelList'
@@ -210,6 +211,7 @@ export function Workspace(props: {
 
   // The settings dialog is modal: shortcuts wait until it closes.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const { hints } = usePreferences()
 
   const commands = workspaceCommands({
     previousImage: () => step(-1),
@@ -278,7 +280,7 @@ export function Workspace(props: {
                 : (imageError ?? annotations.error ?? segmentation.error)
           }
           status={loading ? 'Loading…' : segmentation.busy ? 'Outlining…' : segmentation.notice}
-          hint={image ? stageHint(dockSituation) : null}
+          hint={image && hints ? stageHint(dockSituation) : null}
         />
         {image && measurements.open && (
           // Thresholds above Measurements, in one column at the top left.

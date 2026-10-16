@@ -7,7 +7,7 @@ import { Kbd } from '../lib/Kbd'
 import { NumberField } from '../lib/NumberField'
 import { useDismiss } from '../lib/useDismiss'
 import type { ChannelPatch, ChannelView } from './channelDisplay'
-import { ColourField } from './ColourField'
+import { ColourField } from '../lib/ColourField'
 import { ContrastPlot } from './ContrastPlot'
 
 /**

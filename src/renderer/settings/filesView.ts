@@ -1,0 +1,56 @@
+import type { GroupedImage, GroupingResult } from '../../core/grouping/groupFiles'
+import { placeholders, type Settings } from '../../core/settings/schema'
+import { count, listText } from '../lib/words'
+
+// What the Files step says about the grouping: the notice above the image
+// table and the example under the image name.
+
+export type Notice = { kind: 'success' | 'warning' | 'error'; title: string; text: string }
+
+/** Channel names of an image's files; a multichannel file's channels come from the file. */
+function channelNames(image: GroupedImage): string[] {
+  return image.files.map((file) => file.channel ?? 'channels from the file')
+}
+
+/** How the files became images: all well (success), with issues (warning), or no images at all (error). */
+export function groupingNotice(result: GroupingResult): Notice {
+  const files = result.files.length
+  const images = result.images.length
+  const skipped = result.ignored.length
+  const skippedText =
+    skipped > 0 ? `${count(skipped, 'file')} skipped by the file types or rules.` : 'No files were skipped.'
+  if (images === 0) {
+    return {
+      kind: 'error',
+      title: files === 0 ? 'The pattern matches none of the files' : 'The files make no images',
+      text: `The problems below say why. ${skippedText}`,
+    }
+  }
+  const complete = result.images.filter((image) => image.missing.length === 0)
+  const title = `${count(files, 'file')} make ${count(images, 'image')}`
+  if (complete.length === images && result.issues.length === 0) {
+    // Optional channels can be missing from some images: name the ones all have.
+    const others = complete.slice(1).map((image) => new Set(channelNames(image)))
+    const shared = channelNames(complete[0]).filter((name) => others.every((names) => names.has(name)))
+    return {
+      kind: 'success',
+      title: `${title}, all complete`,
+      text: `${shared.length > 0 ? `Each image has ${listText(shared)}. ` : ''}${skippedText}`,
+    }
+  }
+  return {
+    kind: 'warning',
+    title: `${title}, ${complete.length === images ? 'all' : complete.length} complete`,
+    text: `${count(result.issues.length, 'problem')} to look at below. ${skippedText}`,
+  }
+}
+
+/** The image name worked out for an example image: "A1 and ROI1 make A1ROI1." */
+export function imageNameExample(settings: Settings, image: GroupedImage | undefined): string | null {
+  if (!image) return null
+  const { imageName, imageKey } = settings.inputs
+  const fields = imageName ? placeholders(imageName) : imageKey
+  const values = fields.map((field) => image.fields[field]).filter((value): value is string => Boolean(value))
+  if (values.length === 0) return null
+  return `${listText(values)} ${values.length === 1 ? 'makes' : 'make'} ${image.name}.`
+}

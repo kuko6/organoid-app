@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { rankTemplates } from '../grouping/detectTemplate'
 import { channelMatcher } from './channelRules'
-import { columnName, duplicateColumnNames, measurementColumnIds, moveColumn, renameColumn } from './columns'
+import { columnName, duplicateColumnNames, measurementColumnIds, moveColumn, placeColumn, renameColumn } from './columns'
 import {
   addChannelFor,
   addSummary,
-  COLOUR_BLIND_CHANNEL_COLORS,
   changesGrouping,
   removeChannel,
   removeSummary,
@@ -115,6 +114,14 @@ describe('export columns', () => {
     expect(measurementColumnIds(toggleMetric(moved, 'area')).at(-1)).toBe('area')
   })
 
+  it('places a dragged column before another one, or last', () => {
+    expect(measurementColumnIds(placeColumn(lab, 'threshold', 'object')).slice(0, 4)).toEqual(['sample', 'roi', 'threshold', 'object'])
+    expect(measurementColumnIds(placeColumn(lab, 'sample', null)).at(-1)).toBe('sample')
+    expect(placeColumn(lab, 'roi', 'object')).toBe(lab)
+    expect(placeColumn(lab, 'object', 'object')).toBe(lab)
+    expect(placeColumn(lab, 'nope', null)).toBe(lab)
+  })
+
   it('finds names used twice', () => {
     expect(duplicateColumnNames(lab)).toEqual([])
     expect(duplicateColumnNames(renameColumn(lab, 'patient', 'sample'))).toEqual(['sample'])
@@ -140,11 +147,5 @@ describe('channels from the files', () => {
 
   it('keeps labels unique', () => {
     expect(addChannelFor(lab, '_GFP').channels.at(-1)?.label).toBe('GFP 2')
-  })
-
-  it('offers magenta instead of red in colour-blind mode', () => {
-    const none = { ...lab, channels: [] }
-    expect(addChannelFor(none, 'Cy5').channels[0].color).toBe('#ff5a5a')
-    expect(addChannelFor(none, 'Cy5', COLOUR_BLIND_CHANNEL_COLORS).channels[0].color).toBe('#ff4fff')
   })
 })

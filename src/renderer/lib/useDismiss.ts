@@ -2,7 +2,8 @@ import { useEffect, useRef, type RefObject } from 'react'
 
 /**
  * Closes something open (a menu, an editor) on Esc, which then goes no
- * further, and unless `outside` is false on a click outside `container`.
+ * further (not even to a dialog around it), and unless `outside` is false on
+ * a click outside `container`.
  */
 export function useDismiss(
   open: boolean,
@@ -21,6 +22,8 @@ export function useDismiss(
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      // preventDefault too: a modal <dialog> around it would close on the same Esc.
+      event.preventDefault()
       event.stopPropagation()
       latestClose.current()
     }

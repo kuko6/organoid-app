@@ -64,16 +64,18 @@ export function SaveTemplate(props: {
         A template keeps these settings (files, channels, measurement and export) without the images or annotations,
         so the next project, yours or a colleague's, starts from them.
       </p>
-      <label>
-        Template name
-        <input value={name} onChange={(event) => setName(event.target.value)} />
-      </label>
-      <label>
-        Description <span className="muted">(optional)</span>
-        <input value={description} onChange={(event) => setDescription(event.target.value)} />
-      </label>
-      {builtIn && <p className="error">A built-in template has this name. Choose another one.</p>}
-      {replaces && <p className="muted">This replaces your saved template of the same name.</p>}
+      <div className="form-columns">
+        <label className="field">
+          <span className="field-label">Template name</span>
+          <input value={name} onChange={(event) => setName(event.target.value)} />
+          {builtIn && <span className="field-error">A built-in template has this name. Choose another one.</span>}
+          {replaces && <span className="field-hint">This replaces your saved template of the same name.</span>}
+        </label>
+        <label className="field wide">
+          <span className="field-label">Description (optional)</span>
+          <input value={description} onChange={(event) => setDescription(event.target.value)} />
+        </label>
+      </div>
       <div className="row">
         <button type="button" disabled={!ready} onClick={save}>
           {replaces ? 'Replace template' : 'Save as template'}

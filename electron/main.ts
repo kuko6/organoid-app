@@ -234,6 +234,11 @@ ipcMain.on('appearance', (event, value: unknown) => {
 })
 
 void app.whenReady().then(() => {
+  // In development the Dock would show Electron's icon; the packaged app will
+  // take resources/icon.icns from its bundle (the distribution milestone).
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    app.dock?.setIcon(path.join(app.getAppPath(), 'resources', 'icon.png'))
+  }
   appearance = loadAppearance(appearanceFile())
   nativeTheme.themeSource = appearance.theme
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>

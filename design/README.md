@@ -8,6 +8,7 @@ How the app should look and read, and where each piece of that lives.
 | Repo copy | `design/system/` | What the code follows; versioned with it |
 | Generated CSS | `src/renderer/theme/tokens.css` | The tokens as CSS custom properties; never edited by hand |
 | Mockups | [Figma: WSI Viewer, Minimal Workspace](https://www.figma.com/design/766aNedAmL85iUio03a53T/WSI-Viewer-%E2%80%94-Minimal-Workspace?node-id=76-2364) | Screens composed from the system |
+| App icon | `resources/icon.svg` | The chosen icon; `scripts/makeIcon.sh` renders `icon.png` (the Dock in development) and `icon.icns` (the packaged app) |
 | App icon drafts | `design/icon-drafts/` | SVG drafts and a size preview |
 | Mockup exports | `design/mockups/` | PNG/WebP exports of Figma frames, for when Figma can't be read |
 

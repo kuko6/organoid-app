@@ -80,7 +80,8 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
   preferences/     the person's own settings (theme, hints on the image, colour-blind colours) and the Settings dialog (⌘,)
   theme/           tokens.css (generated from the design system) and its generator
 design/            the design system's repo copy (system/), mockup links, icon drafts
-scripts/           build-time scripts, run with node (syncTokens.ts)
+resources/         the app icon: icon.svg, and icon.png / icon.icns made from it by scripts/makeIcon.sh
+scripts/           build-time scripts, run with node (syncTokens.ts) or sh (makeIcon.sh)
 ```
 
 The renderer never touches the filesystem; it asks the core by project and

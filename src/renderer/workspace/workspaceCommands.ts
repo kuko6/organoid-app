@@ -1,6 +1,24 @@
 import { TOOLS } from '../annotations/tools'
 import type { AnnotationTool } from '../annotations/useAnnotationTools'
-import { DIGIT_CODES, type Command } from '../lib/commands'
+import { DIGIT_CODES, type Command, type KeyBinding } from '../lib/commands'
+import type { StagePanel } from './panelToggles'
+
+/**
+ * Keys the UI shows beside its buttons and in tooltips, named once so the
+ * labels and the keymap can't disagree. Enter also keeps an outline, and ⌘Y
+ * also redoes; those extras live in the keymap below.
+ */
+export const KEYS = {
+  thresholds: { code: 'KeyT' },
+  measurements: { code: 'KeyM' },
+  outline: { code: 'KeyS' },
+  keep: { code: 'KeyC' },
+  finishPolygon: { code: 'Enter' },
+  delete: { code: 'Backspace' },
+  doneAndNext: { code: 'KeyN' },
+  undo: { code: 'KeyZ', mod: true },
+  redo: { code: 'KeyZ', mod: true, shift: true },
+} satisfies Record<string, KeyBinding>
 
 /** What the workspace's keyboard commands do. Actions returning false had nothing to do. */
 export type WorkspaceActions = {
@@ -19,8 +37,9 @@ export type WorkspaceActions = {
   finishPolygon: () => boolean
   undo: () => boolean
   redo: () => boolean
-  toggleMeasurements: () => void
+  togglePanel: (panel: StagePanel) => void
   exportAll: () => void
+  focusImageFilter: () => void
   exportImage: () => void
 }
 
@@ -29,7 +48,7 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
   return [
     { id: 'image.previous', label: 'Previous image', keys: [{ code: 'BracketLeft' }], run: actions.previousImage },
     { id: 'image.next', label: 'Next image', keys: [{ code: 'BracketRight' }], run: actions.nextImage },
-    { id: 'image.doneAndNext', label: 'Done & next unfinished', keys: [{ code: 'KeyN' }], run: actions.doneAndNext },
+    { id: 'image.doneAndNext', label: 'Done & next unfinished', keys: [KEYS.doneAndNext], run: actions.doneAndNext },
     { id: 'image.toggleDone', label: 'Mark done / not done', keys: [{ code: 'KeyN', shift: true }], run: actions.toggleDone },
     { id: 'view.fit', label: 'Fit image', keys: [{ code: 'Digit0' }], run: actions.fit },
     ...DIGIT_CODES.flatMap((code, index): Command[] => [
@@ -43,29 +62,38 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
     {
       id: 'edit.delete',
       label: 'Remove the last point or delete the selection',
-      keys: [{ code: 'Backspace' }, { code: 'Delete' }],
+      keys: [KEYS.delete, { code: 'Delete' }],
       run: actions.removeLast,
     },
-    { id: 'prompt.segment', label: 'Segment from the prompts', keys: [{ code: 'KeyS' }], run: actions.segment },
+    { id: 'prompt.segment', label: 'Outline the object from the clicks', keys: [KEYS.outline], run: actions.segment },
     // Enter finishes a polygon in progress; otherwise it falls through to commit.
-    { id: 'polygon.finish', label: 'Finish polygon', keys: [{ code: 'Enter' }, { code: 'NumpadEnter' }], run: actions.finishPolygon },
+    { id: 'polygon.finish', label: 'Finish polygon', keys: [KEYS.finishPolygon, { code: 'NumpadEnter' }], run: actions.finishPolygon },
     {
       id: 'draft.commit',
-      label: 'Commit draft',
-      keys: [{ code: 'KeyC' }, { code: 'Enter' }, { code: 'NumpadEnter' }],
+      label: 'Keep the outline',
+      keys: [KEYS.keep, { code: 'Enter' }, { code: 'NumpadEnter' }],
       run: actions.commit,
     },
-    { id: 'edit.undo', label: 'Undo', keys: [{ code: 'KeyZ', mod: true }], run: actions.undo },
+    { id: 'edit.undo', label: 'Undo', keys: [KEYS.undo], run: actions.undo },
     {
       id: 'edit.redo',
       label: 'Redo',
-      keys: [
-        { code: 'KeyZ', mod: true, shift: true },
-        { code: 'KeyY', mod: true },
-      ],
+      keys: [KEYS.redo, { code: 'KeyY', mod: true }],
       run: actions.redo,
     },
-    { id: 'view.measurements', label: 'Show or hide measurements', keys: [{ code: 'KeyM' }], run: actions.toggleMeasurements },
+    {
+      id: 'view.thresholds',
+      label: 'Show or hide the thresholds',
+      keys: [KEYS.thresholds],
+      run: () => actions.togglePanel('thresholds'),
+    },
+    {
+      id: 'view.measurements',
+      label: "Show or hide this image's measurements",
+      keys: [KEYS.measurements],
+      run: () => actions.togglePanel('measurements'),
+    },
+    { id: 'image.filter', label: 'Filter images', keys: [{ code: 'KeyF', mod: true }], run: actions.focusImageFilter },
     { id: 'export.project', label: 'Export annotations and measurements…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
     {
       id: 'export.image',

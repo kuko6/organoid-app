@@ -30,7 +30,7 @@ saved Settings object; a **project** copies one at creation.
 - Saved templates (`settings/templateLibrary.ts`) are the same JSON, one file
   each in `<userData>/templates/`, known by name (file names are storage;
   built-in names are reserved, an imported name that is taken gets a number).
-  The wizard's Template step ranks them with the built-in ones and loads,
+  The wizard's Files step ranks them with the built-in ones as starting points and loads,
   shares (save dialog) and removes them; its Project step and the settings
   dialog save the current settings as one. Template files cross the core
   boundary only through `dialog:openFile` / `dialog:saveFile`, which grant
@@ -70,13 +70,18 @@ src/core/          Node side; everything except process/ is pure or plain fs
   process/         the utility process: bootstrap/transport, handlers, folder access
   protocol.ts      the typed renderer ↔ core method table
 src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the root
-  lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, NumberField
+  lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, ColourField, NumberField, Notice
   viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
   annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
-  measurement/     the measurement panel: threshold histogram, auto thresholds, highlight, scores
+  measurement/     the Thresholds and Measurements panels: histogram, auto thresholds, highlight, scores
   settings/        settings editors (files, channels, measurement), shared by the wizard and the Settings dialog
   workspace/       rail, dock, channel list, project/image hooks, export, and their pure helpers
-  wizard/, start/  new-project wizard (template step, then the settings editors) and start screen
+  wizard/, start/  new-project wizard (Files, Channels, Measurement, Project; starting points first) and start screen
+  preferences/     the person's own settings (theme, hints on the image, colour-blind colours) and the Settings dialog (⌘,)
+  theme/           tokens.css (generated from the design system) and its generator
+design/            the design system's repo copy (system/), mockup links, icon drafts
+resources/         the app icon: icon.svg, and icon.png / icon.icns made from it by scripts/makeIcon.sh
+scripts/           build-time scripts, run with node (syncTokens.ts) or sh (makeIcon.sh)
 ```
 
 The renderer never touches the filesystem; it asks the core by project and
@@ -155,7 +160,7 @@ imported first) so it never tries `new Function`.
 - Thresholds live in project.json `thresholds` (scope value → channel →
   cutoff, `*` for global), in the measurement domain and inclusive
   (`measurement/thresholds.ts` picks an image's scope value). The
-  measurement panel (M, `renderer/measurement/`) edits them for the open image's scope value (and
+  Thresholds panel (T, `renderer/measurement/ThresholdPanel.tsx`) edits them for the open image's scope value (and
   lists every value), one channel at a time as in ImageJ's Threshold dialog:
   its histogram (`valueHistogram.ts`; the whole image in grey, the objects
   in the channel colour: the selected one (shared with the annotation tools;
@@ -164,10 +169,16 @@ imported first) so it never tries `new Function`.
   cutoff, or an automatic suggestion from the image's histogram is picked
   (`autoThreshold.ts`: Otsu, Triangle; bright signal on a dark background),
   while its pixels at or above it are highlighted live
-  (`thresholdHighlight.ts`, a BitmapLayer under the annotations). It also
-  lists the image's scores. Those come from `measureObjects`: the core measures the
-  committed objects rounded as the file stores them, so the panel shows
-  exactly what the export writes; metrics and cutoffs apply in the renderer.
+  (`thresholdHighlight.ts`, a BitmapLayer under the annotations). The
+  Measurements panel (M, `MeasurementsPanel.tsx`, below Thresholds in one
+  column) lists the image's objects with their area and one metric per
+  channel (`objectScores.ts`), numbered as the export numbers them and as
+  drawn on the outlines while it is open (`annotations/objectLabels.ts`). A
+  channel whose metric needs a missing threshold shows "–" (the export scores
+  it with 0 and reports it) with "Set threshold…". Scores come from
+  `measureObjects`: the core measures the committed objects rounded as the
+  file stores them, so the panel shows what the export writes; metrics and
+  cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:
   `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
   and `summaries` (named sheets grouped `by` fields, weighted per object or
@@ -197,6 +208,37 @@ imported first) so it never tries `new Function`.
   skimage put pixel centres on integers. Prompts shift by −0.5 going in, mask
   outlines by +0.5 coming out (`samPrompts.ts`, `maskOutline.ts`).
 
+## Design
+
+The UI follows the Organoid design system: designed in a claude.ai artifact
+(https://claude.ai/artifact/2YqCCCFezmCUyrQT9hS49J), copied into
+`design/system/`, mocked up in Figma (link in `design/README.md`, which also
+has the workflow and a map from design components to app files).
+
+- Before changing UI, read `design/system/README.md` and the component's
+  `design/system/components/<Name>/README.md`. Its rules (one accent for
+  "here", a dark stage in every theme, labels on dock buttons, shortcuts shown,
+  copy written for biologists) apply to new screens too.
+- Colours, sizes, radii, shadows and type come from the tokens in
+  `src/renderer/theme/tokens.css` (`var(--surface)`, `font: var(--type-body)`),
+  not literals. That file is generated: change the design system, sync
+  `design/system/`, run `npm run design:tokens`. A test fails when they drift.
+- `design/system/` is a snapshot of the artifact; never edit it by hand. To
+  sync, read the artifact's `project/` files and overwrite the copy.
+- Themes: `data-theme='dark' | 'light'` on `<html>` (dark is the default);
+  colour-blind mode is `data-colour-vision='safe'`, combinable with either.
+  Both come from the person's preferences (`preferences/`): System, Dark or
+  Light, and colour-blind friendly colours (with whether the stage shows its
+  next-step hint), kept in the page's localStorage
+  so `main.tsx` applies them before the first paint. The page reports the
+  theme and its `window` colour to main (`electron/appearance.ts`), which
+  sets the native window, title bar and dialogs to it and keeps a copy in
+  `<userData>/appearance.json`, so the next launch opens in that colour
+  instead of flashing dark. They belong to the person, not a project. Settings… (⌘,) in the app menu (`electron/main.ts`)
+  or the start screen's gear opens them. Colour-blind mode changes only the
+  clicks for now (channel colours are still to be designed); deck.gl draws
+  them, so their colours and + and − marks read `usePreferences()`.
+
 ## Commands
 
 ```bash
@@ -204,6 +246,7 @@ npm install
 npm run dev        # Vite + Electron (the user runs this)
 npm run typecheck
 npm test           # vitest: pure logic in core and renderer (no DOM tests)
+npm run design:tokens  # regenerate src/renderer/theme/tokens.css from design/system/tokens.json
 ```
 
 ## Toolchain

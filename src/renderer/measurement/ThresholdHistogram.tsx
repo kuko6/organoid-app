@@ -5,6 +5,7 @@ import {
   countAtOrAbove,
   histogramBins,
   histogramPath,
+  PLOT_BINS,
   positionValue,
   valuePosition,
   type ValueCounts,
@@ -47,7 +48,7 @@ export function ThresholdHistogram(props: {
 }) {
   const { values, domain, cutoff, log } = props
   const clipId = useId()
-  const bins = useMemo(() => histogramBins(domain), [domain])
+  const bins = useMemo(() => histogramBins(domain, PLOT_BINS), [domain])
   const path = (series: ValueCounts | undefined, shape: 'area' | 'line') =>
     series ? histogramPath(binCounts(series, bins), HEIGHT, log, shape) : ''
   const imagePath = useMemo(() => path(values.image, 'area'), [values.image, bins, log])

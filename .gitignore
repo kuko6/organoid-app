@@ -3,7 +3,6 @@ dist
 dist-electron
 release
 
-design/
 
 # Model packages (ONNX exports from if-analysis); large and reproducible.
 models/

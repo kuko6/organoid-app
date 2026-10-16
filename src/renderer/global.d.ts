@@ -9,5 +9,9 @@ interface Window {
     chooseSaveFile(title: string, defaultName?: string): Promise<string | null>
     /** Called once if the core process stops (crashes); a reload starts a new one. */
     onCoreExited(listener: () => void): void
+    /** Tells main the applied theme and window colour: the native window, title bar and next launch follow it. */
+    reportAppearance(report: { theme: 'system' | 'dark' | 'light'; resolved: 'dark' | 'light'; background: string }): void
+    /** Called when Settings… (⌘,) is chosen in the app menu; returns a function that stops listening. */
+    onOpenSettings(listener: () => void): () => void
   }
 }

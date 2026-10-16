@@ -1,17 +1,14 @@
+/* Every colour, radius, shadow, size and type style comes from theme/tokens.css,
+   which main.tsx imports first. Chrome uses the themed tokens (surface, text,
+   accent…); the stage and everything floating on it use the float-* ones,
+   which stay dark in every theme. */
+
 :root {
   color-scheme: dark;
-  --bg: #050506;
-  --surface: rgba(20, 20, 21, 0.9);
-  --surface-strong: #111112;
-  --border: rgba(255, 255, 255, 0.12);
-  --text: #f1f1f2;
-  --muted: #929297;
-  --accent-rgb: 142 226 250;
-  --accent: rgb(var(--accent-rgb));
-  --danger: #ff7a7a;
-  /* Floating chrome, from the WSI viewer's minimal surface. */
-  --surface-floating: rgba(17, 17, 18, 0.96);
-  --blur: blur(16px) saturate(115%);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
 }
 
 * {
@@ -25,57 +22,123 @@ body,
   margin: 0;
   overflow: hidden;
   color: var(--text);
-  background: var(--bg);
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 13px;
+  background: var(--window);
+  font: var(--type-body);
   -webkit-font-smoothing: antialiased;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
 
 button {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface-strong);
+  padding: 6px var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface);
   cursor: pointer;
+  transition:
+    color 110ms ease,
+    background 110ms ease;
 }
 
 button:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.28);
+  background-image: linear-gradient(var(--hover), var(--hover));
 }
 
 button:disabled {
-  opacity: 0.45;
+  color: var(--text-disabled);
   cursor: default;
+}
+
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button.primary {
   border-color: transparent;
-  background: rgb(var(--accent-rgb) / 0.9);
-  color: #04131a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
-button.icon {
-  padding: 2px 8px;
-  border: none;
-  background: none;
-  color: var(--muted);
+button.primary:disabled {
+  opacity: 0.45;
 }
 
-input:not([type='checkbox']):not([type='color']),
-select {
+/* Quiet: no edge or fill until pointed at; a pressed one (an open panel) reads in accent. */
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+button.quiet:hover:not(:disabled) {
+  color: var(--text);
+}
+
+button.quiet[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+
+button.small {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font: var(--type-label);
+}
+
+button.large {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: var(--control-lg);
+  padding: 0 var(--space-4);
+}
+
+button.icon-only {
+  width: var(--control-md);
+  padding: 0;
+}
+
+button.icon {
+  padding: 2px var(--space-2);
+  border: none;
+  background: none;
+  color: var(--text-muted);
+}
+
+button.icon:hover:not(:disabled) {
+  color: var(--text);
+  background-image: none;
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='color']),
+select,
+textarea {
   width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: #0b0b0c;
+  padding: 6px var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='color']):focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
 }
 
 input[type='color'] {
@@ -87,21 +150,21 @@ input[type='color'] {
 }
 
 h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
+  margin: 0 0 var(--space-1);
+  font: var(--type-title);
 }
 
 h2 {
-  font-size: 15px;
+  font: var(--type-heading);
 }
 
 h3 {
-  font-size: 12px;
+  font: var(--type-label);
   font-weight: 600;
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .error {
@@ -109,172 +172,366 @@ h3 {
 }
 
 .mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font: var(--type-numeric);
 }
 
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
-/* Start screen */
+/* Start screen (design system: ProjectList) */
 .start {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+}
+
+.start-settings {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  height: var(--control-md);
+  place-items: center;
+}
+
+.start-column {
   max-width: 640px;
   margin: 0 auto;
-  padding: 72px 24px;
+  padding: var(--space-7) var(--space-5) var(--space-8);
+}
+
+.start h1 {
+  margin: 0 0 var(--space-1);
+  font: var(--type-display);
+  letter-spacing: var(--type-display-tracking);
+}
+
+.start-tagline {
+  margin: 0 0 var(--space-5);
 }
 
 .start-actions {
   display: flex;
-  gap: 10px;
-  margin: 24px 0;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
 }
 
-.recent ul {
+.recent h2 {
+  margin: 0 0 var(--space-2);
+}
+
+.projects {
+  display: grid;
+  gap: 2px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.recent li {
-  display: flex;
+/* The row is the open button plus a remove button that shows on hover. */
+.project {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
-.recent-open {
-  display: flex;
-  flex: 1;
-  justify-content: space-between;
-  padding: 10px 4px;
+.project:hover,
+.project:focus-within {
+  background: var(--surface-raised);
+}
+
+.project-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: var(--space-4);
+  align-items: center;
+  padding: 10px 12px;
   border: none;
   background: none;
   text-align: left;
 }
 
-/* Wizard */
+.project-open:hover:not(:disabled) {
+  background-image: none;
+}
+
+.project-text {
+  display: grid;
+  min-width: 0;
+}
+
+.project-name {
+  font: var(--type-body-strong);
+}
+
+.project-path {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--type-numeric);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-progress {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+  text-align: right;
+}
+
+.project-forget {
+  display: grid;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-right: var(--space-2);
+  padding: 0;
+  place-items: center;
+  visibility: hidden;
+}
+
+.project:hover .project-forget,
+.project:focus-within .project-forget {
+  visibility: visible;
+}
+
+/* Wizard: header, scrolling body and footer, each centred in one column */
 .wizard {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
 }
 
+.wizard-column {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 0 var(--space-5);
+}
+
 .wizard-header {
-  padding: 20px 24px 0;
-  border-bottom: 1px solid var(--border);
+  padding-top: var(--space-5);
 }
 
-.wizard-steps {
+.wizard-title {
   display: flex;
-  gap: 4px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
+  gap: var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+  margin-bottom: var(--space-3);
 }
 
-.wizard-steps button {
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  color: var(--muted);
+.wizard-title h1 {
+  margin: 0;
+  white-space: nowrap;
 }
 
-.wizard-steps .current button {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-}
-
-.wizard-steps .done button {
-  color: var(--text);
+.wizard-title .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wizard-body {
   overflow: auto;
-  padding: 20px 24px;
+}
+
+.wizard-body > .wizard-column {
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-6);
 }
 
 .wizard-footer {
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.wizard-footer > .wizard-column {
   display: flex;
-  gap: 8px;
-  justify-content: flex-end;
+  gap: var(--space-2);
   align-items: center;
-  padding: 12px 24px;
-  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
 }
 
+.wizard-footer .muted,
 .wizard-footer .error {
-  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.template-list {
+button.with-icon {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* A titled part of a step: heading, one muted sentence, then its fields. */
+.wizard-section + .wizard-section,
+.wizard-section + * {
+  margin-top: var(--space-6);
+}
+
+.wizard-section h2 {
+  margin: 0 0 var(--space-1);
+}
+
+.wizard-section h2 + p {
+  margin: 0 0 var(--space-3);
+}
+
+.section-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+/* Steps (design system: Steps), shared with the project settings dialog */
+.steps {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--hairline);
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+  font: var(--type-body);
+  font-weight: 500;
+}
+
+.step:hover:not(:disabled) {
+  background-image: none;
+  color: var(--text);
+}
+
+.step-num {
   display: grid;
-  gap: 10px;
-  max-width: 720px;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-full);
+  font: var(--type-caption);
+  font-weight: 500;
 }
 
-/* A card: the whole card picks the template, its actions sit in the corner. */
-.template-option {
+.step.done {
+  color: var(--text);
+}
+
+.step.done .step-num {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.step.current {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.step.current .step-num {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Starting point: one card per template; the card's label picks it, its actions sit in the corner. */
+.choices .template-card {
   position: relative;
+  padding: 0;
 }
 
-.template-pick {
+.template-card > label {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: 10px var(--space-3);
+  cursor: pointer;
+}
+
+/* Long descriptions stop at three lines; the card's title shows them whole. */
+.template-card .choice-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.choice-body {
   display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 12px 80px 12px 14px;
-  text-align: left;
+  gap: 2px;
 }
 
-.template-option.selected .template-pick {
-  border-color: var(--accent);
+.choice-name {
+  font: var(--type-body-strong);
+}
+
+.choice-text {
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.template-fit {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-label);
+}
+
+.template-card.selected .template-fit {
+  color: var(--text);
 }
 
 .template-actions {
   position: absolute;
-  top: 8px;
+  top: 6px;
   right: 6px;
   display: flex;
+  visibility: hidden;
+}
+
+.template-card:hover .template-actions,
+.template-card:focus-within .template-actions {
+  visibility: visible;
 }
 
 .tag {
   margin-left: 6px;
   padding: 1px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 11px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  font: var(--type-caption);
   font-weight: 500;
 }
 
 .save-template {
   display: grid;
-  gap: 10px;
-  max-width: 640px;
+  gap: var(--space-3);
 }
 
-.save-template label {
-  display: grid;
-  gap: 4px;
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 16px;
-  margin: 12px 0 16px;
-}
-
-.form-grid label,
-.form-grid > div,
-.project-step label {
-  display: grid;
-  gap: 4px;
-}
-
-.form-grid .wide {
-  grid-column: span 2;
+.save-template > p,
+.save-template .form-columns {
+  margin: 0;
 }
 
 .chips {
@@ -284,21 +541,24 @@ h3 {
 }
 
 .chip {
-  padding: 3px 10px;
-  border-radius: 999px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  font: var(--type-label);
 }
 
 .chip.selected {
   border-color: var(--accent);
-  color: var(--accent);
-}
-
-.summary {
-  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--selected);
 }
 
 .issue-group {
-  margin: 6px 0;
+  margin: 0;
 }
 
 .issue-group summary {
@@ -307,20 +567,182 @@ h3 {
 }
 
 .issue-group.ignored summary {
-  color: var(--muted);
+  color: var(--text-muted);
+}
+
+.issue-group ul {
+  margin: var(--space-1) 0 0;
 }
 
 .issue-group .chip.skip {
-  margin-left: 8px;
-  padding: 0 8px;
-  font-size: 12px;
+  height: auto;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+}
+
+/* Settings forms: three columns of fields (the Files step's pattern spans two). */
+.form-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.field.wide {
+  grid-column: span 2;
+}
+
+.input-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.input-row textarea {
+  min-height: var(--control-md);
+  resize: none;
+  word-break: break-all;
+}
+
+.input-row button {
+  flex: none;
+  height: var(--control-md);
+}
+
+.files-result {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.files-result .table-scroll {
+  margin-top: 0;
+}
+
+/* Notice (design system: Notice) */
+.notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.notice > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.notice-title {
+  font: var(--type-body-strong);
+}
+
+.notice-text {
+  color: var(--text-muted);
+}
+
+.notice.success {
+  border-color: var(--success);
+}
+
+.notice.success > svg {
+  color: var(--success);
+}
+
+.notice.warning {
+  border-color: var(--warning);
+}
+
+.notice.warning > svg {
+  color: var(--warning);
+}
+
+.notice.error {
+  border-color: var(--danger);
+}
+
+.notice.error > svg {
+  color: var(--danger);
+}
+
+/* Fold: options most people leave alone, under a title and a line of what's inside. */
+.fold {
+  margin-top: var(--space-5);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.fold > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px var(--space-3);
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary > span {
+  display: grid;
+}
+
+.fold-chevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 120ms ease;
+}
+
+.fold[open] .fold-chevron {
+  transform: rotate(90deg);
+}
+
+.fold-title {
+  font: var(--type-body-strong);
+}
+
+.fold-text {
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.fold-body {
+  padding: var(--space-1) var(--space-3) var(--space-3) 38px;
+}
+
+.fold-body .file-rules {
+  margin-bottom: 0;
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+}
+
+button.link:hover:not(:disabled) {
+  background-image: none;
+  color: var(--text);
 }
 
 .file-rules {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
-  margin-bottom: 16px;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .rule-list {
@@ -330,38 +752,48 @@ h3 {
 }
 
 .rule-list code {
-  padding: 0 4px;
-  border-radius: 4px;
-  background: #0b0b0c;
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font: var(--type-numeric);
 }
 
 .rule {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
+}
+
+.rule input,
+.rule button:not(.icon) {
+  height: var(--control-md);
+}
+
+.rule button:not(.icon) {
+  padding: 0 var(--space-3);
 }
 
 .table-scroll {
   overflow: auto;
   max-height: 46vh;
   margin-top: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
   padding: 5px 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
   text-align: left;
   white-space: nowrap;
 }
@@ -369,101 +801,187 @@ td {
 th {
   position: sticky;
   top: 0;
-  background: var(--surface-strong);
-  color: var(--muted);
-  font-weight: 500;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font: var(--type-label);
+}
+
+.table-scroll th,
+.table-scroll td {
+  height: 36px;
+  padding: 0 var(--space-3);
+}
+
+.table-scroll table:not(:has(tfoot)) tbody tr:last-child td,
+.table-scroll tfoot tr:last-child td {
+  border-bottom: 0;
 }
 
 tr.incomplete td {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
-.channels-step table input {
-  min-width: 120px;
+/* Channels step */
+.table-scroll .num {
+  text-align: right;
 }
 
-.channels-step > button {
-  margin-top: 10px;
+/* A table whose cells open menus: nothing clips them, so the header rounds its own corners. */
+.table-scroll.table-menus {
+  overflow: visible;
+  max-height: none;
 }
 
-.seen-channels {
-  padding-left: 18px;
+.table-menus thead th:first-child {
+  border-top-left-radius: var(--radius-lg);
 }
 
-.seen-channels li {
-  margin: 4px 0;
+.table-menus thead th:last-child {
+  border-top-right-radius: var(--radius-lg);
 }
 
-.seen-channels .add-seen {
-  margin-left: 8px;
-  padding: 1px 8px;
+.channel-rules input:not([type='checkbox']) {
+  height: 26px;
+  padding: 0 var(--space-2);
 }
 
-/* Secondary: channels found in the files are added from their list. */
-.channels-step > .add-empty {
-  border-color: transparent;
-  background: none;
-  color: var(--muted);
+.channel-rules td:nth-child(2) {
+  width: 22%;
 }
 
-.project-step {
+.channel-rules td:nth-child(3) {
+  width: 34%;
+}
+
+.channel-rules td.row-action {
+  width: 1%;
+  padding: 0 var(--space-2);
+}
+
+.colour-swatch-button {
   display: grid;
-  gap: 14px;
-  max-width: 640px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.colour-swatch-button[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+/* The colour menu in the window's colours here; on the stage it takes the floating ones. */
+.channel-rules .colour-menu {
+  border-color: var(--hairline);
+  background: var(--surface-raised);
+}
+
+.channel-rules .menu-item {
+  width: 100%;
+  background: transparent;
+}
+
+.channel-rules .menu-item:hover {
+  background: var(--hover);
+}
+
+.channel-rules .menu-item[aria-checked='true'] {
+  background: var(--selected);
+}
+
+.channel-rules .menu-separator {
+  background: var(--hairline);
+}
+
+.add-channel {
+  margin-top: var(--space-2);
+}
+
+.channel-name {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Project step: the ready notice above a summary of the earlier steps. */
+.project-summary {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.project-summary .table-scroll {
+  margin-top: 0;
+}
+
+.summary-table th {
+  position: static;
+  width: 180px;
+  background: none;
+  font: var(--type-body);
+}
+
+.channel-names {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.notice ul {
+  margin: var(--space-1) 0 0;
+  padding-left: 18px;
 }
 
 .problems {
   padding: 10px 14px;
-  border: 1px solid rgba(255, 122, 122, 0.4);
-  border-radius: 8px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-lg);
   color: var(--danger);
-}
-
-.measurement-step {
-  display: grid;
-  gap: 26px;
-  max-width: 920px;
-}
-
-.measurement-step h3 {
-  margin: 0 0 4px;
-}
-
-.measurement-step h4 {
-  margin: 14px 0 4px;
-}
-
-.measurement-step p {
-  margin: 0 0 8px;
 }
 
 .choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 /* A radio button or checkbox with a name and a plain description. */
 .choice {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-start;
   padding: 6px 0;
   cursor: pointer;
 }
 
 .choices .choice {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .choices .choice.selected {
   border-color: var(--accent);
+  background: var(--selected);
+}
+
+/* The card shows keyboard focus, not the radio button inside it. */
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.choice input:focus-visible {
+  outline: none;
 }
 
 .choice input {
-  margin-top: 2px;
+  flex: none;
+  margin: 2px 0 0;
 }
 
 .choice > span {
@@ -471,37 +989,147 @@ tr.incomplete td {
   gap: 2px;
 }
 
-.metric-groups {
+/* Measurement step: the example table's headers open a column's menu. */
+/* Sticky headers each stack on their own: the one with an open menu goes on top of its neighbours. */
+.export-preview th:has([aria-expanded='true']) {
+  z-index: 1;
+}
+
+.column-head {
+  position: relative;
+  display: inline-block;
+}
+
+.column-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  user-select: none;
+}
+
+/* The table scrolls sideways, which would clip a menu inside it: the open
+   column's menu is fixed to the viewport and anchored to its header instead. */
+.column-button[aria-expanded='true'] {
+  anchor-name: --column-menu;
+}
+
+.export-preview .popover {
+  position: fixed;
+  position-anchor: --column-menu;
+  top: calc(anchor(bottom) + 10px);
+  left: anchor(left);
+  position-try-fallbacks: flip-inline;
+}
+
+.export-preview .popover.align-right {
+  right: anchor(right);
+  left: auto;
+}
+
+.column-button:hover:not(:disabled),
+.column-button[aria-expanded='true'] {
+  background-image: none;
+  color: var(--text);
+}
+
+.column-button.add {
+  color: var(--accent-text);
+}
+
+.column-button[draggable='true'] {
+  cursor: grab;
+}
+
+/* Dragging a column: it fades, and an accent line marks where it would land. */
+.export-preview th.dragging {
+  opacity: 0.5;
+}
+
+.export-preview th.drop-before {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.export-preview th.drop-after {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+
+.export-preview th.add-column,
+.export-preview td:last-child {
+  width: 1%;
+}
+
+/* A small panel over the page (a column's menu): the menu surface, the body type. */
+.popover {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 10px);
+  left: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 24px;
+  gap: 10px;
+  width: 260px;
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font: var(--type-body);
+  text-align: left;
+  white-space: normal;
 }
 
-.metric-group h4 {
-  margin-top: 6px;
+.popover.align-right {
+  right: 0;
+  left: auto;
 }
 
-.export-columns {
-  max-height: none;
+.add-popover {
+  gap: var(--space-2);
+  width: 300px;
+  max-height: 380px;
+  padding: 6px;
+  overflow: auto;
 }
 
-/* The flex box sits inside the cell: a flex td stops being a table cell and loses the row's height. */
-.export-columns .order {
-  display: flex;
+.add-group {
+  display: grid;
   gap: 2px;
 }
 
-.export-columns td {
-  vertical-align: middle;
+.add-group-name {
+  padding: var(--space-1) 6px 0;
+  color: var(--text-muted);
+  font: var(--type-label);
 }
 
-.export-columns td input {
-  min-width: 180px;
+.add-group > .field-hint {
+  padding: 0 6px var(--space-1);
 }
 
-.export-preview {
-  margin-top: 8px;
-  white-space: normal;
+.add-item {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+}
+
+.add-item-name {
+  font: var(--type-body-strong);
+}
+
+.more-options {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.summary-sheets {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .summary-row {
@@ -509,7 +1137,13 @@ tr.incomplete td {
   grid-template-columns: 200px minmax(0, 1fr) 190px auto;
   gap: 10px;
   align-items: center;
-  margin-bottom: 8px;
+}
+
+.summary-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-2);
 }
 
 /* An open project's measurement and export settings, over the workspace. */
@@ -518,11 +1152,11 @@ tr.incomplete td {
   width: min(980px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
   color: var(--text);
-  background: var(--surface-strong);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-dialog);
 }
 
 /* Only once open: a display on the element itself would show a closed <dialog>. */
@@ -530,33 +1164,34 @@ tr.incomplete td {
   display: grid;
 }
 
-.settings-dialog::backdrop {
+/* The design system has no scrim token; this one only dims what's behind a dialog. */
+.settings-dialog::backdrop,
+.app-settings::backdrop,
+.core-stopped::backdrop {
   background: rgba(0, 0, 0, 0.55);
 }
 
 .settings-dialog > header {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
+  padding: 14px 20px 0;
 }
 
 .settings-dialog h2 {
   margin: 0;
-  font-size: 15px;
 }
 
 .settings-body {
   overflow: auto;
-  padding: 16px 20px;
+  padding: var(--space-4) 20px;
 }
 
 .settings-dialog > footer {
   display: grid;
-  gap: 8px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
+  gap: var(--space-2);
+  padding: var(--space-3) 20px;
+  border-top: 1px solid var(--hairline);
 }
 
-.settings-dialog .wizard-steps {
+.settings-dialog .steps {
   margin-top: 10px;
 }
 
@@ -569,24 +1204,190 @@ tr.incomplete td {
   margin: 0;
 }
 
+/* The app's own Settings (⌘,): a label and hint on the left, the control on the right. */
+.app-settings {
+  width: min(520px, calc(100vw - 48px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-dialog);
+}
+
+.app-settings > header {
+  padding: var(--space-4) 20px 0;
+}
+
+.app-settings h2 {
+  margin: 0;
+}
+
+.app-settings-body {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-4) 20px var(--space-5);
+}
+
+.app-settings > footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+.app-settings > footer .muted {
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.settings-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.settings-row > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.field-label {
+  font: var(--type-label);
+}
+
+.field-hint {
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+/* One of a few choices, side by side (the theme). */
+.segmented {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.segmented > button {
+  height: 24px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  background: none;
+  font: var(--type-label);
+}
+
+.segmented > button[aria-checked='true'] {
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 1px var(--border-control);
+}
+
+/* On or off, applied at once. */
+button.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+}
+
+button.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--text-muted);
+  transition: translate 120ms ease;
+}
+
+button.switch[aria-checked='true'] {
+  border-color: transparent;
+  background: var(--accent);
+}
+
+button.switch[aria-checked='true']::after {
+  translate: 16px 0;
+  background: var(--on-accent);
+}
+
+/* The clicks with the setting off and on, on the stage's black. Both are
+   shown at once while only one mode is active, so the colours are the tokens'
+   prompt-include and prompt-exclude values for each mode, written out. */
+.click-compare {
+  display: flex;
+  gap: var(--space-4);
+  justify-self: start;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--on-stage-muted);
+  background: var(--stage);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.click-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.click-sample circle {
+  stroke: var(--prompt-ring);
+  stroke-width: 1.5;
+}
+
+.click-sample path {
+  fill: none;
+  stroke: var(--prompt-ring);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.click-sample.off .include circle {
+  fill: #3ddc84;
+}
+
+.click-sample.off .exclude circle {
+  fill: #ff5a5a;
+}
+
+.click-sample.on .include circle {
+  fill: #ffffff;
+}
+
+.click-sample.on .exclude circle {
+  fill: #e65c00;
+}
+
 /* The core process stopped: over everything until the page reloads. */
 .core-stopped {
   width: min(460px, calc(100vw - 48px));
   padding: 18px 20px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
   color: var(--text);
-  background: var(--surface-strong);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-}
-
-.core-stopped::backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-dialog);
 }
 
 .core-stopped h2 {
-  margin: 0 0 8px;
-  font-size: 15px;
+  margin: 0 0 var(--space-2);
 }
 
 .core-stopped p {
@@ -597,7 +1398,7 @@ tr.incomplete td {
 .reloading {
   display: grid;
   place-content: center;
-  gap: 12px;
+  gap: var(--space-3);
   height: 100%;
 }
 
@@ -609,7 +1410,7 @@ tr.incomplete td {
 /* Workspace */
 .workspace {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: var(--rail-width) 1fr;
   grid-template-rows: auto 1fr;
   height: 100%;
 }
@@ -617,10 +1418,71 @@ tr.incomplete td {
 .topbar {
   display: flex;
   grid-column: 1 / -1;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  height: var(--topbar-height);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+.topbar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  font-weight: 500;
+}
+
+.topbar button.small {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+}
+
+.topbar button.icon-only {
+  padding: 0;
+}
+
+.topbar-project {
+  font-weight: 600;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pager-name {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+/* Saving and exporting: silent unless something needs saying. */
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.topbar-status.error {
+  color: var(--danger);
+}
+
+.topbar-panels {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
 }
 
 .spacer {
@@ -629,14 +1491,74 @@ tr.incomplete td {
 
 .rail {
   overflow: auto;
-  padding: 10px 8px;
-  border-right: 1px solid var(--border);
+  padding: 0 var(--space-2) var(--space-2);
+  border-right: 1px solid var(--hairline);
+  background: var(--surface);
 }
 
-.rail h3 {
+/* Progress, filter and Unfinished only stay put while the list scrolls. */
+.rail-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  gap: 6px;
+  padding: var(--space-3) 6px var(--space-2);
+  background: var(--surface);
+}
+
+.rail-progress-text {
   display: flex;
   justify-content: space-between;
-  margin: 12px 6px 4px;
+}
+
+.progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--hairline);
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+}
+
+.search {
+  position: relative;
+  display: block;
+}
+
+.search > svg {
+  position: absolute;
+  top: 50%;
+  left: var(--space-2);
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search > input:not([type='checkbox']) {
+  height: var(--control-md);
+  padding: 0 var(--space-2) 0 28px;
+}
+
+.rail-empty {
+  margin: var(--space-3) var(--space-2);
+}
+
+/* Finder-style headings: small capitals, the group's done/total on the right. */
+.rail-group {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-3) var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .rail ul {
@@ -648,7 +1570,17 @@ tr.incomplete td {
 .rail-item {
   display: flex;
   align-items: center;
-  border-radius: 6px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.rail-item:hover {
+  background: var(--hover);
+}
+
+.rail-item.selected {
+  background: var(--selected);
+  font-weight: 600;
 }
 
 .rail-item button {
@@ -656,36 +1588,85 @@ tr.incomplete td {
   background: none;
 }
 
+/* The row has the hover, not the buttons in it. */
+.rail-item button:hover:not(:disabled) {
+  background-image: none;
+}
+
+/* Done is a filled dot, not done a hollow ring: they differ by shape, not only colour. */
 .rail-status {
-  padding: 4px 6px 4px 8px;
-  color: var(--accent);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.rail-status::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-full);
+}
+
+.rail-status.done {
+  color: var(--success);
+}
+
+.rail-status.done::before {
+  background: currentColor;
+}
+
+.rail-status:focus-visible {
+  outline-offset: -4px;
 }
 
 .rail-name {
   display: flex;
   flex: 1;
-  gap: 8px;
-  padding: 4px 8px 4px 2px;
+  align-self: stretch;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-2) 0 0;
+  font-weight: inherit;
   text-align: left;
 }
 
-.rail-item.selected {
-  background: rgb(var(--accent-rgb) / 0.14);
+.rail-name:focus-visible {
+  outline-offset: -2px;
+}
+
+.rail-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rail-item.incomplete .rail-name {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .rail-item .count {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
+/* Every field the grouping defines, in its order; they give way before the actions do. */
 .image-fields {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
 }
 
 .image-fields strong {
@@ -697,7 +1678,8 @@ tr.incomplete td {
 .stage {
   position: relative;
   overflow: hidden;
-  background: #000;
+  color: var(--float-text);
+  background: var(--stage);
 }
 
 .image-viewer {
@@ -740,89 +1722,262 @@ tr.incomplete td {
   cursor: grabbing !important;
 }
 
-.stage-message {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  margin: 0;
-  padding: 6px 12px;
-  border-radius: 7px;
-  background: var(--surface);
-  transform: translateX(-50%);
-  pointer-events: none;
+/* Everything floating on the stage: dark glass in Dark, white glass in Light
+   (the float-* tokens). The settings dialog also renders inside .stage, so
+   these list the floating pieces rather than scoping by .stage. */
+.dock,
+.dock-popover,
+.dock-over,
+.floating-panel,
+.stage-message,
+.stage-hint {
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-lg);
+  color: var(--float-text);
+  background: var(--float-surface);
+  box-shadow: var(--shadow-float);
+  /* The design system's floating blur; it has no token. */
+  backdrop-filter: blur(16px) saturate(115%);
+  animation: float-rise 120ms ease-out;
 }
 
-/* Dock: copied from the WSI viewer's minimal annotation toolbar. */
+/* Controls inside them. :where() keeps these as weak as the chrome defaults
+   above, so the dock's and panels' own rules below still win. */
+:where(.dock, .dock-popover, .floating-panel, .stage-message) .muted {
+  color: var(--float-muted);
+}
+
+:where(.dock, .dock-popover, .floating-panel) button {
+  border-color: var(--float-control);
+  color: var(--float-text);
+  background: transparent;
+}
+
+:where(.dock, .dock-popover, .floating-panel) button:hover:not(:disabled) {
+  background: var(--float-hover);
+}
+
+:where(.dock, .dock-popover, .floating-panel) button:disabled {
+  color: var(--float-muted);
+  opacity: 0.4;
+}
+
+:where(.dock, .dock-popover, .floating-panel) button.icon {
+  color: var(--float-muted);
+}
+
+:where(.dock, .dock-popover, .floating-panel) button.icon:hover:not(:disabled) {
+  color: var(--float-text);
+  background: none;
+}
+
+:where(.dock, .dock-popover, .floating-panel) :is(button, summary):focus-visible {
+  outline-color: var(--float-accent);
+}
+
+:where(.dock, .dock-popover, .floating-panel) .chip.selected {
+  border-color: var(--float-accent);
+  color: var(--float-accent);
+  background: var(--float-accent-soft);
+}
+
+:where(.dock, .dock-popover, .floating-panel) :is(input:not([type='checkbox']):not([type='color']), select) {
+  border-color: var(--float-control);
+  color: var(--float-text);
+  background: var(--float-field);
+}
+
+:where(.dock, .dock-popover, .floating-panel) :is(input, select):focus {
+  outline-color: var(--float-accent);
+}
+
+:where(.dock, .dock-popover, .floating-panel) input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--float-accent);
+}
+
+:where(.dock, .dock-popover, .floating-panel) :is(th, td) {
+  border-color: var(--float-hairline);
+}
+
+:where(.dock, .dock-popover, .floating-panel) th {
+  color: var(--float-muted);
+}
+
+@keyframes float-rise {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+.stage-message {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  margin: 0;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-md);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: none;
+}
+
+.stage-message.muted {
+  color: var(--float-muted);
+}
+
+.stage-message.error {
+  color: var(--danger);
+}
+
+/* Dock: tools, then the steps to outline, keep and move on. */
 .dock {
   position: absolute;
   z-index: 10;
-  bottom: 10px;
+  bottom: var(--space-3);
   left: 50%;
   display: flex;
   align-items: center;
   gap: 2px;
   max-width: calc(100% - 16px);
-  padding: 4px;
+  padding: var(--space-1);
   transform: translateX(-50%);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  color: var(--text);
-  background: var(--surface-floating);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
-  backdrop-filter: var(--blur);
-  animation: dock-rise 120ms ease-out;
 }
 
 .dock-button {
   display: flex;
-  height: 34px;
+  height: var(--dock-button);
   flex: none;
   align-items: center;
   gap: 7px;
   padding: 0 10px;
   border: 0;
-  border-radius: 5px;
-  color: #c7c7ca;
+  border-radius: var(--radius-sm);
+  color: var(--float-muted);
   background: transparent;
-  /* The WSI viewer's 0.72rem on its 16px root; this app's root is 13px. */
-  font-size: 11.5px;
+  font: var(--type-label);
   white-space: nowrap;
-  transition: color 110ms ease, background 110ms ease;
 }
 
 .dock-button:hover:not(:disabled) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.055);
+  color: var(--float-text);
+  background: var(--float-hover);
 }
 
 .dock-button.selected {
-  color: var(--accent);
-  background: rgb(var(--accent-rgb) / 0.07);
+  color: var(--float-accent);
+  background: var(--float-accent-soft);
+}
+
+/* The one suggested next step. */
+.dock-button.next,
+.dock-button.next:hover:not(:disabled) {
+  color: var(--float-on-accent);
+  background: var(--float-accent);
+  font-weight: 600;
+}
+
+.dock-button.next kbd {
+  border-color: var(--float-on-accent);
+  color: var(--float-on-accent);
 }
 
 .dock-button:disabled {
-  color: #69696e;
-  opacity: 1;
+  color: var(--float-muted);
+  opacity: 0.4;
 }
 
 .dock-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--float-accent);
   outline-offset: -2px;
+}
+
+.dock-button kbd {
+  min-width: 16px;
+  height: 16px;
 }
 
 .dock-separator {
   width: 1px;
   height: 20px;
   flex: none;
-  margin: 0 3px;
-  background: rgba(255, 255, 255, 0.1);
+  margin: 0 var(--space-1);
+  background: var(--float-hairline);
 }
 
-/* A dock group whose menu opens above the dock, centred on the group. */
+/* A dock control with a menu that opens above the dock, centred on it. */
 .dock-group {
   position: relative;
   display: flex;
-  gap: 2px;
+  align-items: center;
+}
+
+/* Auto-outline and the channel it looks at share one highlighted button. */
+.dock-split {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.dock-split.active {
+  background: var(--float-accent-soft);
+}
+
+.dock-split.active .dock-button.selected {
+  background: transparent;
+}
+
+.dock-split-separator {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  background: var(--float-accent);
+  opacity: 0.3;
+}
+
+.dock-button.dock-channel {
+  gap: 6px;
+  padding: 0 var(--space-2);
+  color: var(--float-accent);
+}
+
+.dock-button.dock-chevron {
+  margin-left: -2px;
+  padding: 0 var(--space-1);
+}
+
+.dock-split.active .dock-chevron {
+  color: var(--float-accent);
+}
+
+/* Undo and redo float just above Done, at its width and height. */
+.dock-anchor {
+  position: relative;
+  display: flex;
+}
+
+.dock-over {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 14px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: var(--dock-button);
+}
+
+.dock-over > .dock-button {
+  flex: 1 1 0;
+  justify-content: center;
+  height: calc(var(--dock-button) - 2px);
+  padding: 0;
+}
+
+.dock-over-separator {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  background: var(--float-hairline);
 }
 
 .dock-popover {
@@ -830,233 +1985,510 @@ tr.incomplete td {
   bottom: calc(100% + 14px);
   left: 50%;
   transform: translateX(-50%);
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-floating);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
-  backdrop-filter: var(--blur);
-  animation: dock-rise 100ms ease-out;
+  padding: var(--space-1);
+  box-shadow: var(--shadow-menu), var(--shadow-float);
 }
 
 .dock-menu {
   display: grid;
-  min-width: 150px;
-  gap: 2px;
+  min-width: 168px;
+  gap: 1px;
 }
 
-.dock-menu .dock-button {
-  width: 100%;
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: var(--type-label);
+  text-align: left;
 }
 
-.dock-menu .dock-button[aria-checked='true'] {
-  color: var(--text);
+.menu-item > span:not(.swatch, .menu-check) {
+  flex: 1;
 }
 
-/* Panels floating over the image, in the dock's style. */
-.floating-panel {
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  color: var(--text);
-  background: var(--surface-floating);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
-  backdrop-filter: var(--blur);
-  animation: dock-rise 120ms ease-out;
+.menu-item[aria-checked='true'] {
+  background: var(--float-accent-soft);
 }
 
-@keyframes dock-rise {
-  from {
-    opacity: 0;
-    translate: 0 4px;
-  }
+.menu-check {
+  display: grid;
+  width: 14px;
+  flex: none;
+  place-items: center;
+  color: var(--float-accent);
 }
 
-/* Channels on the right edge, vertically centred; the editor opens to their left. */
-.channel-list {
+/* The next step in words, top centre of the image; it never takes the pointer. */
+.stage-hint {
+  position: absolute;
+  z-index: 10;
+  top: var(--space-3);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-full);
+  font: var(--type-label);
+  font-weight: 400;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Mouse buttons read as keys too: "Left click" in a key's frame. */
+.stage-hint kbd {
+  padding: 0 5px;
+  color: var(--float-text);
+  font: var(--type-label);
+}
+
+/* Channels on the right edge, vertically centred. The anchor is only as big
+   as the list; the editor hangs off its left side, so the list never moves. */
+.channels-anchor {
   position: absolute;
   z-index: 10;
   top: 50%;
-  right: 12px;
+  right: var(--space-3);
   transform: translateY(-50%);
+}
+
+/* Name, key and swatch columns shared by every row (subgrid): keys sit just
+   after the longest name and the swatches line up. */
+.channel-list {
   display: grid;
-  gap: 2px;
-  min-width: 150px;
-  padding: 4px;
+  grid-template-columns: auto max-content auto auto;
+  gap: 2px var(--space-2);
+  width: max-content;
+  padding: 6px;
 }
 
 .channel-row {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  /* The dock's label size: everything floating on the image reads at one scale. */
+  font: var(--type-label);
+  cursor: pointer;
 }
 
+.channel-row:hover {
+  background: var(--float-hover);
+}
+
+.channel-row.open {
+  background: var(--float-accent-soft);
+}
+
+.channel-row button {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.channel-row button:hover:not(:disabled) {
+  background: none;
+}
+
+.channel-check {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 1.5px solid var(--float-control);
+  border-radius: 4px;
+  color: transparent;
+}
+
+.channel-check.on {
+  border-color: transparent;
+  color: var(--float-on-accent);
+  background: var(--float-accent);
+}
+
+/* Checkbox, name and key show or hide the channel: they span the first three columns. */
 .channel-toggle {
-  flex: 1;
-  padding-right: 6px;
+  display: grid;
+  grid-column: 1 / 4;
+  grid-template-columns: subgrid;
+  align-items: center;
+  align-self: stretch;
+  font: inherit;
+  text-align: left;
 }
 
-.channel-label {
-  margin-right: auto;
+.channel-toggle kbd {
+  margin-left: var(--space-1);
 }
 
-.channel-row.hidden .channel-toggle {
-  color: #69696e;
+/* The colour square opens the editor; a ring marks it on hover and while open. */
+.channel-colour {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+}
+
+.channel-colour .swatch {
+  transition: box-shadow 110ms ease;
+}
+
+.channel-colour:hover .swatch {
+  box-shadow: 0 0 0 2px var(--float-text);
+}
+
+.channel-row.open .channel-colour .swatch {
+  box-shadow: 0 0 0 2px var(--float-accent);
+}
+
+.channel-toggle:focus-visible,
+.channel-colour:focus-visible {
+  outline-offset: 2px;
+}
+
+.channel-row.hidden .channel-name {
+  color: var(--float-muted);
 }
 
 .channel-row.hidden .swatch {
-  opacity: 0.25;
-}
-
-.channel-caret {
-  padding: 0 5px;
+  opacity: 0.35;
 }
 
 .swatch {
   width: 10px;
   height: 10px;
   flex: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
+}
+
+/* A channel's colour where the channel itself is picked. */
+.swatch.square {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
 }
 
 kbd {
+  display: inline-grid;
+  place-items: center;
   min-width: 18px;
-  padding: 1px 4px;
-  border: 1px solid var(--border);
+  height: 18px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border-control);
   border-radius: 4px;
-  color: var(--muted);
-  font: 10px ui-monospace, SFMono-Regular, Menlo, monospace;
-  text-align: center;
+  color: var(--text-muted);
+  font: var(--type-key);
 }
 
-.side-popover {
+:where(.dock, .dock-popover, .floating-panel, .stage-hint) kbd {
+  border-color: var(--float-control);
+  color: var(--float-muted);
+  font-size: 10px;
+}
+
+/* One channel's colour and contrast: its own floating panel left of the list, tops level. */
+.channel-editor {
   position: absolute;
   top: 0;
-  right: calc(100% + 10px);
-  padding: 10px;
-  /* The dock's scale, not the app's 13px base used by the start screen. */
-  font-size: 11.5px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-floating);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
-  backdrop-filter: var(--blur);
-  animation: dock-rise 100ms ease-out;
-}
-
-.side-popover input:not([type='checkbox']):not([type='color']) {
-  padding: 4px 6px;
-  border-radius: 5px;
-}
-
-.side-popover button:not(.icon) {
-  padding: 4px 9px;
-  border-radius: 5px;
-}
-
-.side-popover button.icon {
-  display: flex;
-  padding: 2px;
-}
-
-.side-popover input[type='color'] {
-  width: 28px;
-  height: 20px;
-}
-
-.channel-editor {
+  right: calc(100% + var(--space-3));
   display: grid;
-  gap: 8px;
-  width: 210px;
+  gap: 10px;
+  width: 248px;
+  padding: 10px var(--space-3) var(--space-3);
+  font: var(--type-label);
+  font-weight: 400;
 }
 
 .channel-editor p {
   margin: 0;
 }
 
+.channel-editor-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  margin-bottom: -2px;
+  font: var(--type-body-strong);
+}
+
+.channel-editor-title button.icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+}
+
+.editor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.editor-actions {
+  gap: 2px;
+}
+
+/* A quiet word-button for actions inside a panel (Auto, Reset). */
+button.text-button {
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--float-muted);
+  font: var(--type-label);
+}
+
+button.text-button:hover:not(:disabled) {
+  color: var(--float-text);
+}
+
+button.text-button.accent,
+button.text-button[aria-pressed='true'] {
+  color: var(--float-accent);
+}
+
+button.text-button[aria-pressed='true'] {
+  background: var(--float-accent-soft);
+}
+
+/* The colour dropdown; its menu drops down below it. */
+.colour-field {
+  position: relative;
+}
+
+.colour-field .colour-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--float-field);
+  font: var(--type-label);
+}
+
+.colour-field .colour-button:is(:hover, [aria-expanded='true']) {
+  border-color: var(--float-accent);
+  background: var(--float-field);
+}
+
+.colour-button svg {
+  color: var(--float-muted);
+}
+
+.colour-menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  gap: 1px;
+  width: 168px;
+  padding: var(--space-1);
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--float-surface);
+  box-shadow: var(--shadow-menu), var(--shadow-float);
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 3px var(--space-1);
+  background: var(--float-hairline);
+}
+
+/* Present for showPicker(), never seen. */
+.colour-picker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Contrast: the histogram, dimmed outside the window; the window's edges are the handles. */
+/* Image values: as black as the image in every theme, drawn with the on-stage tokens. */
+.contrast-plot {
+  position: relative;
+  height: 64px;
+  border: 1px solid var(--stage-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--stage);
+}
+
+.contrast-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+/* Nearly solid, so the channel's colour reads on the black ground. */
+.contrast-area {
+  fill: currentColor;
+  fill-opacity: 0.85;
+}
+
+.contrast-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.contrast-dim {
+  fill: var(--stage);
+  fill-opacity: 0.65;
+}
+
+/* A 12 px grab area along the whole height, the edge drawn in its middle. */
+.contrast-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  margin-left: -6px;
+  outline: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.contrast-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5.25px;
+  /* As thin as the threshold histogram's cutoff line. */
+  width: 1.5px;
+  background: var(--on-stage);
+}
+
+.contrast-handle:hover::before,
+.contrast-handle:focus-visible::before {
+  background: var(--float-accent);
+}
+
 .contrast-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .contrast-fields label {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
-/* Thresholds and scores, top left of the image (the channels hold the right edge). */
-.measurement-panel {
+.contrast-fields input {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thresholds and Measurements: one column at the top left of the image (the
+   channels hold the right edge), Thresholds above. Each panel scrolls inside
+   itself when the column runs out of height above the dock. */
+.stage-panels {
   position: absolute;
   z-index: 10;
-  top: 12px;
-  left: 12px;
-  display: grid;
-  /* minmax(0, …): wide content (a long table) scrolls inside its section instead of widening the panel. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  width: 280px;
-  max-height: calc(100% - 80px);
-  overflow: auto;
-  padding: 10px;
-  font-size: 11.5px;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100% - 88px);
 }
 
-.measurement-panel h3,
-.measurement-panel p {
+.stage-panel {
+  display: grid;
+  flex: 0 1 auto;
+  /* minmax(0, …): a wide table scrolls inside its frame instead of widening the panel. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  width: var(--panel-width);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.stage-panel p {
   margin: 0;
 }
 
-.measurement-panel h3 {
-  margin-bottom: 6px;
-}
-
-.measurement-panel button.icon {
+.panel-title {
   display: flex;
-  padding: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: var(--type-body-strong);
 }
 
-.measurement-panel button.icon.selected {
-  color: var(--accent);
+.panel-sub {
+  color: var(--float-muted);
+  font-weight: 400;
 }
 
-.measurement-panel input {
-  padding: 3px 6px;
-  border-radius: 5px;
+.stage-panel button.icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+}
+
+.stage-panel input {
   font-variant-numeric: tabular-nums;
 }
 
-.measurement-panel th,
-.measurement-panel td {
-  padding: 3px 6px;
-  font-variant-numeric: tabular-nums;
-}
-
-.measurement-panel th {
-  background: none;
-}
-
+/* Channel chips carry their cutoff, muted unless the chip is the one shown. */
 .threshold-channels .chip {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
-  padding: 2px 8px;
+  height: var(--control-sm);
+  padding: 0 10px;
+}
+
+.chip-value {
+  color: var(--float-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.selected .chip-value {
+  color: inherit;
 }
 
 .threshold-histogram {
   display: grid;
-  gap: 3px;
-  margin-top: 6px;
+  gap: 6px;
 }
 
+/* Image values: as black as the image in every theme, drawn with the on-stage tokens. */
 .threshold-plot {
   height: 90px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--stage-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--stage);
   cursor: ew-resize;
   touch-action: none;
 }
 
 .threshold-plot:focus-visible {
-  outline: 1px solid var(--accent);
+  outline: 2px solid var(--float-accent);
+  outline-offset: 2px;
 }
 
 .threshold-plot svg {
@@ -1066,7 +2498,7 @@ kbd {
 }
 
 .threshold-plot .image-values {
-  fill: var(--muted);
+  fill: var(--on-stage-muted);
   opacity: 0.55;
 }
 
@@ -1081,7 +2513,7 @@ kbd {
 }
 
 .threshold-plot .suggested {
-  stroke: var(--text);
+  stroke: var(--on-stage);
   stroke-width: 1;
   stroke-dasharray: 3 3;
   vector-effect: non-scaling-stroke;
@@ -1093,7 +2525,8 @@ kbd {
 }
 
 .threshold-axis {
-  font-size: 10.5px;
+  margin-top: -2px;
+  font: var(--type-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1103,7 +2536,12 @@ kbd {
 
 .threshold-auto .row {
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
+}
+
+.threshold-auto .chip {
+  height: var(--control-sm);
+  padding: 0 10px;
 }
 
 /* Over the content below, so pointing at a button doesn't shift the panel. */
@@ -1113,147 +2551,191 @@ kbd {
   top: calc(100% + 4px);
   right: 0;
   left: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-strong);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  padding: 6px var(--space-2);
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--float-surface);
+  box-shadow: var(--shadow-menu);
   line-height: 1.4;
   pointer-events: none;
 }
 
-.threshold-auto .chip {
-  padding: 1px 8px;
-}
-
 /* The numbers stand out of the muted sentence. */
 .threshold-share strong {
-  color: var(--text);
+  color: var(--float-text);
   font-variant-numeric: tabular-nums;
 }
 
-.threshold-controls {
+/* The cutoff: the channel's field beside the histogram's toggles. */
+.cutoff {
+  display: flex;
+  align-items: center;
   gap: 6px;
-  margin-top: 6px;
 }
 
-.threshold-controls label input {
+.cutoff-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+/* The same size as the fields in All thresholds. */
+.cutoff-field input:not([type='checkbox']) {
   width: 64px;
+  height: 26px;
+  padding: 0 6px;
 }
 
-.threshold-controls button:not(.icon) {
-  padding: 2px 8px;
+.cutoff .chip {
+  display: grid;
+  height: var(--control-md);
+  place-items: center;
 }
 
-.threshold-controls button.selected {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.score-section h3 select {
-  width: auto;
-  padding: 2px 6px;
-  font-weight: 400;
-}
-
-/* Every scope value's cutoffs, folded under the histogram. */
-.threshold-all {
-  margin-top: 8px;
-}
-
-.threshold-all summary {
-  gap: 4px;
-  cursor: pointer;
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
   list-style: none;
+  cursor: pointer;
 }
 
-.threshold-all summary::-webkit-details-marker {
+.disclosure > summary::-webkit-details-marker {
   display: none;
 }
 
-.threshold-all .caret {
+.disclosure .caret {
   transition: transform 120ms ease;
 }
 
-.threshold-all[open] .caret {
+.disclosure[open] .caret {
   transform: rotate(90deg);
 }
 
-.threshold-all-scroll {
-  overflow: auto;
-  max-height: 30vh;
-  margin-top: 4px;
+.disclosure-note {
+  margin-left: auto;
+  color: var(--warning);
+  font-weight: 400;
 }
 
-.threshold-all table {
+.disclosure > .table-wrap {
+  margin-top: var(--space-2);
+}
+
+/* Tables on the stage: framed, compact, numbers right-aligned in tabular figures. */
+.stage-panel .table-wrap {
+  overflow: auto;
+  border: 1px solid var(--float-hairline);
+  border-radius: var(--radius-lg);
+}
+
+.stage-panel table {
   width: 100%;
 }
 
-.threshold-all th {
-  font-weight: 500;
-  text-align: left;
+.stage-panel th,
+.stage-panel td {
+  height: 24px;
+  padding: 0 6px;
 }
 
-.threshold-all th.scope-name {
-  color: var(--muted);
-  text-transform: capitalize;
+.stage-panel th {
+  background: var(--float-surface);
+  font: inherit;
 }
 
-.threshold-all th .row {
-  gap: 5px;
+.stage-panel tbody tr:last-child td {
+  border-bottom: 0;
 }
 
-/* Inputs default to width: 100%, which lets an auto-sized table column grow. */
-.threshold-all td input {
-  width: 56px;
+.stage-panel .num {
+  text-align: right;
 }
 
-.threshold-all td.missing input {
-  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+.stage-panel .swatch {
+  display: inline-block;
+  margin-right: var(--space-1);
 }
 
-.threshold-all tr.current td:first-child {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.score-scroll {
-  overflow: auto;
+.score-table {
   max-height: 40vh;
 }
 
-.score-section tbody tr {
+.score-table tbody tr {
   cursor: pointer;
 }
 
-.score-section tbody tr:hover td {
-  background: rgba(255, 255, 255, 0.04);
+.score-table tbody tr:hover td {
+  background: var(--float-hover);
 }
 
-.score-section tbody tr.selected td {
-  background: rgb(var(--accent-rgb) / 0.14);
+.score-table tbody tr.selected td {
+  background: var(--float-accent-soft);
 }
 
-.score-section tfoot td {
-  border-bottom: none;
-  color: var(--muted);
+.score-table tfoot td {
+  border-top: 1px solid var(--float-hairline);
+  border-bottom: 0;
+  color: var(--float-muted);
 }
 
-.topbar button.selected {
-  border-color: var(--accent);
-  color: var(--accent);
+.score-table td.missing {
+  color: var(--float-muted);
+}
+
+.threshold-table {
+  max-height: 30vh;
+}
+
+.threshold-table th.scope-name {
+  color: var(--float-muted);
+  text-transform: capitalize;
+}
+
+.threshold-table td {
+  height: 34px;
+}
+
+/* Inputs default to width: 100%, which lets an auto-sized table column grow. */
+.threshold-table td input:not([type='checkbox']) {
+  width: 64px;
+  height: 26px;
+  padding: 0 6px;
+}
+
+.threshold-table td.missing input {
+  border-style: dashed;
+}
+
+.threshold-table tr.current td:first-child {
+  color: var(--float-accent);
+  font-weight: 600;
+}
+
+.metric-choice select {
+  width: auto;
+  padding: 2px 6px;
+}
+
+.missing-note .text-button {
+  margin-left: -6px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dock,
   .dock-popover,
+  .dock-over,
   .floating-panel,
-  .side-popover {
+  .stage-hint {
     animation: none;
   }
 
-  .dock-button,
-  .threshold-all .caret {
+  button,
+  button.switch::after,
+  .disclosure .caret {
     transition: none;
   }
 }

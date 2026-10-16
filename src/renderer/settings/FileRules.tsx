@@ -9,8 +9,7 @@ const LISTS: { list: FilterList; title: string; note: ReactNode }[] = [
     title: 'Only files matching',
     note: (
       <>
-        With rules here, only files that include one of them are kept. For example <code>ZProj</code> keeps only
-        the files with "ZProj" in their name.
+        Keeps only the files that contain one of them, e.g. <code>ZProj</code>.
       </>
     ),
   },
@@ -19,9 +18,8 @@ const LISTS: { list: FilterList; title: string; note: ReactNode }[] = [
     title: 'Skip files matching',
     note: (
       <>
-        Files that include any of them are left out. For example <code>thumbnail</code> skips every file with
-        "thumbnail" in its name. A rule starting with <code>^</code> filters the paths that start with it:{' '}
-        <code>^raw/</code> skips the folder raw.
+        Leaves out the files that contain any of them, e.g. <code>thumbnail</code>; <code>^raw/</code> skips the
+        folder raw.
       </>
     ),
   },
@@ -58,9 +56,9 @@ function RuleList(props: {
   }
 
   return (
+    // Label, fields, then the hint below, so both lists' fields line up whatever their hints' length.
     <div className="rule-list">
-      <span>{props.title}</span>
-      <span className="muted">{props.note}</span>
+      <span className="field-label">{props.title}</span>
       {settings.inputs[list].map((rule, index) => (
         <div key={index} className="rule">
           <input
@@ -95,6 +93,7 @@ function RuleList(props: {
           Add
         </button>
       </form>
+      <span className="field-hint">{props.note}</span>
     </div>
   )
 }

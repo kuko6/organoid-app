@@ -1,0 +1,38 @@
+<!-- @dsCard group="Image stage" height=150 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dock</title>
+<style>
+  html, body { margin: 0; }
+  body { padding: 0px; }
+</style>
+</head>
+<body class="og-app">
+<div class="og-stage" style="height: 150px; display: grid; place-items: end center; padding-bottom: 12px; box-sizing: border-box">
+  <svg class="og-image" viewBox="0 0 900 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><filter id="soft"><feGaussianBlur stdDeviation="1.6"/></filter></defs><g filter="url(#soft)" style="fill: var(--channel-nuclei)"><circle cx="204" cy="115" r="3.4" opacity="0.50"/><circle cx="77" cy="30" r="6.0" opacity="0.32"/><circle cx="578" cy="55" r="4.4" opacity="0.42"/><circle cx="173" cy="100" r="3.3" opacity="0.33"/><circle cx="18" cy="32" r="4.2" opacity="0.57"/><circle cx="341" cy="14" r="3.8" opacity="0.60"/><circle cx="57" cy="74" r="4.1" opacity="0.48"/><circle cx="305" cy="83" r="4.5" opacity="0.48"/><circle cx="811" cy="70" r="3.4" opacity="0.27"/><circle cx="851" cy="59" r="3.6" opacity="0.58"/><circle cx="521" cy="87" r="5.6" opacity="0.35"/><circle cx="321" cy="105" r="3.4" opacity="0.52"/><circle cx="88" cy="83" r="5.1" opacity="0.58"/><circle cx="759" cy="60" r="3.6" opacity="0.30"/><circle cx="476" cy="61" r="3.2" opacity="0.57"/><circle cx="457" cy="84" r="3.7" opacity="0.34"/><circle cx="11" cy="41" r="3.8" opacity="0.40"/><circle cx="339" cy="100" r="5.7" opacity="0.31"/><circle cx="357" cy="20" r="5.0" opacity="0.59"/><circle cx="182" cy="92" r="3.9" opacity="0.25"/><circle cx="688" cy="41" r="3.5" opacity="0.40"/><circle cx="209" cy="49" r="4.3" opacity="0.40"/><circle cx="530" cy="35" r="3.3" opacity="0.28"/><circle cx="96" cy="63" r="4.1" opacity="0.53"/><circle cx="454" cy="85" r="5.9" opacity="0.27"/><circle cx="15" cy="17" r="4.2" opacity="0.45"/><circle cx="669" cy="42" r="5.9" opacity="0.25"/><circle cx="752" cy="25" r="5.6" opacity="0.26"/><circle cx="869" cy="91" r="6.0" opacity="0.45"/><circle cx="160" cy="116" r="4.3" opacity="0.28"/><circle cx="545" cy="60" r="4.4" opacity="0.30"/><circle cx="110" cy="70" r="4.4" opacity="0.29"/><circle cx="396" cy="87" r="5.1" opacity="0.41"/><circle cx="354" cy="43" r="3.7" opacity="0.32"/><circle cx="402" cy="13" r="5.2" opacity="0.50"/><circle cx="550" cy="3" r="4.1" opacity="0.40"/><circle cx="84" cy="116" r="5.3" opacity="0.43"/><circle cx="635" cy="24" r="3.7" opacity="0.43"/><circle cx="670" cy="78" r="3.0" opacity="0.46"/><circle cx="818" cy="89" r="5.8" opacity="0.59"/><circle cx="201" cy="36" r="4.6" opacity="0.59"/></g></svg>
+  <div style="position: relative"><nav class="og-float og-dock" aria-label="Tools">
+    <button class="og-dock-button"><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M14.185 13.14l5.644 -2.202c1.625 -.634 1.538 -2.962 -.13 -3.473l-14.319 -4.382c-1.41 -.431 -2.73 .888 -2.298 2.298l4.382 14.318c.51 1.668 2.84 1.755 3.473 .13l2.202 -5.644a1.84 1.84 0 0 1 1.045 -1.045" /></svg>Select <kbd class="og-kbd">V</kbd></button>
+    <span class="og-dock-split">
+      <button class="og-dock-button selected" aria-pressed="true" title="Auto-outline: click inside the organoid, Shift-click outside it (A)"><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l3 0" /> <path d="M12 3l0 3" /> <path d="M7.8 7.8l-2.2 -2.2" /> <path d="M16.2 7.8l2.2 -2.2" /> <path d="M7.8 16.2l-2.2 2.2" /> <path d="M12 12l9 3l-4 2l-2 4l-3 -9" /></svg>Auto-outline <kbd class="og-kbd">A</kbd></button>
+      <span class="og-dock-split-sep" aria-hidden="true"></span>
+      <button class="og-dock-button og-dock-channel" aria-haspopup="menu" aria-expanded="false" title="The channel Auto-outline looks at (the segmentation model's input)"><span class="og-channel-swatch" style="background: var(--channel-nuclei)"></span>DAPI<svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6 -6l6 6" /></svg></button>
+    </span>
+    <button class="og-dock-button" aria-haspopup="menu" aria-expanded="false" title="Draw by hand: Freehand (F) or Polygon (P). Click again to switch between them"><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c2 -4.97 7.356 -11 9 -11c4.25 0 -5.5 11.958 -3 13s5.65 -6.678 7.4 -5.902c1.75 .777 -1.05 7.589 -.3 8.63s3.15 -.897 3.9 -2.728" /></svg>Freehand <kbd class="og-kbd">F</kbd><svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-left: -2px"><path d="M6 15l6 -6l6 6" /></svg></button>
+    <span class="og-dock-sep"></span>
+    <button class="og-dock-button next"><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21l15 -15l-3 -3l-15 15l3 3" /> <path d="M15 6l3 3" /> <path d="M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2" /> <path d="M19 13a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2" /></svg>Outline <kbd class="og-kbd">S</kbd></button>
+    <button class="og-dock-button" disabled><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5l10 -10" /></svg>Keep <kbd class="og-kbd">C</kbd></button>
+    <span class="og-dock-sep"></span>
+    <span class="og-dock-anchor">
+      <span class="og-float og-dock-over" role="group" aria-label="Undo and redo">
+        <button class="og-dock-button" aria-label="Undo" title="Undo the last click (⌘Z)"><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-4 -4l4 -4" /> <path d="M5 10h11a4 4 0 1 1 0 8h-1" /></svg></button>
+        <span class="og-dock-over-sep" aria-hidden="true"></span>
+        <button class="og-dock-button" aria-label="Redo" disabled title="Nothing to redo (⇧⌘Z)"><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l4 -4l-4 -4" /> <path d="M19 10h-11a4 4 0 1 0 0 8h1" /></svg></button>
+      </span>
+      <button class="og-dock-button" title="Mark this image done and open the next unfinished one (N)"><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l5 5l-5 5" /> <path d="M13 7l5 5l-5 5" /></svg>Done <kbd class="og-kbd">N</kbd></button>
+    </span>
+  </nav></div>
+</div>
+</body>
+</html>

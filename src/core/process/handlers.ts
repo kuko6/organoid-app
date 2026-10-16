@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { z } from 'zod'
 import { roundPoint } from '../annotations/geojson'
 import { AnnotationObjectSchema, PointSchema } from '../annotations/types'
@@ -9,7 +10,7 @@ import { ProjectMeasurements } from '../measurement/projectMeasurements'
 import { exportProject } from '../project/projectExport'
 import { createProject } from '../project/projectFile'
 import type { ProjectStore } from '../project/projectStore'
-import type { RecentProjects } from '../project/recents'
+import { projectProgress, type RecentProjects } from '../project/recents'
 import type { CoreMethods } from '../protocol'
 import { PromptsSchema } from '../segmentation/prompts'
 import type { SegmentationImage, Segmenter } from '../segmentation/segmenter'
@@ -74,10 +75,10 @@ export function createHandlers(deps: {
     if (opened.dataRoot) access.grant(opened.dataRoot)
     await recents.touch({
       projectDir: opened.projectDir,
+      dataRoot: opened.dataRoot ?? undefined,
       name: opened.file.name,
       openedAt: new Date().toISOString(),
-      done: Object.keys(opened.file.statuses).length,
-      total: opened.grouping?.images.length ?? 0,
+      ...projectProgress(opened.grouping?.images ?? [], opened.file.statuses),
     })
     return opened
   }
@@ -98,7 +99,13 @@ export function createHandlers(deps: {
       return openProject(await access.resolve(projectDir))
     },
     async updateProject({ projectDir, patch }) {
-      return projects.update(projectDir, patch)
+      const file = await projects.update(projectDir, patch)
+      if (patch.statuses) {
+        // The start screen's progress follows images marked done; failing that never fails the save.
+        const project = projects.overview(projectDir)
+        await recents.progress(project.projectDir, projectProgress(project.images, file.statuses)).catch(() => {})
+      }
+      return file
     },
     async reconfigureProject({ projectDir, patch }) {
       await projects.reconfigure(projectDir, patch)
@@ -145,7 +152,7 @@ export function createHandlers(deps: {
       return exportProject({ projects, measurements }, projectDir, await access.resolve(parent), ids)
     },
     async listRecent() {
-      return recents.list()
+      return { home: homedir(), projects: await recents.list() }
     },
     async forgetRecent({ projectDir }) {
       await recents.remove(projectDir)

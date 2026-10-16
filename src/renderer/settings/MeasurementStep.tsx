@@ -1,284 +1,137 @@
-import { IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react'
+import type { GroupedImage } from '../../core/grouping/groupFiles'
 import { usesThreshold } from '../../core/measurement/metrics'
 import { measuredChannels } from '../../core/settings/channelRules'
-import {
-  columnName,
-  duplicateColumnNames,
-  measurementColumnIds,
-  moveColumn,
-  patternFields,
-  renameColumn,
-  SUMMARY_COUNT_COLUMNS,
-} from '../../core/settings/columns'
-import {
-  addSummary,
-  removeSummary,
-  setThresholdScope,
-  toggleMetric,
-  toggleSummaryField,
-  toggleThresholdChannel,
-  updateSummary,
-} from '../../core/settings/edit'
+import { duplicateColumnNames, patternFields } from '../../core/settings/columns'
+import { setThresholdScope, toggleThresholdChannel } from '../../core/settings/edit'
 import type { Settings } from '../../core/settings/schema'
-import { COLUMN_DESCRIPTIONS, CONVERSIONS, METRIC_GROUPS } from './measurementOptions'
+import { Notice } from '../lib/Notice'
+import { ExportPreview } from './ExportPreview'
+import { Fold } from './Fold'
+import { CONVERSIONS, scopeHint } from './measurementOptions'
+import { objectNoun } from './measurementPreview'
+import { SummarySheets } from './SummarySheets'
+
+type Scope = Settings['measurement']['thresholds']['scope']
 
 /**
- * How objects are measured and exported: the conversion, the metrics, how
- * thresholds are shared, and the export's columns and summary sheets.
+ * How objects are measured and exported: the measurements table as it will
+ * look (its columns are edited in place), the two choices that change the
+ * numbers, and under More options which channels get cutoffs and the
+ * summary sheets.
  */
 export function MeasurementStep(props: {
   settings: Settings
+  /** The image whose fields fill the example table (the first one). */
+  image: GroupedImage | undefined
   onChange: (settings: Settings) => void
-  /** Where measured channels are chosen: the wizard's Channels step, or nowhere once a project exists. */
+  /** Where measured channels are chosen: the wizard's Channels step, or the dialog's Channels tab. */
   measuredNote: string
 }) {
   const { settings, onChange } = props
   const { measurement } = settings
   const measured = measuredChannels(settings)
   const fields = patternFields(settings)
-  const thresholdMetrics = measurement.metrics.filter(usesThreshold)
+  const duplicates = duplicateColumnNames(settings)
+  const needsCutoff = measurement.metrics.some(usesThreshold)
+  const scope = measurement.thresholds.scope
+  const conversion = CONVERSIONS.find((option) => option.value === measurement.conversion)
+  const thresholded = measurement.thresholds.channels
 
   return (
     <div className="measurement-step">
-      <section>
-        <h3>Measured channels</h3>
-        {measured.length > 0 ? (
-          <p>
-            {measured.join(', ')} <span className="muted">({props.measuredNote})</span>
-          </p>
-        ) : (
-          <p className="error">No channel is measured ({props.measuredNote}).</p>
+      <section className="wizard-section">
+        <h2>What you'll get</h2>
+        <p className="muted">
+          One row per {objectNoun(settings)} and channel in measurements.csv, shown with example values. Click a column
+          to rename, move or remove it.
+        </p>
+        {measured.length === 0 && (
+          <Notice kind="warning" title="No channel is measured">
+            Tick Measured for the channels to score: {props.measuredNote}.
+          </Notice>
+        )}
+        <ExportPreview settings={settings} image={props.image} onChange={onChange} />
+        {duplicates.length > 0 && (
+          <p className="error">More than one column is called {duplicates.join(', ')}. Rename one of them.</p>
         )}
       </section>
 
-      <section>
-        <h3>Conversion</h3>
-        <p className="muted">How pixel values become the numbers that are measured and thresholded.</p>
-        <div className="choices">
-          {CONVERSIONS.map((option) => (
-            <label key={option.value} className={`choice${measurement.conversion === option.value ? ' selected' : ''}`}>
-              <input
-                type="radio"
-                name="conversion"
-                checked={measurement.conversion === option.value}
-                onChange={() => onChange({ ...settings, measurement: { ...measurement, conversion: option.value } })}
-              />
-              <span>
-                <strong>{option.name}</strong>
-                <span className="muted">{option.description}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h3>Metrics</h3>
-        <p className="muted">Measured per object and channel; each becomes a column of the export.</p>
-        <div className="metric-groups">
-          {METRIC_GROUPS.map((group) => (
-            <div key={group.name} className="metric-group">
-              <h4>{group.name}</h4>
-              {group.note && <p className="muted">{group.note}</p>}
-              {group.metrics.map(({ metric, name, description }) => {
-                const on = measurement.metrics.includes(metric)
-                const last = on && measurement.metrics.length === 1
-                return (
-                  <label key={metric} className="choice" title={last ? 'At least one metric is needed' : undefined}>
-                    <input type="checkbox" checked={on} disabled={last} onChange={() => onChange(toggleMetric(settings, metric))} />
-                    <span>
-                      <strong>{name}</strong>
-                      <span className="muted">{description}</span>
-                    </span>
-                  </label>
-                )
-              })}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h3>Thresholds</h3>
-        <p className="muted">A threshold splits a channel's pixels into signal and background. You set the values in the workspace.</p>
-        <div className="form-grid">
-          <label>
-            One threshold
+      <section className="wizard-section">
+        <h2>Two choices that change the numbers</h2>
+        <div className="form-columns">
+          <label className="field">
+            <span className="field-label">Brightness</span>
             <select
-              value={measurement.thresholds.scope === 'field' ? `field:${measurement.thresholds.field ?? ''}` : measurement.thresholds.scope}
-              onChange={(event) => {
-                const [scope, field] = event.target.value.split(':') as [Settings['measurement']['thresholds']['scope'], string?]
-                onChange(setThresholdScope(settings, scope, field))
-              }}
+              value={measurement.conversion}
+              onChange={(event) =>
+                onChange({
+                  ...settings,
+                  measurement: { ...measurement, conversion: event.target.value as typeof measurement.conversion },
+                })
+              }
             >
-              <option value="none">None: no thresholds</option>
-              <option value="global">For all images</option>
-              {fields.map((field) => (
-                <option key={field} value={`field:${field}`}>
-                  Per {field}
+              {CONVERSIONS.map((option) => (
+                <option key={option.value} value={option.value} title={option.description}>
+                  {option.name}
                 </option>
               ))}
-              <option value="image">Per image</option>
             </select>
+            {conversion && (
+              <span className="field-hint" title={conversion.description}>
+                {conversion.summary}
+              </span>
+            )}
           </label>
-          {measurement.thresholds.scope !== 'none' && (
-            <div className="wide">
-              <span>Thresholded channels</span>
+          <label className="field">
+            <span className="field-label">One cutoff for</span>
+            <select
+              value={scope === 'field' ? `field:${measurement.thresholds.field ?? ''}` : scope}
+              onChange={(event) => {
+                const [next, field] = event.target.value.split(':') as [Scope, string?]
+                onChange(setThresholdScope(settings, next, field))
+              }}
+            >
+              <option value="global">All images</option>
+              {fields.map((field) => (
+                <option key={field} value={`field:${field}`}>
+                  Each {field}
+                </option>
+              ))}
+              <option value="image">Each image</option>
+              <option value="none">No cutoffs</option>
+            </select>
+            <span className={scope === 'none' && needsCutoff ? 'field-error' : 'field-hint'}>
+              {scopeHint(scope, measurement.thresholds.field)}
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <Fold title="More options" text="Which channels get a cutoff, and summary sheets in the workbook">
+        <div className="more-options">
+          {scope !== 'none' && (
+            <div className="field">
+              <span className="field-label">Channels with a cutoff</span>
               <div className="chips">
                 {measured.map((label) => (
                   <button
                     key={label}
                     type="button"
-                    className={`chip${measurement.thresholds.channels.includes(label) ? ' selected' : ''}`}
+                    className={`chip${thresholded.includes(label) ? ' selected' : ''}`}
+                    aria-pressed={thresholded.includes(label)}
                     onClick={() => onChange(toggleThresholdChannel(settings, label))}
                   >
                     {label}
                   </button>
                 ))}
-                {measured.length === 0 && <span className="muted">Measured channels can be thresholded.</span>}
+                {measured.length === 0 && <span className="muted">Measured channels can get a cutoff.</span>}
               </div>
+              <span className="field-hint">You set a cutoff for each of them in the Thresholds panel (T).</span>
             </div>
           )}
+          <SummarySheets settings={settings} onChange={onChange} />
         </div>
-        {measurement.thresholds.scope === 'none' && thresholdMetrics.length > 0 && (
-          <p className="error">
-            Without thresholds, every pixel counts as signal in the threshold metrics you chose.
-          </p>
-        )}
-      </section>
-
-      <ExportSection settings={settings} fields={fields} onChange={onChange} />
+      </Fold>
     </div>
-  )
-}
-
-function ExportSection(props: { settings: Settings; fields: string[]; onChange: (settings: Settings) => void }) {
-  const { settings, fields, onChange } = props
-  const ids = measurementColumnIds(settings)
-  const summaries = settings.export.summaries
-  const duplicates = duplicateColumnNames(settings)
-  const describe = (id: string) =>
-    COLUMN_DESCRIPTIONS[id] ??
-    METRIC_GROUPS.flatMap((group) => group.metrics).find((each) => each.metric === id)?.name ??
-    (fields.includes(id) ? 'Field from the file names' : '')
-
-  const nameField = (id: string) => (
-    <input
-      value={settings.export.columns[id] ?? ''}
-      placeholder={id}
-      spellCheck={false}
-      aria-label={`Export name of ${id}`}
-      onChange={(event) => onChange(renameColumn(settings, id, event.target.value))}
-      onBlur={(event) => onChange(renameColumn(settings, id, event.target.value.trim()))}
-    />
-  )
-
-  return (
-    <section>
-      <h3>Export</h3>
-      <p className="muted">
-        The measurements table has a row per object and channel. Rename a column to match what your analysis expects;
-        leave it empty to keep its name.
-      </p>
-      <div className="table-scroll export-columns">
-        <table>
-          <thead>
-            <tr>
-              <th>Order</th>
-              <th>Column</th>
-              <th>Name in the export</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ids.map((id, at) => (
-              <tr key={id}>
-                <td>
-                  <span className="order">
-                    <button
-                      type="button"
-                      className="icon"
-                      disabled={at === 0}
-                      aria-label={`Move ${id} earlier`}
-                      onClick={() => onChange(moveColumn(settings, id, -1))}
-                    >
-                      <IconArrowUp aria-hidden="true" size={13} stroke={1.8} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon"
-                      disabled={at === ids.length - 1}
-                      aria-label={`Move ${id} later`}
-                      onClick={() => onChange(moveColumn(settings, id, 1))}
-                    >
-                      <IconArrowDown aria-hidden="true" size={13} stroke={1.8} />
-                    </button>
-                  </span>
-                </td>
-                <td>
-                  <span className="mono">{id}</span> <span className="muted">{describe(id)}</span>
-                </td>
-                <td>{nameField(id)}</td>
-              </tr>
-            ))}
-            {summaries.length > 0 &&
-              SUMMARY_COUNT_COLUMNS.map((id) => (
-                <tr key={id}>
-                  <td className="muted">summaries</td>
-                  <td>
-                    <span className="mono">{id}</span> <span className="muted">{describe(id)}</span>
-                  </td>
-                  <td>{nameField(id)}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="muted export-preview">
-        Columns: <span className="mono">{ids.map((id) => columnName(settings, id)).join(', ')}</span>
-      </p>
-      {duplicates.length > 0 && <p className="error">More than one column is called {duplicates.join(', ')}.</p>}
-
-      <h4>Summary sheets</h4>
-      <p className="muted">
-        Extra sheets in the workbook with the mean of every metric per group, e.g. per sample. Summary columns are
-        named mean_&lt;metric&gt;_&lt;channel&gt;.
-      </p>
-      {summaries.map((summary, index) => (
-        <div key={index} className="summary-row">
-          <input
-            value={summary.name}
-            aria-label="Sheet name"
-            onChange={(event) => onChange(updateSummary(settings, index, { name: event.target.value }))}
-            onBlur={(event) => onChange(updateSummary(settings, index, { name: event.target.value.trim() }))}
-          />
-          <div className="chips" aria-label="Grouped by">
-            {fields.map((field) => (
-              <button
-                key={field}
-                type="button"
-                className={`chip${summary.by.includes(field) ? ' selected' : ''}`}
-                onClick={() => onChange(toggleSummaryField(settings, index, field))}
-              >
-                {field}
-              </button>
-            ))}
-          </div>
-          <select
-            value={summary.weight}
-            aria-label="Weighting"
-            onChange={(event) => onChange(updateSummary(settings, index, { weight: event.target.value as typeof summary.weight }))}
-          >
-            <option value="object">Each object counts once</option>
-            <option value="image">Each image counts once</option>
-          </select>
-          <button type="button" className="icon" aria-label={`Remove ${summary.name}`} onClick={() => onChange(removeSummary(settings, index))}>
-            <IconX aria-hidden="true" size={14} stroke={1.8} />
-          </button>
-        </div>
-      ))}
-      <button type="button" onClick={() => onChange(addSummary(settings))}>
-        Add summary sheet
-      </button>
-    </section>
   )
 }

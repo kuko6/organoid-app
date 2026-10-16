@@ -16,13 +16,13 @@ export const TOOLS: ToolDefinition[] = [
     id: 'edit',
     label: 'Select',
     key: { code: 'KeyV' },
-    hint: 'Select and edit: drag inside to move, drag a vertex to reshape, click an edge to add a vertex, Option-click a vertex to delete it',
+    hint: 'Select and edit outlines: drag inside to move, drag a vertex to reshape, click an edge to add a vertex, Option-click a vertex to delete it',
   },
   {
     id: 'prompt',
-    label: 'Click',
+    label: 'Auto-outline',
     key: { code: 'KeyA' },
-    hint: 'Click inside the object; Shift-click or right-click outside it; Shift-drag a box; then S to segment. Drag a point to move it, click it to flip it, Option-click to delete it',
+    hint: 'The segmentation model outlines the object: click inside it, Shift-click or right-click outside it, Shift-drag a box, then S. Drag a click to move it, click it to flip it, Option-click to delete it',
   },
   {
     id: 'freehand',

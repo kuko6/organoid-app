@@ -1,0 +1,25 @@
+<!-- @dsCard group="Forms" height=140 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choice</title>
+<style>
+  html, body { margin: 0; }
+  body { padding: 16px; }
+</style>
+</head>
+<body class="og-app">
+<div class="og-choices" style="max-width: 760px">
+  <label class="og-choice selected"><input type="radio" name="c" checked>
+    <span class="og-choice-body"><span class="og-choice-name">Same as ImageJ</span>
+    <span class="og-choice-text">Stretches each image to 0-255 like ImageJ's 8-bit conversion. Scores match your earlier analyses.</span></span></label>
+  <label class="og-choice"><input type="radio" name="c">
+    <span class="og-choice-body"><span class="og-choice-name">Fixed range</span>
+    <span class="og-choice-text">The same conversion for every image, so values compare across images.</span></span></label>
+  <label class="og-choice"><input type="radio" name="c">
+    <span class="og-choice-body"><span class="og-choice-name">Raw values</span>
+    <span class="og-choice-text">The camera's own numbers, unconverted.</span></span></label>
+</div>
+</body>
+</html>

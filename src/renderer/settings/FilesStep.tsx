@@ -1,10 +1,17 @@
+import { IconCheck, IconCopy } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import type { GroupingIssue, IgnoredFile } from '../../core/grouping/groupFiles'
 import { addRule, skipRules } from '../../core/settings/fileFilters'
 import { patternGroupNames, type Settings } from '../../core/settings/schema'
+import { count } from '../lib/words'
+import { Notice } from '../lib/Notice'
+import { Fold } from './Fold'
 import { FileRules } from './FileRules'
+import { groupingNotice, imageNameExample } from './filesView'
 import type { Grouping } from './useGrouping'
 
+/** Image rows shown until "and N more" is clicked, and at most after. */
+const PREVIEW_ROWS = 3
 const MAX_ROWS = 300
 const MAX_ISSUES_PER_KIND = 8
 const MAX_IGNORED = 50
@@ -71,6 +78,7 @@ export function FilesStep(props: {
 }) {
   const { inputs } = props.settings
   const [copied, setCopied] = useState(false)
+  const [allRows, setAllRows] = useState(false)
   const setInputs = (patch: Partial<Settings['inputs']>) =>
     props.onChange({ ...props.settings, inputs: { ...inputs, ...patch } })
 
@@ -101,84 +109,121 @@ export function FilesStep(props: {
     issuesByKind.set(issue.kind, [...(issuesByKind.get(issue.kind) ?? []), issue])
   }
 
+  const notice = result && groupingNotice(result)
+  const example = imageNameExample(props.settings, result?.images[0])
+  const rules = inputs.include.length + inputs.exclude.length
+  const rows = result ? result.images.slice(0, allRows ? MAX_ROWS : PREVIEW_ROWS) : []
+  const hidden = result ? result.images.length - rows.length : 0
+
   return (
     <div className="files-step">
-      <div className="form-grid">
-        <label>
-          Match against
-          <select
-            value={inputs.matchOn}
-            onChange={(event) => setInputs({ matchOn: event.target.value as Settings['inputs']['matchOn'] })}
-          >
-            <option value="filename">File name</option>
-            <option value="relativePath">Path inside the folder</option>
-          </select>
-        </label>
-        <label className="wide">
-          Pattern (regular expression with named groups)
-          <span className="row">
+      <section className="wizard-section">
+        <h2>How file names become images</h2>
+        <div className="form-columns">
+          <label className="field">
+            <span className="field-label">Match against</span>
+            <select
+              value={inputs.matchOn}
+              onChange={(event) => setInputs({ matchOn: event.target.value as Settings['inputs']['matchOn'] })}
+            >
+              <option value="filename">File name</option>
+              <option value="relativePath">Path inside the folder</option>
+            </select>
+          </label>
+          <div className="field wide">
+            <label className="field-label" htmlFor="files-pattern">
+              File name pattern
+            </label>
+            <div className="input-row">
+              {/* A textarea so long patterns wrap; it stays one line of text. */}
+              <textarea
+                id="files-pattern"
+                className="mono"
+                rows={2}
+                value={inputs.pattern}
+                spellCheck={false}
+                onChange={(event) => setInputs({ pattern: event.target.value.replace(/[\r\n]/g, '') })}
+                onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
+              />
+              <button
+                type="button"
+                className="with-icon"
+                onClick={copyPrompt}
+                title="Copies a request with sample file names for ChatGPT or similar"
+              >
+                {copied ? (
+                  <IconCheck aria-hidden="true" size={15} stroke={1.8} />
+                ) : (
+                  <IconCopy aria-hidden="true" size={15} stroke={1.8} />
+                )}
+                {copied ? 'Copied' : 'Copy AI prompt'}
+              </button>
+            </div>
+            <span className="field-hint">Named groups become fields; the channel group tells one image's files apart.</span>
+          </div>
+          <label className="field">
+            <span className="field-label">File types</span>
+            <input
+              value={inputs.extensions.join(', ')}
+              onChange={(event) =>
+                setInputs({
+                  extensions: event.target.value
+                    .split(',')
+                    .map((extension) => extension.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">Image name</span>
             <input
               className="mono"
-              value={inputs.pattern}
-              spellCheck={false}
-              onChange={(event) => setInputs({ pattern: event.target.value })}
+              value={inputs.imageName ?? ''}
+              placeholder={inputs.imageKey.map((key) => `{${key}}`).join('_')}
+              onChange={(event) => setInputs({ imageName: event.target.value || undefined })}
             />
-            <button onClick={copyPrompt} title="Copies a request with sample file names for ChatGPT or similar">
-              {copied ? 'Copied' : 'Copy AI prompt'}
-            </button>
-          </span>
-        </label>
-        <label>
-          File types
-          <input
-            value={inputs.extensions.join(', ')}
-            onChange={(event) =>
-              setInputs({
-                extensions: event.target.value
-                  .split(',')
-                  .map((extension) => extension.trim())
-                  .filter(Boolean),
-              })
-            }
-          />
-        </label>
-        <label>
-          Image name
-          <input
-            className="mono"
-            value={inputs.imageName ?? ''}
-            placeholder={inputs.imageKey.map((key) => `{${key}}`).join('_')}
-            onChange={(event) => setInputs({ imageName: event.target.value || undefined })}
-          />
-        </label>
-        <div className="wide">
-          <span>Fields that identify one image</span>
-          <div className="chips">
-            {groups.map((name) => (
-              <button
-                key={name}
-                className={`chip ${inputs.imageKey.includes(name) ? 'selected' : ''}`}
-                onClick={() => toggleKey(name)}
-              >
-                {name}
-              </button>
-            ))}
-            {groups.length === 0 && <span className="muted">The pattern has no named groups yet.</span>}
+            {example && <span className="field-hint">{example}</span>}
+          </label>
+          <div className="field">
+            <span className="field-label">Fields that identify one image</span>
+            <div className="chips">
+              {groups.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={`chip ${inputs.imageKey.includes(name) ? 'selected' : ''}`}
+                  aria-pressed={inputs.imageKey.includes(name)}
+                  onClick={() => toggleKey(name)}
+                >
+                  {name}
+                </button>
+              ))}
+              {groups.length === 0 && <span className="muted">The pattern has no named groups yet.</span>}
+            </div>
           </div>
         </div>
-      </div>
-      <FileRules settings={props.settings} paths={props.paths} onChange={props.onChange} />
+      </section>
+
+      <Fold
+        title="Skip or keep files"
+        text={rules > 0 ? `${count(rules, 'rule')} on the file path` : 'Rules on the file path, for example to skip a folder'}
+        defaultOpen={rules > 0}
+      >
+        <FileRules settings={props.settings} paths={props.paths} onChange={props.onChange} />
+      </Fold>
 
       {'error' in props.grouping ? (
-        <p className="error">{props.grouping.error}</p>
+        <Notice kind="error" title="The pattern can't be read">
+          {props.grouping.error}
+        </Notice>
       ) : (
-        result && (
-          <>
-            <p className="summary">
-              {props.paths.length} files · {result.ignored.length} ignored · {result.images.length} images ·{' '}
-              {result.images.filter((image) => image.missing.length === 0).length} complete ·{' '}
-              {result.issues.length} issues
-            </p>
+        result &&
+        notice && (
+          <div className="files-result">
+            <Notice kind={notice.kind} title={notice.title}>
+              {notice.text}
+            </Notice>
             {[...issuesByKind].map(([kind, issues]) => (
               <details key={kind} className="issue-group">
                 <summary>
@@ -209,7 +254,7 @@ export function FilesStep(props: {
             ))}
             {result.ignored.length > 0 && (
               <details className="issue-group ignored">
-                <summary>Ignored files ({result.ignored.length})</summary>
+                <summary>Skipped files ({result.ignored.length})</summary>
                 <ul>
                   {result.ignored.slice(0, MAX_IGNORED).map((file) => (
                     <li key={file.path}>
@@ -222,39 +267,55 @@ export function FilesStep(props: {
                 </ul>
               </details>
             )}
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Image</th>
-                    {groups.map((name) => (
-                      <th key={name}>{name}</th>
-                    ))}
-                    <th>Channels</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.images.slice(0, MAX_ROWS).map((image) => (
-                    <tr key={image.id} className={image.missing.length > 0 ? 'incomplete' : ''}>
-                      <td>{image.name}</td>
+            {result.images.length > 0 && (
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Image</th>
                       {groups.map((name) => (
-                        <td key={name}>{image.fields[name] ?? ''}</td>
+                        <th key={name}>{name}</th>
                       ))}
-                      <td>
-                        {image.files.map((file) => file.channel ?? 'from file').join(', ')}
-                        {image.missing.length > 0 && (
-                          <span className="error"> · missing {image.missing.join(', ')}</span>
-                        )}
-                      </td>
+                      <th>Channels</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              {result.images.length > MAX_ROWS && (
-                <p className="muted">Showing the first {MAX_ROWS} of {result.images.length} images.</p>
-              )}
-            </div>
-          </>
+                  </thead>
+                  <tbody>
+                    {rows.map((image) => (
+                      <tr key={image.id} className={image.missing.length > 0 ? 'incomplete' : ''}>
+                        <td>{image.name}</td>
+                        {groups.map((name) => (
+                          <td key={name}>{image.fields[name] ?? ''}</td>
+                        ))}
+                        <td>
+                          {image.files.map((file) => file.channel ?? 'from file').join(', ')}
+                          {image.missing.length > 0 && (
+                            <span className="error"> · missing {image.missing.join(', ')}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  {hidden > 0 && (
+                    <tfoot>
+                      <tr>
+                        <td colSpan={groups.length + 2}>
+                          {allRows ? (
+                            <span className="muted">
+                              Showing the first {MAX_ROWS} of {result.images.length} images.
+                            </span>
+                          ) : (
+                            <button type="button" className="link" onClick={() => setAllRows(true)}>
+                              and {hidden} more
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            )}
+          </div>
         )
       )}
     </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rankTemplates } from '../grouping/detectTemplate'
 import { channelMatcher } from './channelRules'
-import { columnName, duplicateColumnNames, measurementColumnIds, moveColumn, renameColumn } from './columns'
+import { columnName, duplicateColumnNames, measurementColumnIds, moveColumn, placeColumn, renameColumn } from './columns'
 import {
   addChannelFor,
   addSummary,
@@ -112,6 +112,14 @@ describe('export columns', () => {
     expect(moveColumn(lab, 'sample', -1)).toBe(lab)
     // New metrics follow the stored order.
     expect(measurementColumnIds(toggleMetric(moved, 'area')).at(-1)).toBe('area')
+  })
+
+  it('places a dragged column before another one, or last', () => {
+    expect(measurementColumnIds(placeColumn(lab, 'threshold', 'object')).slice(0, 4)).toEqual(['sample', 'roi', 'threshold', 'object'])
+    expect(measurementColumnIds(placeColumn(lab, 'sample', null)).at(-1)).toBe('sample')
+    expect(placeColumn(lab, 'roi', 'object')).toBe(lab)
+    expect(placeColumn(lab, 'object', 'object')).toBe(lab)
+    expect(placeColumn(lab, 'nope', null)).toBe(lab)
   })
 
   it('finds names used twice', () => {

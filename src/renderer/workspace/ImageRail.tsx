@@ -1,76 +1,119 @@
-import { useState } from 'react'
+import { IconSearch } from '@tabler/icons-react'
+import { useState, type RefObject } from 'react'
+import type { GroupedImage } from '../../core/grouping/groupFiles'
 import type { ImageGroup, Statuses } from './imageGroups'
+import { emptyRailMessage, isDone, railGroups, railProgress } from './railView'
 
 /**
- * The image list, grouped by the project's navigator field. Each row shows
- * its status (● done, ○ not done; click to toggle) and object count.
+ * The image list, grouped by the project's navigator field, under the
+ * project's progress and a filter. Each row shows its status (a filled dot
+ * when done, a hollow ring when not; click to toggle) and object count.
  */
 export function ImageRail(props: {
+  images: readonly GroupedImage[]
   groups: ImageGroup[]
-  grouped: boolean
+  /** The navigator's group field; undefined when the project doesn't group. */
+  groupBy: string | undefined
   statuses: Statuses
   /** Committed objects per image name. */
   counts: Record<string, number>
   selectedId: string | null
   onSelect: (id: string) => void
   onSetDone: (name: string, done: boolean) => void
+  /** The filter field, so ⌘F can focus it. */
+  filterRef: RefObject<HTMLInputElement | null>
 }) {
+  const [query, setQuery] = useState('')
   const [unfinishedOnly, setUnfinishedOnly] = useState(false)
-  const isDone = (name: string) => props.statuses[name] === 'done'
+  const filter = { query, unfinishedOnly }
+  const groups = railGroups(props.groups, props.groupBy, props.statuses, filter)
+  const progress = railProgress(props.images, props.statuses)
 
   return (
-    <nav className="rail">
-      <label className="row muted">
-        <input type="checkbox" checked={unfinishedOnly} onChange={() => setUnfinishedOnly(!unfinishedOnly)} />
-        Unfinished only
-      </label>
-      {props.groups.map((group) => {
-        const shown = unfinishedOnly ? group.images.filter((image) => !isDone(image.name)) : group.images
-        if (shown.length === 0) return null
-        return (
-          <section key={group.key}>
-            {props.grouped && (
-              <h3>
-                {group.key || '(none)'}
-                <span className="muted">
-                  {group.images.filter((image) => isDone(image.name)).length}/{group.images.length}
-                </span>
-              </h3>
-            )}
-            <ul>
-              {shown.map((image) => {
-                const done = isDone(image.name)
-                const count = props.counts[image.name] ?? 0
-                return (
-                  <li
-                    key={image.id}
-                    className={[
-                      'rail-item',
-                      image.id === props.selectedId && 'selected',
-                      image.missing.length > 0 && 'incomplete',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
+    <nav className="rail" aria-label="Images">
+      <div className="rail-head">
+        <div className="rail-progress-text">
+          <strong>{progress.text}</strong>
+          <span className="muted">{progress.percent}%</span>
+        </div>
+        <div className="progress" role="progressbar" aria-label="Images done" aria-valuenow={progress.percent}>
+          <span style={{ width: `${progress.percent}%` }} />
+        </div>
+        <label className="search">
+          <IconSearch aria-hidden="true" size={14} stroke={1.8} />
+          <input
+            ref={props.filterRef}
+            type="search"
+            placeholder="Filter images"
+            aria-label="Filter images"
+            title="Filter by name or field value (⌘F; Esc clears)"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return
+              // The first Escape clears, the next one hands the keys back to the image.
+              if (query) setQuery('')
+              else event.currentTarget.blur()
+              event.preventDefault()
+            }}
+          />
+        </label>
+        <label className="row muted">
+          <input type="checkbox" checked={unfinishedOnly} onChange={() => setUnfinishedOnly(!unfinishedOnly)} />
+          Unfinished only
+        </label>
+      </div>
+      {groups.length === 0 && <p className="rail-empty muted">{emptyRailMessage(filter)}</p>}
+      {groups.map((group) => (
+        <section key={group.key}>
+          {group.heading && (
+            <h3 className="rail-group">
+              <span>{group.heading}</span>
+              <span>
+                {group.done}/{group.total}
+              </span>
+            </h3>
+          )}
+          <ul>
+            {group.images.map((image) => {
+              const done = isDone(props.statuses, image)
+              const count = props.counts[image.name] ?? 0
+              return (
+                <li
+                  key={image.id}
+                  className={[
+                    'rail-item',
+                    image.id === props.selectedId && 'selected',
+                    image.missing.length > 0 && 'incomplete',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <button
+                    className={`rail-status${done ? ' done' : ''}`}
+                    aria-pressed={done}
+                    aria-label={done ? 'Done' : 'Not done'}
+                    title={done ? 'Done: click to mark as not done' : 'Not done: click to mark as done'}
+                    onClick={() => props.onSetDone(image.name, !done)}
+                  />
+                  <button
+                    className="rail-name"
+                    title={
+                      image.missing.length > 0
+                        ? `Missing ${image.missing.length === 1 ? 'channel' : 'channels'}: ${image.missing.join(', ')}`
+                        : undefined
+                    }
+                    onClick={() => props.onSelect(image.id)}
                   >
-                    <button
-                      className="rail-status"
-                      aria-pressed={done}
-                      title={done ? 'Done: click to mark as not done' : 'Not done: click to mark as done'}
-                      onClick={() => props.onSetDone(image.name, !done)}
-                    >
-                      {done ? '●' : '○'}
-                    </button>
-                    <button className="rail-name" onClick={() => props.onSelect(image.id)}>
-                      {image.name}
-                      {count > 0 && <span className="count">{count}</span>}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        )
-      })}
+                    <span className="rail-name-text">{image.name}</span>
+                    {count > 0 && <span className="count">{count}</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
     </nav>
   )
 }

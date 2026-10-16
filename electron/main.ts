@@ -3,7 +3,9 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   MessageChannelMain,
+  nativeTheme,
   session,
   utilityProcess,
   type UtilityProcess,
@@ -11,6 +13,15 @@ import {
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import type { CoreControlMessage } from '../src/core/protocol'
+import {
+  applyReport,
+  DEFAULT_APPEARANCE,
+  launchBackground,
+  loadAppearance,
+  readReport,
+  saveAppearance,
+  type Appearance,
+} from './appearance'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DIST = path.join(here, '..', 'dist')
@@ -20,6 +31,9 @@ let window: BrowserWindow | null = null
 let core: UtilityProcess | null = null
 /** Set on quit, when the core is stopped on purpose. */
 let quitting = false
+/** The person's theme as the page last reported it (appearance.ts); read once the app is ready. */
+let appearance: Appearance = DEFAULT_APPEARANCE
+const appearanceFile = () => path.join(app.getPath('userData'), 'appearance.json')
 
 function sendToCore(message: CoreControlMessage, transfer?: Electron.MessagePortMain[]) {
   core?.postMessage(message, transfer)
@@ -56,7 +70,8 @@ function createWindow() {
   window = new BrowserWindow({
     width: 1440,
     height: 900,
-    backgroundColor: '#050506',
+    // The page's own window colour, so a light theme doesn't open on a dark frame.
+    backgroundColor: launchBackground(appearance, nativeTheme.shouldUseDarkColors),
     title: 'Organoid app',
     webPreferences: {
       preload: path.join(here, 'preload.mjs'),
@@ -173,10 +188,63 @@ app.on('before-quit', () => {
   core?.kill()
 })
 
+/**
+ * Electron's default macOS menus, plus Settings… (⌘,) in the app menu, as
+ * every Mac app has it. The page opens its Settings dialog when told.
+ */
+function setApplicationMenu() {
+  const openSettings = () => window?.webContents.send('open-settings')
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: app.name,
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: openSettings },
+          { type: 'separator' },
+          { role: 'services' },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' },
+        ],
+      },
+      { role: 'fileMenu' },
+      { role: 'editMenu' },
+      { role: 'viewMenu' },
+      { role: 'windowMenu' },
+    ]),
+  )
+}
+
+// The page reports its theme whenever it applies one: the window behind it,
+// the title bar and native dialogs follow, and the next launch starts in it.
+ipcMain.on('appearance', (event, value: unknown) => {
+  const report = readReport(value)
+  if (!report) return
+  nativeTheme.themeSource = report.theme
+  BrowserWindow.fromWebContents(event.sender)?.setBackgroundColor(report.background)
+  const next = applyReport(appearance, report)
+  if (JSON.stringify(next) === JSON.stringify(appearance)) return
+  appearance = next
+  saveAppearance(appearanceFile(), appearance)
+})
+
 void app.whenReady().then(() => {
+  // In development the Dock would show Electron's icon; the packaged app will
+  // take resources/icon.icns from its bundle (the distribution milestone).
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    app.dock?.setIcon(path.join(app.getAppPath(), 'resources', 'icon.png'))
+  }
+  appearance = loadAppearance(appearanceFile())
+  nativeTheme.themeSource = appearance.theme
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) =>
     callback(ALLOWED_PERMISSIONS.has(permission)),
   )
+  setApplicationMenu()
   startCore()
   createWindow()
 })

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CoreMethods, OpenedProject } from '../../core/protocol'
+import { hasPrompts } from '../../core/segmentation/prompts'
 import { segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
 import { cachedLoader } from '../../core/util/promiseCache'
 import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
@@ -9,19 +10,24 @@ import { usePromptSegmentation } from '../annotations/usePromptSegmentation'
 import { hexToRgb } from '../lib/color'
 import { useKeyboardCommands } from '../lib/commands'
 import { callCore } from '../lib/coreClient'
+import { usePreferences } from '../preferences/usePreferences'
 import { ImageViewer, type ChannelLayer, type ImageViewerHandle } from '../viewer/ImageViewer'
-import type { ExportSummary } from './exportSummary'
 import { patchChannel, resolveChannels, soloChannel, type ChannelPatch } from './channelDisplay'
 import { ChannelList } from './ChannelList'
 import { Dock } from './Dock'
+import { stageHint, type DockSituation, type HintPart } from './dockState'
+import { StageHint } from './StageHint'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
-import { MeasurementPanel } from '../measurement/MeasurementPanel'
+import { MeasurementsPanel } from '../measurement/MeasurementsPanel'
+import { ThresholdPanel } from '../measurement/ThresholdPanel'
+import { useObjectLabelLayer } from '../annotations/useObjectLabelLayer'
 import { ProjectSettingsDialog } from '../settings/ProjectSettingsDialog'
 import { useMeasurementPanel } from '../measurement/useMeasurementPanel'
 import { useProjectExport } from './useProjectExport'
 import { useLoadedImage } from './useLoadedImage'
 import { useProjectFile } from './useProjectFile'
+import { Topbar } from './Topbar'
 import { workspaceCommands } from './workspaceCommands'
 
 export type ReconfigurePatch = CoreMethods['reconfigureProject']['params']['patch']
@@ -39,6 +45,7 @@ export function Workspace(props: {
   const { projectDir, dataRoot, grouping } = props.project
   const { file, update, saveError } = useProjectFile(projectDir, props.project.file)
   const viewer = useRef<ImageViewerHandle>(null)
+  const imageFilter = useRef<HTMLInputElement>(null)
 
   // --- images and navigation ------------------------------------------------
 
@@ -167,9 +174,15 @@ export function Workspace(props: {
     selectedObject: tools.selectedId,
     onSelectObject: tools.select,
   })
-  // The threshold highlight sits under the annotation layers.
+  // Object numbers show with the Measurements panel, numbered like its rows.
+  const labelLayers = useObjectLabelLayer(
+    ready?.state?.objects ?? null,
+    tools.selectedId,
+    measurements.toggles.measurements.open,
+  )
+  // The threshold highlight sits under the annotation layers, the numbers over them.
   const overlay = annotationDocument
-    ? { ...tools.overlay, layers: [...measurements.layers, ...tools.overlay.layers] }
+    ? { ...tools.overlay, layers: [...measurements.layers, ...tools.overlay.layers, ...labelLayers] }
     : undefined
 
   const setImageDone = (name: string, done: boolean) =>
@@ -183,8 +196,22 @@ export function Workspace(props: {
     if (next) select(next.id)
   }
 
+  const undo = () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false)
+  const redo = () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false)
+  const dockSituation: DockSituation = {
+    tool,
+    ready: annotationDocument !== null,
+    hasClicks: hasPrompts(tools.prompts),
+    outlining: segmentation.busy,
+    outlineOnClick: file.settings.segmentation.segmentOn === 'prompt',
+    hasDraft: Boolean(ready?.state?.draft),
+    drawingPoints: tools.drawingPoints,
+    objects: ready?.state?.objects.length ?? 0,
+  }
+
   // The settings dialog is modal: shortcuts wait until it closes.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const { hints } = usePreferences()
 
   const commands = workspaceCommands({
     previousImage: () => step(-1),
@@ -202,63 +229,39 @@ export function Workspace(props: {
     cancel: tools.cancel,
     removeLast: tools.removeLast,
     finishPolygon: tools.finishPolygon,
-    undo: () => (annotationDocument?.getSnapshot().canUndo ? (annotationDocument.undo(), true) : false),
-    redo: () => (annotationDocument?.getSnapshot().canRedo ? (annotationDocument.redo(), true) : false),
-    toggleMeasurements: measurements.toggle,
+    undo,
+    redo,
+    togglePanel: (panel) => measurements.toggles[panel].toggle(),
     exportAll: projectExport.exportAll,
+    focusImageFilter: () => imageFilter.current?.select(),
     exportImage: () => {
       if (selectedId) projectExport.exportImage(selectedId)
     },
   })
   useKeyboardCommands(settingsOpen ? [] : commands)
 
-  const done = images.filter((candidate) => file.statuses[candidate.name] === 'done').length
   const problem = saveError ?? annotationSaveError
 
   return (
     <main className="workspace">
-      <header className="topbar">
-        <button onClick={props.onClose}>‹ Projects</button>
-        <strong>{file.name}</strong>
-        <span className="row">
-          <button className="icon" title="Previous image ([)" onClick={() => step(-1)}>
-            ‹
-          </button>
-          <span>{selected?.name ?? 'No image'}</span>
-          <button className="icon" title="Next image (])" onClick={() => step(1)}>
-            ›
-          </button>
-        </span>
-        {selected && <ImageFields fields={selected.fields} />}
-        <span className="spacer" />
-        {problem && <span className="error">Not saved: {problem}</span>}
-        <button
-          title="Thresholds and this image's scores (M)"
-          aria-pressed={measurements.open}
-          className={measurements.open ? 'selected' : undefined}
-          onClick={measurements.toggle}
-        >
-          Measurements
-        </button>
-        <button title="Files, channels, metrics, thresholds and export columns" onClick={() => setSettingsOpen(true)}>
-          Settings…
-        </button>
-        <ExportStatus {...projectExport} />
-        <button
-          title="Export annotations and measurements (⌘E; this image only: ⇧⌘E)"
-          disabled={projectExport.busy}
-          onClick={projectExport.exportAll}
-        >
-          Export…
-        </button>
-        <span className="muted">
-          {done} / {images.length} done
-        </span>
-      </header>
+      <Topbar
+        projectName={file.name}
+        imageName={selected?.name ?? null}
+        fields={selected?.fields ?? null}
+        onProjects={props.onClose}
+        onStep={step}
+        saveProblem={problem}
+        panels={measurements.toggles}
+        scopeDescription={measurements.scopeDescription}
+        onSettings={() => setSettingsOpen(true)}
+        export={projectExport}
+      />
 
       <ImageRail
+        images={images}
         groups={groups}
-        grouped={Boolean(groupBy)}
+        groupBy={groupBy}
+        filterRef={imageFilter}
         statuses={file.statuses}
         counts={counts}
         selectedId={selectedId}
@@ -276,9 +279,24 @@ export function Workspace(props: {
                 ? "No images matched this project's settings."
                 : (imageError ?? annotations.error ?? segmentation.error)
           }
-          status={loading ? 'Loading…' : segmentation.busy ? 'Segmenting…' : segmentation.notice}
+          status={loading ? 'Loading…' : segmentation.busy ? 'Outlining…' : segmentation.notice}
+          hint={image && hints ? stageHint(dockSituation) : null}
         />
-        {image && measurements.open && <MeasurementPanel {...measurements.panel} onClose={measurements.close} />}
+        {image && measurements.open && (
+          // Thresholds above Measurements, in one column at the top left.
+          <div className="stage-panels">
+            {measurements.thresholds && (
+              <ThresholdPanel
+                editor={measurements.thresholds}
+                error={measurements.measurementError}
+                onClose={measurements.toggles.thresholds.toggle}
+              />
+            )}
+            {measurements.measurements && (
+              <MeasurementsPanel {...measurements.measurements} onClose={measurements.toggles.measurements.toggle} />
+            )}
+          </div>
+        )}
         {settingsOpen && (
           <ProjectSettingsDialog
             file={file}
@@ -294,26 +312,26 @@ export function Workspace(props: {
             onClose={() => setSettingsOpen(false)}
           />
         )}
-        {image && <ChannelList channels={channels} onToggle={toggleChannel} onChange={changeChannel} />}
+        {image && (
+          <ChannelList channels={channels} planes={image.channels} onToggle={toggleChannel} onChange={changeChannel} />
+        )}
         {image && (
           <Dock
             tool={tool}
             onToolChange={setTool}
-            annotationsReady={annotationDocument !== null}
-            hasDraft={Boolean(ready?.state?.draft)}
-            onCommit={tools.commitDraft}
+            situation={dockSituation}
+            onOutline={segmentation.segment}
+            onKeep={tools.commitDraft}
             onDoneAndNext={doneAndNext}
-            segmentation={
-              tool === 'prompt'
-                ? {
-                    canSegment: segmentation.canSegment && !segmentation.busy,
-                    onSegment: segmentation.segment,
-                    inputs: segmentationSlots(file.settings).map((slot) => ({ slot, label: modelInputs[slot] })),
-                    options: modelInputOptions,
-                    onInputChange: setModelInput,
-                  }
-                : null
-            }
+            canUndo={Boolean(ready?.state?.canUndo)}
+            canRedo={Boolean(ready?.state?.canRedo)}
+            onUndo={undo}
+            onRedo={redo}
+            modelInputs={{
+              inputs: segmentationSlots(file.settings).map((slot) => ({ slot, label: modelInputs[slot] })),
+              options: modelInputOptions,
+              onChange: setModelInput,
+            }}
           />
         )}
       </section>
@@ -321,37 +339,10 @@ export function Workspace(props: {
   )
 }
 
-function ExportStatus(props: { busy: boolean; summary: ExportSummary | null; error: string | null }) {
-  if (props.busy) return <span className="muted">Exporting…</span>
-  if (props.error) return <span className="error">Export failed: {props.error}</span>
-  if (!props.summary) return null
-  return (
-    <span className="muted" title={props.summary.warnings.join('\n')}>
-      {props.summary.text}
-      {props.summary.warnings.map((warning) => (
-        <span key={warning} className="error">
-          {' '}
-          · {warning}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-function ImageFields(props: { fields: Record<string, string> }) {
-  return (
-    <span className="image-fields muted">
-      {Object.entries(props.fields).map(([field, value]) => (
-        <span key={field}>
-          {field} <strong>{value}</strong>
-        </span>
-      ))}
-    </span>
-  )
-}
-
-function StageMessage(props: { error: string | null; status: string | null }) {
+/** The top of the stage says one thing at a time: a problem, else what is happening, else the next step. */
+function StageMessage(props: { error: string | null; status: string | null; hint: HintPart[] | null }) {
   if (props.error) return <p className="stage-message error">{props.error}</p>
   if (props.status) return <p className="stage-message muted">{props.status}</p>
+  if (props.hint) return <StageHint parts={props.hint} />
   return null
 }

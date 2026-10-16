@@ -1,0 +1,29 @@
+<!-- @dsCard group="Forms" height=230 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fold</title>
+<style>
+  html, body { margin: 0; }
+  body { padding: 16px; }
+</style>
+</head>
+<body class="og-app">
+<div class="og-stack" style="max-width: 640px">
+  <details class="og-fold">
+    <summary><svg class="og-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6l-6 6" /></svg><span><span class="og-fold-title">More options</span><span class="og-fold-text">Which channels get a cutoff, and summary sheets in the workbook</span></span></summary>
+    <div class="og-fold-body"></div>
+  </details>
+  <details class="og-fold" open>
+    <summary><svg class="og-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6l-6 6" /></svg><span><span class="og-fold-title">Skip or keep files</span><span class="og-fold-text">1 rule on the file path</span></span></summary>
+    <div class="og-fold-body">
+      <label class="og-field"><span class="og-field-label">Skip files matching</span>
+        <input class="og-input mono" value="thumbnail">
+        <span class="og-field-hint">Leaves out the files that contain any of them; ^raw/ skips the folder raw.</span>
+      </label>
+    </div>
+  </details>
+</div>
+</body>
+</html>

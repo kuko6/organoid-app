@@ -1,0 +1,122 @@
+/* Generated from design/system/tokens.json by `npm run design:tokens`. Do not edit. */
+
+:root, [data-theme='dark'] {
+  --window: #131315;
+  --surface: #1b1b1e;
+  --surface-raised: #242428;
+  --surface-sunken: #0d0d0f;
+  --hover: #ffffff0f;
+  --selected: #1f3238;
+  --hairline: #2c2c31;
+  --border-control: #6b6b73;
+  --text: #f2f2f4;
+  --text-muted: #a3a3aa;
+  --text-disabled: #6b6b72;
+  --accent: #8ee2fa;
+  --accent-text: #8ee2fa;
+  --on-accent: #04131a;
+  --success: #5ad18a;
+  --warning: #ffd60a;
+  --danger: #ff8080;
+  --stage: #000000;
+  --float-surface: #1c1c1ff0;
+  --float-text: #f2f2f4;
+  --float-muted: #a3a3aa;
+  --float-hairline: #ffffff1f;
+  --float-control: #6b6b73;
+  --float-hover: #ffffff0f;
+  --float-accent: #8ee2fa;
+  --float-accent-soft: #8ee2fa1f;
+  --float-on-accent: #04131a;
+  --float-field: #000000;
+  --on-stage: #f2f2f4;
+  --on-stage-muted: #a3a3aa;
+  --stage-hairline: #ffffff1f;
+  --outline: #8ee2fa;
+  --draft: #ffd60a;
+  --handle: #fafafa;
+  --handle-ring: #149eff;
+  --prompt-include: #3ddc84;
+  --prompt-exclude: #ff5a5a;
+  --prompt-ring: #0a0a0ce6;
+  --channel-nuclei: #4c8dff;
+  --channel-green: #3ddc84;
+  --channel-red: #ff5a5a;
+  --channel-far-red: #e05cff;
+  --channel-brightfield: #d9d9d9;
+  --shadow-float: 0 14px 34px rgba(0, 0, 0, 0.34);
+  --shadow-menu: 0 8px 20px rgba(0, 0, 0, 0.4);
+  --shadow-dialog: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme='light'] {
+  --window: #f4f4f6;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f2f2f5;
+  --hover: #0000000d;
+  --selected: #e2f0f5;
+  --hairline: #e1e1e6;
+  --border-control: #7c7c84;
+  --text: #1c1c1f;
+  --text-muted: #5c5c63;
+  --text-disabled: #a3a3aa;
+  --accent: #0b7aa0;
+  --accent-text: #0a6a8b;
+  --on-accent: #ffffff;
+  --success: #166f2e;
+  --warning: #8a5a00;
+  --danger: #c42b2b;
+  --float-surface: #fffffff0;
+  --float-text: #1c1c1f;
+  --float-muted: #5c5c63;
+  --float-hairline: #0000001a;
+  --float-control: #7c7c84;
+  --float-hover: #0000000d;
+  --float-accent: #0a6a8b;
+  --float-accent-soft: #0a6a8b1f;
+  --float-on-accent: #ffffff;
+  --float-field: #f2f2f5;
+  --shadow-float: 0 14px 34px rgba(0, 0, 0, 0.18);
+  --shadow-menu: 0 8px 20px rgba(0, 0, 0, 0.12);
+  --shadow-dialog: 0 20px 50px rgba(0, 0, 0, 0.18);
+}
+
+[data-colour-vision='safe'] {
+  --prompt-include: #ffffff;
+  --prompt-exclude: #e65c00;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+  --control-sm: 24px;
+  --control-md: 30px;
+  --control-lg: 36px;
+  --dock-button: 34px;
+  --topbar-height: 44px;
+  --rail-width: 240px;
+  --panel-width: 280px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --type-display: 600 28px/34px var(--font-sans);
+  --type-display-tracking: -0.01em;
+  --type-title: 600 20px/26px var(--font-sans);
+  --type-heading: 600 15px/20px var(--font-sans);
+  --type-body: 400 13px/18px var(--font-sans);
+  --type-body-strong: 600 13px/18px var(--font-sans);
+  --type-label: 500 12px/16px var(--font-sans);
+  --type-caption: 400 11px/14px var(--font-sans);
+  --type-numeric: 400 12px/16px var(--font-mono);
+  --type-key: 500 11px/14px var(--font-mono);
+}

@@ -6,7 +6,7 @@ import { renameChannel } from '../settings/edit'
 import { BUILT_IN_TEMPLATES } from '../settings/templates'
 import { createProject, readProject, saveProject } from './projectFile'
 import { ProjectStore } from './projectStore'
-import { RecentProjects } from './recents'
+import { projectProgress, RecentProjects } from './recents'
 
 let root: string
 
@@ -78,6 +78,20 @@ describe('recent projects', () => {
     expect((await recents.list()).map((item) => item.projectDir)).toEqual(['a', 'b'])
     await recents.remove('a')
     expect((await recents.list()).map((item) => item.projectDir)).toEqual(['b'])
+  })
+
+  it('updates the progress of a listed project in place', async () => {
+    const recents = new RecentProjects(path.join(root, 'recent.json'))
+    const entry = (projectDir: string) => ({ projectDir, name: projectDir, openedAt: '', done: 0, total: 3 })
+    await recents.touch(entry('a'))
+    await recents.touch(entry('b'))
+    await Promise.all([recents.progress('a', { done: 1, total: 3 }), recents.progress('a', { done: 2, total: 3 })])
+    await recents.progress('missing', { done: 1, total: 1 })
+    expect(await recents.list()).toEqual([entry('b'), { ...entry('a'), done: 2 }])
+  })
+
+  it('counts done images among the ones the project has', () => {
+    expect(projectProgress([{ name: 'A1' }, { name: 'A2' }], { A1: 'done', gone: 'done' })).toEqual({ done: 1, total: 2 })
   })
 })
 

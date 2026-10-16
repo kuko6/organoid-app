@@ -3,6 +3,8 @@ import { groupFiles } from './groupFiles'
 
 export type TemplateFit = {
   template: Settings
+  /** Files the template's file types, rules and pattern match. */
+  files: number
   images: number
   complete: number
   issues: number
@@ -19,6 +21,7 @@ export function rankTemplates(paths: readonly string[], templates: readonly Sett
       const result = groupFiles(paths, template)
       return {
         template,
+        files: result.files.length,
         images: result.images.length,
         complete: result.images.filter((image) => image.missing.length === 0).length,
         issues: result.issues.length,

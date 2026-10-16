@@ -1,0 +1,30 @@
+<!-- @dsCard group="Overlays" height=330 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dialog</title>
+<style>
+  html, body { margin: 0; }
+  body { padding: 16px; }
+</style>
+</head>
+<body class="og-app">
+<section class="og-dialog" role="dialog" aria-labelledby="t" style="max-width: 620px">
+  <header class="og-dialog-header"><h2 class="og-dialog-title" id="t">Project settings</h2></header>
+  <div style="padding: 8px 20px 0">
+    <ol class="og-steps">
+      <li><button class="og-step"><span class="og-step-num">1</span>Files</button></li>
+      <li><button class="og-step current"><span class="og-step-num">2</span>Channels</button></li>
+      <li><button class="og-step"><span class="og-step-num">3</span>Measurement</button></li>
+    </ol>
+  </div>
+  <div class="og-dialog-body">
+    <div class="og-notice warning"><svg class="og-icon " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4" /> <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0" /> <path d="M12 16h.01" /></svg><div><div class="og-notice-title">Renaming a channel reopens the project</div>
+      <div class="og-notice-text">Your outlines stay. Thresholds move to the new channel name.</div></div></div>
+    <label class="og-field"><span class="og-field-label">Name for “gfp” files</span><input class="og-input" value="GFP"></label>
+  </div>
+  <footer class="og-dialog-footer"><span class="og-spacer"></span><button class="og-button quiet">Cancel</button><button class="og-button primary">Save and reopen</button></footer>
+</section>
+</body>
+</html>

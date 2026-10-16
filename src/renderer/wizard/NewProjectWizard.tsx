@@ -1,3 +1,4 @@
+import { IconCheck } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { rankTemplates } from '../../core/grouping/detectTemplate'
 import { groupingProblems } from '../../core/grouping/groupFiles'
@@ -5,15 +6,24 @@ import { DEFAULT_PROJECT_FOLDER } from '../../core/project/constants'
 import type { OpenedProject, SavedTemplates } from '../../core/protocol'
 import { settingsProblems, type Settings } from '../../core/settings/schema'
 import { BUILT_IN_TEMPLATES } from '../../core/settings/templates'
-import { baseName, callCore, chooseFolder, errorText, joinPath } from '../lib/coreClient'
+import { baseName, callCore, errorText, joinPath } from '../lib/coreClient'
 import { ChannelsStep } from '../settings/ChannelsStep'
 import { FilesStep } from '../settings/FilesStep'
 import { MeasurementStep } from '../settings/MeasurementStep'
-import { SaveTemplate } from '../settings/SaveTemplate'
-import { TemplateStep } from './TemplateStep'
+import { Steps, type Step } from '../settings/Steps'
 import { useGrouping } from '../settings/useGrouping'
+import { ProjectStep } from './ProjectStep'
+import { StartingPoint } from './StartingPoint'
+import { channelsSummary, filesSummary, measurementSummary, projectSummary } from './wizardSummary'
 
-const STEPS = ['Template', 'Files → images', 'Channels', 'Measurement', 'Project'] as const
+type StepId = 'files' | 'channels' | 'measurement' | 'project'
+
+const STEPS: readonly Step<StepId>[] = [
+  { id: 'files', label: 'Files' },
+  { id: 'channels', label: 'Channels' },
+  { id: 'measurement', label: 'Measurement' },
+  { id: 'project', label: 'Project' },
+]
 
 export function NewProjectWizard(props: {
   dataRoot: string
@@ -28,6 +38,8 @@ export function NewProjectWizard(props: {
     [props.paths, saved],
   )
   const [step, setStep] = useState(0)
+  // Steps can be revisited in any order once reached; the ones before the furthest reached are done.
+  const [reached, setReached] = useState(0)
   const [templateName, setTemplateName] = useState(ranked[0].template.name)
   const [settings, setSettings] = useState<Settings>(() => structuredClone(ranked[0].template))
   const [name, setName] = useState(baseName(props.dataRoot))
@@ -43,6 +55,21 @@ export function NewProjectWizard(props: {
     () => [...problems, ...('result' in grouping ? groupingProblems(grouping.result) : [])],
     [problems, grouping],
   )
+
+  const goTo = (index: number) => {
+    setStep(index)
+    setReached((current) => Math.max(current, index))
+  }
+  const indexOf = (id: StepId) => STEPS.findIndex((candidate) => candidate.id === id)
+
+  const result = 'result' in grouping ? grouping.result : null
+  const summary = [
+    filesSummary(result, settings),
+    channelsSummary(settings),
+    measurementSummary(settings),
+    projectSummary(result),
+  ][step]
+  const next = STEPS[step + 1]
 
   const pickTemplate = (template: Settings) => {
     setTemplateName(template.name)
@@ -63,94 +90,88 @@ export function NewProjectWizard(props: {
     }
   }
 
-  const chooseLocation = async () => {
-    const dir = await chooseFolder('Choose where to save the project')
-    if (dir) setProjectDir(dir)
-  }
-
   return (
     <main className="wizard">
       <header className="wizard-header">
-        <h1>New project</h1>
-        <span className="muted">{props.dataRoot}</span>
-        <ol className="wizard-steps">
-          {STEPS.map((label, index) => (
-            <li key={label} className={index === step ? 'current' : index < step ? 'done' : ''}>
-              <button onClick={() => setStep(index)}>{label}</button>
-            </li>
-          ))}
-        </ol>
+        <div className="wizard-column">
+          <div className="wizard-title">
+            <h1>New project</h1>
+            <span className="mono muted">
+              {props.dataRoot} · {props.paths.length} files
+            </span>
+          </div>
+          <Steps
+            steps={STEPS}
+            current={STEPS[step].id}
+            done={(id) => indexOf(id) < reached}
+            reachable={(id) => indexOf(id) <= reached}
+            onSelect={(id) => goTo(indexOf(id))}
+          />
+        </div>
       </header>
 
-      <section className="wizard-body">
-        {step === 0 && (
-          <TemplateStep
-            ranked={ranked}
-            saved={saved}
-            selected={templateName}
-            files={props.paths.length}
-            onPick={pickTemplate}
-            onSavedChange={setSaved}
-          />
-        )}
-        {step === 1 && <FilesStep settings={settings} paths={props.paths} grouping={grouping} onChange={setSettings} />}
-        {step === 2 && <ChannelsStep settings={settings} grouping={grouping} onChange={setSettings} />}
-        {step === 3 && <MeasurementStep settings={settings} onChange={setSettings} measuredNote="choose them in the Channels step" />}
-        {step === 4 && (
-          <div className="project-step">
-            <label>
-              Name
-              <input value={name} onChange={(event) => setName(event.target.value)} />
-            </label>
-            <label>
-              Location
-              <span className="row">
-                <input value={projectDir} onChange={(event) => setProjectDir(event.target.value)} />
-                <button onClick={chooseLocation}>Choose…</button>
-              </span>
-            </label>
-            <p className="muted">
-              The project folder holds project.json (settings, thresholds, progress) and one GeoJSON
-              file of annotations per image. Your image files are never modified.
-            </p>
-            {blocking.length > 0 && (
-              <div className="problems">
-                <strong>Fix these first:</strong>
-                <ul>
-                  {blocking.map((problem) => (
-                    <li key={problem}>{problem}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <h3>Save as a template (optional)</h3>
-            <SaveTemplate
+      {/* Keyed by step, so each step opens scrolled to its top. */}
+      <section key={step} className="wizard-body">
+        <div className="wizard-column">
+          {step === 0 && (
+            <>
+              <StartingPoint
+                ranked={ranked}
+                saved={saved}
+                selected={templateName}
+                files={props.paths.length}
+                onPick={pickTemplate}
+                onSavedChange={setSaved}
+              />
+              <FilesStep settings={settings} paths={props.paths} grouping={grouping} onChange={setSettings} />
+            </>
+          )}
+          {step === 1 && <ChannelsStep settings={settings} grouping={grouping} onChange={setSettings} />}
+          {step === 2 && (
+            <MeasurementStep
               settings={settings}
-              savedNames={saved.templates.map((template) => template.name)}
-              valid={problems.length === 0}
-              onSaved={() => void callCore('listTemplates', {}).then(setSaved)}
+              image={result?.images[0]}
+              onChange={setSettings}
+              measuredNote="choose them in the Channels step"
             />
-          </div>
-        )}
+          )}
+          {step === 3 && (
+            <ProjectStep
+              settings={settings}
+              result={result}
+              name={name}
+              onName={setName}
+              projectDir={projectDir}
+              onProjectDir={setProjectDir}
+              blocking={blocking}
+              valid={problems.length === 0}
+              saved={saved}
+              onSavedChange={setSaved}
+              onStep={(id) => goTo(indexOf(id))}
+            />
+          )}
+        </div>
       </section>
 
       <footer className="wizard-footer">
-        {error && <span className="error">{error}</span>}
-        <button onClick={props.onCancel}>Cancel</button>
-        {step > 0 && <button onClick={() => setStep(step - 1)}>Back</button>}
-        {step < STEPS.length - 1 ? (
-          <button className="primary" onClick={() => setStep(step + 1)}>
-            Next
+        <div className="wizard-column">
+          {error ? <span className="error">{error}</span> : <span className="muted">{summary}</span>}
+          <span className="spacer" />
+          <button className="quiet" onClick={props.onCancel}>
+            Cancel
           </button>
-        ) : (
-          <button
-            className="primary"
-            disabled={busy || blocking.length > 0 || !name.trim()}
-            onClick={create}
-          >
-            Create project
-          </button>
-        )}
+          {step > 0 && <button onClick={() => goTo(step - 1)}>Back</button>}
+          {next ? (
+            <button className="primary" onClick={() => goTo(step + 1)}>
+              Next: {next.label}
+            </button>
+          ) : (
+            <button className="primary with-icon" disabled={busy || blocking.length > 0 || !name.trim()} onClick={create}>
+              <IconCheck aria-hidden="true" size={14} stroke={2.2} />
+              Create project
+            </button>
+          )}
+        </div>
       </footer>
     </main>
   )

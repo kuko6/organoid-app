@@ -1,7 +1,33 @@
-import { useMemo } from 'react'
-import { addChannelFor, removeChannel, renameChannel, segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
-import type { ChannelSettings, Settings } from '../../core/settings/schema'
+import { IconPlus, IconX } from '@tabler/icons-react'
+import { useMemo, useState } from 'react'
+import {
+  addChannelFor,
+  removeChannel,
+  renameChannel,
+  segmentationSlots,
+  setSegmentationInput,
+} from '../../core/settings/edit'
+import { patternGroupNames, type ChannelSettings, type Settings } from '../../core/settings/schema'
+import { count } from '../lib/words'
+import { ColourField } from '../lib/ColourField'
+import { channelFileCounts, seenChannelTexts } from './channelsView'
 import type { Grouping } from './useGrouping'
+
+type SegmentOn = Settings['segmentation']['segmentOn']
+
+/** When Auto-outline runs the model, in the words the dock uses. */
+const OUTLINE_WHEN: readonly { value: SegmentOn; name: string; hint: string }[] = [
+  {
+    value: 'key',
+    name: 'When you press Outline',
+    hint: 'Clicks collect until you press Outline, so you can place several first.',
+  },
+  {
+    value: 'prompt',
+    name: 'After every click',
+    hint: 'The outline appears and updates with each click, without pressing Outline.',
+  },
+]
 
 export function ChannelsStep(props: {
   settings: Settings
@@ -13,18 +39,19 @@ export function ChannelsStep(props: {
   const { settings } = props
   const modelSlots = segmentationSlots(settings)
 
-  // Every channel text found in the file names, and what it maps to now.
-  const seen = useMemo(() => {
-    if (!('result' in props.grouping)) return []
-    const counts = new Map<string, { label: string | null; count: number }>()
-    for (const file of props.grouping.result.files) {
-      if (file.rawChannel === null) continue
-      const entry = counts.get(file.rawChannel) ?? { label: file.channel, count: 0 }
-      entry.count += 1
-      counts.set(file.rawChannel, entry)
+  const [colourMenu, setColourMenu] = useState<number | null>(null)
+
+  const result = 'result' in props.grouping ? props.grouping.result : null
+  const counts = useMemo(() => (result ? channelFileCounts(result) : null), [result])
+  const seen = useMemo(() => (result ? seenChannelTexts(result) : []), [result])
+  // Multichannel files name their channels inside; there is nothing to count per rule then.
+  const channelInName = useMemo(() => {
+    try {
+      return patternGroupNames(settings.inputs.pattern).includes('channel')
+    } catch {
+      return false
     }
-    return [...counts].sort((a, b) => b[1].count - a[1].count)
-  }, [props.grouping])
+  }, [settings.inputs.pattern])
 
   const update = (index: number, patch: Partial<ChannelSettings>) =>
     props.onChange({
@@ -66,98 +93,199 @@ export function ChannelsStep(props: {
 
   return (
     <div className="channels-step">
-      <table>
-        <thead>
-          <tr>
-            <th>Matches (regex)</th>
-            <th>Label</th>
-            <th>Colour</th>
-            <th>Shown</th>
-            <th>Required</th>
-            <th>Measured</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {settings.channels.map((channel, index) => (
-            <tr key={index}>
-              <td>
-                <input
-                  className="mono"
-                  value={channel.match}
-                  spellCheck={false}
-                  onChange={(event) => update(index, { match: event.target.value })}
-                />
-              </td>
-              <td>
-                <input value={channel.label} onChange={(event) => rename(index, event.target.value)} />
-              </td>
-              <td>
-                <input type="color" value={channel.color} onChange={(event) => update(index, { color: event.target.value })} />
-              </td>
-              <td>
-                <input type="checkbox" checked={channel.visible} onChange={() => update(index, { visible: !channel.visible })} />
-              </td>
-              <td>
-                <input type="checkbox" checked={channel.required} onChange={() => update(index, { required: !channel.required })} />
-              </td>
-              <td>
-                <input type="checkbox" checked={channel.roles.includes('measure')} onChange={() => toggleMeasured(index)} />
-              </td>
-              <td>
-                <button
-                  className="icon"
-                  title="Remove channel"
-                  onClick={() => props.onChange(removeChannel(settings, channel.label))}
-                >
-                  ×
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <button className="add-empty" onClick={addChannel} title="A rule you fill in yourself; channels found in the files can be added from the list below">
-        Add an empty channel
-      </button>
+      <section className="wizard-section">
+        <h2>Channels</h2>
+        <p className="muted">
+          Each channel is found by a piece of text in the file name. The name you give it is what you see in the
+          workspace and the export.
+        </p>
+        <div className="table-scroll table-menus">
+          <table className="channel-rules">
+            <thead>
+              <tr>
+                <th>Colour</th>
+                <th>Name</th>
+                <th>Text in the file name</th>
+                <th title="Images without it are reported as incomplete">Required</th>
+                <th title="Measured in the export, with a score and a threshold">Measured</th>
+                {channelInName && <th className="num">Found</th>}
+                <th aria-label="Remove" />
+              </tr>
+            </thead>
+            <tbody>
+              {settings.channels.map((channel, index) => {
+                const found = counts?.get(channel.label) ?? 0
+                return (
+                  <tr key={index}>
+                    <td>
+                      <ColourField
+                        label={channel.label}
+                        color={channel.color}
+                        onChange={(color) => update(index, { color })}
+                        open={colourMenu === index}
+                        onOpenChange={(open) => setColourMenu(open ? index : null)}
+                        swatchOnly
+                      />
+                    </td>
+                    <td>
+                      <input
+                        value={channel.label}
+                        aria-label={`Name of channel ${index + 1}`}
+                        onChange={(event) => rename(index, event.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="mono"
+                        value={channel.match}
+                        spellCheck={false}
+                        aria-label={`Text in the file name for ${channel.label}`}
+                        onChange={(event) => update(index, { match: event.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={channel.required}
+                        aria-label={`${channel.label} is required`}
+                        onChange={() => update(index, { required: !channel.required })}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={channel.roles.includes('measure')}
+                        aria-label={`${channel.label} is measured`}
+                        onChange={() => toggleMeasured(index)}
+                      />
+                    </td>
+                    {channelInName && (
+                      <td className={`num${found === 0 ? ' muted' : ''}`}>
+                        {counts ? (found === 0 ? 'No files' : count(found, 'file')) : ''}
+                      </td>
+                    )}
+                    <td className="row-action">
+                      <button
+                        type="button"
+                        className="icon"
+                        title="Remove channel"
+                        aria-label={`Remove ${channel.label}`}
+                        onClick={() => props.onChange(removeChannel(settings, channel.label))}
+                      >
+                        <IconX aria-hidden="true" size={14} stroke={1.8} />
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <button
+          type="button"
+          className="with-icon add-channel"
+          onClick={addChannel}
+          title="A channel you fill in yourself; channels found in the files can be added from the list below"
+        >
+          <IconPlus aria-hidden="true" size={14} stroke={1.8} />
+          Add channel
+        </button>
+      </section>
 
-      <div className="form-grid">
-        {modelSlots.map((slot) => (
-          <label key={slot}>
-            Segmentation model input{modelSlots.length > 1 ? ` (${slot})` : ''}
-            <select
-              value={settings.segmentation.inputs[slot] ?? ''}
-              onChange={(event) => setModelInput(slot, event.target.value)}
-            >
-              <option value="" disabled>
-                Choose a channel
-              </option>
-              {settings.channels.map((channel) => (
-                <option key={channel.label} value={channel.label}>
-                  {channel.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
-      </div>
+      {modelSlots.length > 0 && (
+        <section className="wizard-section">
+          <h2>Auto-outline</h2>
+          <div className="form-columns">
+            {modelSlots.map((slot) => (
+              <label key={slot} className="field">
+                <span className="field-label">Auto-outline looks at{modelSlots.length > 1 ? ` (${slot})` : ''}</span>
+                <select
+                  value={settings.segmentation.inputs[slot] ?? ''}
+                  onChange={(event) => setModelInput(slot, event.target.value)}
+                >
+                  <option value="" disabled>
+                    Choose a channel
+                  </option>
+                  {settings.channels.map((channel) => (
+                    <option key={channel.label} value={channel.label}>
+                      {channel.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="field-hint">
+                  The channel the outlining model sees. You can switch it in the dock while you work.
+                </span>
+              </label>
+            ))}
+            <label className="field">
+              <span className="field-label">Outline the object</span>
+              <select
+                value={settings.segmentation.segmentOn}
+                onChange={(event) =>
+                  props.onChange({
+                    ...settings,
+                    segmentation: { ...settings.segmentation, segmentOn: event.target.value as SegmentOn },
+                  })
+                }
+              >
+                {OUTLINE_WHEN.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+              <span className="field-hint">
+                {OUTLINE_WHEN.find((option) => option.value === settings.segmentation.segmentOn)?.hint}
+              </span>
+            </label>
+          </div>
+        </section>
+      )}
 
       {seen.length > 0 && (
-        <section>
-          <h3>Channel text found in the files</h3>
-          <ul className="seen-channels">
-            {seen.map(([raw, { label, count }]) => (
-              <li key={raw}>
-                <span className="mono">{raw}</span> → {label ?? <span className="error">not recognised</span>}{' '}
-                <span className="muted">({count} files)</span>
-                {label === null && (
-                  <button type="button" className="add-seen" onClick={() => props.onChange(addChannelFor(settings, raw))}>
-                    Add as a channel
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+        <section className="wizard-section">
+          <h2>Channel text found in the files</h2>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Text in the file names</th>
+                  <th>Becomes</th>
+                  <th className="num">Files</th>
+                </tr>
+              </thead>
+              <tbody>
+                {seen.map(({ text, label, files }) => {
+                  const channel = settings.channels.find((candidate) => candidate.label === label)
+                  return (
+                    <tr key={text}>
+                      <td className="mono">{text}</td>
+                      <td>
+                        {label !== null ? (
+                          <span className="channel-name">
+                            <span className="swatch" style={{ background: channel?.color }} />
+                            {label}
+                          </span>
+                        ) : (
+                          <span className="row">
+                            <span className="error">Not recognised</span>
+                            <button
+                              type="button"
+                              className="small"
+                              onClick={() => props.onChange(addChannelFor(settings, text))}
+                            >
+                              Add as a channel
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                      <td className="num">{count(files, 'file')}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </div>

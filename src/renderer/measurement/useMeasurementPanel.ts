@@ -19,7 +19,7 @@ import type { ProjectFile } from '../../core/project/projectFile'
 import type { ProjectPatch } from '../../core/protocol'
 import { measuredChannels } from '../../core/settings/channelRules'
 import type { ChannelView } from '../workspace/channelDisplay'
-import type { ThresholdChannel, ThresholdEditor } from './MeasurementPanel'
+import type { ThresholdChannel, ThresholdEditor } from './ThresholdPanel'
 import { highlightColor } from './thresholdHighlight'
 import { mergeValues, planeValues } from './valueHistogram'
 import type { Metric } from '../../core/settings/schema'
@@ -30,10 +30,11 @@ import { useThresholdHighlight } from './useThresholdHighlight'
 const NO_OBJECTS: readonly AnnotationObject[] = []
 
 /**
- * The measurement panel's state: open or closed, the channel being
- * thresholded (its histogram and highlight), the open image's measurement and
- * scores, and threshold edits (saved with the project file). Measures and
- * counts values only while the panel is open.
+ * The Thresholds and Measurements panels' state: which are open, the channel
+ * being thresholded (its histogram and highlight), the open image's
+ * measurement and scores, and threshold edits (saved with the project file).
+ * Measures only while either panel is open, and counts a channel's values and
+ * highlights them only while Thresholds is.
  */
 export function useMeasurementPanel(args: {
   projectDir: string
@@ -51,7 +52,9 @@ export function useMeasurementPanel(args: {
 }) {
   const { projectDir, file, update, images, image, channels, objects, selectedObject, onSelectObject } = args
   const { settings, thresholds } = file
-  const [open, setOpen] = useState(false)
+  const [thresholdsOpen, setThresholdsOpen] = useState(false)
+  const [measurementsOpen, setMeasurementsOpen] = useState(false)
+  const open = thresholdsOpen || measurementsOpen
   const [chosenChannel, setChannel] = useState<string | null>(null)
   const [highlight, setHighlight] = useState(true)
   const [log, setLog] = useState(false)
@@ -67,10 +70,11 @@ export function useMeasurementPanel(args: {
     enabled: open,
   })
 
-  const cutoffs = useMemo(
+  // Undefined where the open image's scope value has no threshold yet: scores show "–" there.
+  const cutoffs = useMemo<Record<string, number | undefined>>(
     () =>
       grouped
-        ? Object.fromEntries(measuredChannels(settings).map((channel) => [channel, cutoff(settings, thresholds, grouped, channel) ?? 0]))
+        ? Object.fromEntries(measuredChannels(settings).map((channel) => [channel, cutoff(settings, thresholds, grouped, channel)]))
         : {},
     [settings, thresholds, grouped],
   )
@@ -104,7 +108,7 @@ export function useMeasurementPanel(args: {
   const selectedLabel = selected?.label ?? null
 
   // The selected channel's values, counted once per image and channel.
-  const plane = open && image ? image.channels.find((candidate) => candidate.label === selectedLabel) : undefined
+  const plane = thresholdsOpen && image ? image.channels.find((candidate) => candidate.label === selectedLabel) : undefined
   const imageValues = useMemo(() => (plane ? planeValues(plane, conversion) : null), [plane, conversion])
   // The objects' line: the selected object's values, else every object's together.
   const objectValues = useMemo(() => {
@@ -146,25 +150,42 @@ export function useMeasurementPanel(args: {
   const layers: Layer[] = useThresholdHighlight({
     image,
     preview:
-      open && highlight && selected
+      thresholdsOpen && highlight && selected
         ? { channel: selected.label, cutoff: cutoffs[selected.label] ?? 0, color: selected.color }
         : null,
     conversion,
   })
 
   return {
-    open,
-    toggle: () => setOpen((current) => !current),
-    close: () => setOpen(false),
-    panel: {
-      thresholds: editor,
-      scores,
-      metrics: scoreMetrics(settings),
-      onMetricChange: setMetric,
-      selectedObject,
-      onSelectObject,
-      error,
+    toggles: {
+      thresholds: { open: thresholdsOpen, toggle: () => setThresholdsOpen((current) => !current) },
+      measurements: { open: measurementsOpen, toggle: () => setMeasurementsOpen((current) => !current) },
     },
+    /** The open image's scope value in words ("patient 5"), for the Thresholds toggle. */
+    scopeDescription: key !== null ? describeThresholdKey(settings, key) : null,
+    open,
+    /** The Thresholds panel's editor while it is open (null until the image's values are ready). */
+    thresholds: thresholdsOpen ? editor : null,
+    /** The Measurements panel while it is open. */
+    measurements: measurementsOpen
+      ? {
+          imageName: grouped?.name ?? null,
+          scores,
+          metrics: scoreMetrics(settings),
+          onMetricChange: setMetric,
+          selectedObject,
+          onSelectObject,
+          error,
+          scopeDescription: key !== null ? describeThresholdKey(settings, key) : null,
+          // "Set threshold…": the Thresholds panel, on that channel.
+          onSetThreshold: (channel: string) => {
+            setChannel(channel)
+            setThresholdsOpen(true)
+          },
+        }
+      : null,
+    /** Why the open image couldn't be measured; both panels say so. */
+    measurementError: error,
     layers,
   }
 }

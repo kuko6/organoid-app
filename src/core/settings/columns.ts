@@ -57,6 +57,20 @@ export function moveColumn(settings: Settings, id: string, offset: -1 | 1): Sett
   return { ...settings, export: { ...settings.export, columnOrder: order } }
 }
 
+/**
+ * Moves a measurements column to just before another one (`before`), or to
+ * the end when `before` is null: where a dragged column header is dropped.
+ */
+export function placeColumn(settings: Settings, id: string, before: string | null): Settings {
+  const order = measurementColumnIds(settings)
+  if (!order.includes(id) || id === before || (before !== null && !order.includes(before))) return settings
+  const rest = order.filter((each) => each !== id)
+  const at = before === null ? rest.length : rest.indexOf(before)
+  rest.splice(at, 0, id)
+  if (rest.every((each, index) => each === order[index])) return settings
+  return { ...settings, export: { ...settings.export, columnOrder: rest } }
+}
+
 /** Names used by more than one column of the measurements table or of the summaries. */
 export function duplicateColumnNames(settings: Settings): string[] {
   const duplicates = (ids: readonly string[]) => {

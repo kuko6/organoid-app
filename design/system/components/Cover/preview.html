@@ -1,0 +1,86 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Organoid</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { overflow: hidden; color: var(--text); background: var(--window); font-family: var(--font-sans); }
+  .cover { position: relative; height: 288px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 288px; overflow: hidden; }
+  .art svg { display: block; width: 480px; height: 288px; }
+  .stage { fill: var(--stage); }
+  .accent { fill: var(--accent); }
+  .green { fill: var(--channel-green); }
+  .red { fill: var(--channel-red); }
+  .nuc { fill: var(--channel-nuclei); }
+  .ring { fill: none; stroke: var(--outline); stroke-width: 2; }
+  .blk { rx: var(--radius-lg); }
+  .words { position: absolute; left: var(--space-6); bottom: var(--space-6); max-width: 440px; }
+  .name { margin: 0; font-size: 88px; line-height: .92; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .tag { margin: var(--space-3) 0 0 4px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      stage 288x266 bled off the top (the black the image sits on, the largest) · accent 186x96 bled off the right · channel-green 80x96 · channel-red 90x96 bled right; about 40% of 960x288
+  arrangement one tall stage slab with three satellites, bottoms on one line space-6 above the edge, space-4 gutters
+  pattern     literal motif, discs: nuclei in channel-nuclei (radius-full) clustered into an organoid inside the stage, ringed by its outline in the outline token; from "the only saturated colours on screen belong to the image"
+  scales      sides in space-4 multiples (96, 80, 288); gutters space-4; corners radius-lg; discs radius-full; outline stroke 2
+-->
+<rect class="stage blk" x="0" y="-10" width="288" height="266" rx="10"/>
+<rect class="accent blk" x="304" y="48" width="186" height="96" rx="10"/>
+<rect class="green blk" x="304" y="160" width="80" height="96" rx="10"/>
+<rect class="red blk" x="400" y="160" width="90" height="96" rx="10"/>
+<circle class="nuc" cx="130" cy="146" r="7"/>
+<circle class="nuc" cx="195" cy="144" r="9"/>
+<circle class="nuc" cx="79" cy="95" r="8"/>
+<circle class="nuc" cx="147" cy="170" r="7"/>
+<circle class="nuc" cx="157" cy="105" r="8"/>
+<circle class="nuc" cx="103" cy="89" r="7"/>
+<circle class="nuc" cx="94" cy="146" r="11"/>
+<circle class="nuc" cx="119" cy="176" r="8"/>
+<circle class="nuc" cx="122" cy="87" r="9"/>
+<circle class="nuc" cx="71" cy="137" r="9"/>
+<circle class="nuc" cx="191" cy="87" r="9"/>
+<circle class="nuc" cx="128" cy="113" r="11"/>
+<circle class="nuc" cx="190" cy="108" r="7"/>
+<circle class="nuc" cx="149" cy="77" r="9"/>
+<circle class="nuc" cx="215" cy="122" r="9"/>
+<circle class="nuc" cx="129" cy="67" r="9"/>
+<circle class="nuc" cx="173" cy="118" r="8"/>
+<circle class="nuc" cx="181" cy="165" r="7"/>
+<circle class="nuc" cx="70" cy="114" r="10"/>
+<circle class="nuc" cx="165" cy="142" r="11"/>
+<circle class="nuc" cx="102" cy="112" r="11"/>
+<circle class="nuc" cx="209" cy="97" r="8"/>
+<circle class="nuc" cx="172" cy="82" r="8"/>
+<circle class="nuc" cx="168" cy="182" r="10"/>
+<circle class="nuc" cx="146" cy="129" r="8"/>
+<circle class="nuc" cx="113" cy="130" r="7"/>
+<circle class="nuc" cx="214" cy="142" r="7"/>
+<circle class="nuc" cx="98" cy="172" r="9"/>
+<circle class="nuc" cx="115" cy="154" r="7"/>
+<circle class="nuc" cx="199" cy="166" r="7"/>
+<circle class="nuc" cx="136" cy="185" r="7"/>
+<circle class="nuc" cx="190" cy="125" r="7"/>
+<circle class="nuc" cx="104" cy="71" r="8"/>
+<circle class="nuc" cx="34" cy="30" r="5"/>
+<circle class="nuc" cx="250" cy="40" r="6"/>
+<circle class="nuc" cx="40" cy="222" r="6"/>
+<circle class="nuc" cx="258" cy="214" r="5"/>
+<circle class="nuc" cx="210" cy="236" r="4"/>
+<path class="ring" d="M243.8,124.0 241.0,145.1 228.4,163.6 212.4,179.5 193.0,192.9 168.9,199.6 144.0,198.1 121.0,193.8 97.0,190.2 71.8,182.7 53.8,166.3 49.0,144.7 51.8,124.0 55.5,104.7 62.1,85.6 76.6,69.2 97.0,57.8 119.2,48.9 144.0,42.1 170.7,43.1 193.0,55.1 207.6,72.4 220.1,88.3 234.4,104.3Z"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Organoid</h1>
+<p class="tag">Outline and measure objects in microscopy images.</p>
+</div>
+</div>
+</body>
+</html>

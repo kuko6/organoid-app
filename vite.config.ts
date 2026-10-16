@@ -25,7 +25,8 @@ function contentSecurityPolicy(): Plugin {
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob:",
         "font-src 'self' data:",
-        `connect-src 'self'${dev ? ' ws:' : ''}`,
+        // data: lets deck.gl load inline icons (the click marks); it reaches nothing outside the page.
+        `connect-src 'self' data:${dev ? ' ws:' : ''}`,
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'none'",

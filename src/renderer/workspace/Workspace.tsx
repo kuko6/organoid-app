@@ -36,6 +36,8 @@ export type ReconfigurePatch = CoreMethods['reconfigureProject']['params']['patc
 export function Workspace(props: {
   project: OpenedProject
   onClose: () => void
+  /** The app's own Settings (theme, colours), not the project's. */
+  onAppSettings: () => void
   /**
    * Saves settings that group the files differently and reopens the project.
    * The workspace unmounts first, so its pending saves are sent before.
@@ -109,7 +111,7 @@ export function Workspace(props: {
 
   // --- annotations ----------------------------------------------------------
 
-  const projectExport = useProjectExport(projectDir)
+  const projectExport = useProjectExport(projectDir, dataRoot)
   const { sessions, counts, saveError: annotationSaveError } = useAnnotationSessions(
     projectDir,
     images,
@@ -254,6 +256,7 @@ export function Workspace(props: {
         panels={measurements.toggles}
         scopeDescription={measurements.scopeDescription}
         onSettings={() => setSettingsOpen(true)}
+        onAppSettings={props.onAppSettings}
         export={projectExport}
       />
 

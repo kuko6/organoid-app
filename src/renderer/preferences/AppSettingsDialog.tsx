@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ColourField } from '../lib/ColourField'
+import { rgbToHex } from '../lib/color'
+import { ACCENT_PALETTE, DEFAULT_ACCENT, OUTLINE_PALETTE, shownAccent, stageAccent } from './accentColours'
 import type { ThemeChoice } from './preferences'
 import { usePreferences } from './usePreferences'
 
@@ -9,13 +12,18 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
 ]
 
 /**
- * The app's own Settings (⌘,), not a project's: the theme, hints on the
- * image and colour-blind friendly colours. Changes apply as they are made, so there is no Cancel;
+ * The app's own Settings (⌘,), not a project's: the theme, the accent and
+ * outline colours, hints on the image and colour-blind friendly colours. Changes apply as they are made, so there is no Cancel;
  * Esc or Done closes it.
  */
 export function AppSettingsDialog(props: { onClose: () => void }) {
   const preferences = usePreferences()
   const dialog = useRef<HTMLDialogElement>(null)
+  const [accentMenu, setAccentMenu] = useState(false)
+  const [outlineMenu, setOutlineMenu] = useState(false)
+  const accent = preferences.accent ?? DEFAULT_ACCENT
+  // The theme on show, which applyPreferences has already put on <html>.
+  const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
@@ -53,6 +61,50 @@ export function AppSettingsDialog(props: { onClose: () => void }) {
               </button>
             ))}
           </div>
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="field-label">Accent colour</div>
+            <div className="field-hint">
+              Marks the selected image, the current step and the main button. Each theme makes it as light or dark as it needs to
+              stay readable.
+            </div>
+          </div>
+          <ColourField
+            label="accent"
+            title="Accent colour"
+            palette={ACCENT_PALETTE}
+            swatch={(hex) => shownAccent(hex, theme)}
+            color={accent}
+            onChange={(hex) => preferences.update({ accent: hex.toLowerCase() === DEFAULT_ACCENT ? null : hex.toLowerCase() })}
+            open={accentMenu}
+            onOpenChange={setAccentMenu}
+          />
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="field-label">Outline colour</div>
+            <div className="field-hint">
+              Kept outlines on the image, the Auto-outline box and the selected object's number. The image area is dark in every
+              theme, so the colour is made light enough to show on it.
+            </div>
+          </div>
+          <ColourField
+            label="outlines"
+            title="Outline colour"
+            palette={OUTLINE_PALETTE}
+            swatch={(hex) => rgbToHex(stageAccent(hex).outline)}
+            color={preferences.outline ?? accent}
+            onChange={(hex) => preferences.update({ outline: hex.toLowerCase() })}
+            follow={{
+              name: 'Same as accent',
+              color: accent,
+              active: preferences.outline === null,
+              onSelect: () => preferences.update({ outline: null }),
+            }}
+            open={outlineMenu}
+            onOpenChange={setOutlineMenu}
+          />
         </div>
         <div className="settings-row">
           <div>

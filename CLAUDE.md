@@ -64,9 +64,9 @@ src/core/          Node side; everything except process/ is pure or plain fs
   annotations/     object type, polygon geometry, file names, per-image GeoJSON files (if-analysis/QuPath shape)
   segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
   measurement/     conversions, per-object histograms, metrics, export tables, measurements/ working files
-  util/            shared helpers (PromiseCache), Node-free
+  util/            shared helpers (PromiseCache, file names), Node-free
   io/              writeFileAtomic (temp file, fsync, rename), for every folder that saves
-  project/         project.json, recents, ProjectStore (open projects, serialised saves)
+  project/         project.json, the project library, recents, ProjectStore (open projects, serialised saves)
   process/         the utility process: bootstrap/transport, handlers, folder access
   protocol.ts      the typed renderer ↔ core method table
 src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the root
@@ -76,7 +76,7 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
   measurement/     the Thresholds and Measurements panels: histogram, auto thresholds, highlight, scores
   settings/        settings editors (files, channels, measurement), shared by the wizard and the Settings dialog
   workspace/       rail, dock, channel list, project/image hooks, export, and their pure helpers
-  wizard/, start/  new-project wizard (Files, Channels, Measurement, Project; starting points first) and start screen
+  wizard/, start/  new-project wizard (Files, Channels, Measurement, Project; image folder and starting points first) and start screen
   preferences/     the person's own settings (theme, hints on the image, colour-blind colours) and the Settings dialog (⌘,)
   theme/           tokens.css (generated from the design system) and its generator
 design/            the design system's repo copy (system/), mockup links, icon drafts
@@ -86,6 +86,40 @@ scripts/           build-time scripts, run with node (syncTokens.ts) or sh (make
 
 The renderer never touches the filesystem; it asks the core by project and
 image id. Pixel planes cross the MessagePort once per image.
+
+### Projects
+
+- A project is a folder: `project.json`, `annotations/`, `measurements/`.
+  New ones go into the app's **project library**,
+  `<userData>/projects/<name>/` (`app.getPath('userData')`, which main passes
+  to the core as `--user-data`; `project/projectLibrary.ts`), so data folders
+  stay untouched; people want the export, not the working files. The
+  wizard's "Change…" picks a parent folder instead. Either way the core names
+  the folder after the project (`util/fileNames.ts`, shared with template
+  files) and numbers it when taken; folder names are only storage.
+- Internally every project is still its folder path (`projectDir`), wherever
+  it is. Projects saved by older versions in `<data>/organoid-project/`
+  (`LEGACY_PROJECT_FOLDER`) open as they are.
+- "New project…" opens the wizard straight away; its first question (Files
+  step, `wizard/ImageFolder.tsx`) is the image folder, and the other steps
+  wait for it. Choosing or changing it rescans; an unedited starting point
+  and name follow the folder. Projects already made from it, including an
+  old one inside it, are offered to open (`projectsForData`). The picker
+  says the project is saved apart from the images (`chooseImageFolder`;
+  macOS shows a picker's `message`, not its title). Exports open their
+  picker in the data folder, not the hidden project folder.
+- The start screen lists recent projects, then library projects missing
+  from that list (`listProjects` in `recents.ts`; those show no progress
+  until opened). Library projects never drop off the recent list, and their
+  row moves them to the Trash; other rows are only forgotten. A listed
+  project whose `project.json` is gone leaves the list if it was in the
+  library (deleted in Finder); any other shows as "can't be found" (its
+  drive may only be disconnected) and can only be removed from the list.
+- The core may always read the library; other folders need a dialog, or an
+  entry in the recent list. Show in Finder (Settings dialog) and Move to
+  Trash run in main (`project:reveal`, `project:trash`, since the utility
+  process has no `shell`). Main reveals only folders holding a `project.json`
+  and trashes only those directly in the library, after a native confirm.
 If the core process stops, main tells the page (`core-exited`): pending and
 later calls fail, and the app offers a reload, which starts a new core. If
 the page crashes, main asks (Reload / Quit) instead of leaving it blank.
@@ -228,9 +262,15 @@ has the workflow and a map from design components to app files).
 - Themes: `data-theme='dark' | 'light'` on `<html>` (dark is the default);
   colour-blind mode is `data-colour-vision='safe'`, combinable with either.
   Both come from the person's preferences (`preferences/`): System, Dark or
-  Light, and colour-blind friendly colours (with whether the stage shows its
+  Light, an accent colour, and colour-blind friendly colours (with whether the stage shows its
   next-step hint), kept in the page's localStorage
-  so `main.tsx` applies them before the first paint. The page reports the
+  so `main.tsx` applies them before the first paint. A chosen accent is a hue
+  (`preferences/accentColours.ts`): each theme lightens or darkens it until it
+  meets the design system's contrast, and it replaces the accent tokens inline
+  on `<html>`; the default leaves tokens.css as designed. Outlines, the click
+  box and the selected label on the image take the outline colour, which
+  follows the accent unless chosen, in its Dark shade (`stageOutline`), as
+  the stage is black in every theme. The page reports the
   theme and its `window` colour to main (`electron/appearance.ts`), which
   sets the native window, title bar and dialogs to it and keeps a copy in
   `<userData>/appearance.json`, so the next launch opens in that colour

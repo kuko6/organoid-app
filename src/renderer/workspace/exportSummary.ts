@@ -5,13 +5,13 @@ const LISTED_WARNINGS = 3
 
 export type ExportSummary = { text: string; warnings: string[] }
 
-/** What an export did, for the top bar. Pure. */
+/** What an export did, for the top bar, as sentences without their full stops (the bar joins them). Pure. */
 export function exportSummary(result: ProjectExport, folderName: string): ExportSummary {
   // Skipped images had annotations that couldn't be read: worth saying even when nothing else was exported.
   const skipped = result.skipped.length > 0 ? [`Not exported: ${listed(result.skipped)}`] : []
   if (result.images === 0) {
     const text =
-      skipped.length > 0 ? 'Nothing was exported.' : 'Nothing to export: no image has objects or is marked done.'
+      skipped.length > 0 ? 'Nothing was exported' : 'Nothing to export: no image has objects or is marked done'
     return { text, warnings: skipped }
   }
   const images = `${result.images} ${result.images === 1 ? 'image' : 'images'}`

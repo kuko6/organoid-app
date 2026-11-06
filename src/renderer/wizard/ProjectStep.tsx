@@ -1,7 +1,8 @@
 import type { GroupingResult } from '../../core/grouping/groupFiles'
 import type { SavedTemplates } from '../../core/protocol'
 import type { Settings } from '../../core/settings/schema'
-import { callCore, chooseFolder } from '../lib/coreClient'
+import { fileStem } from '../../core/util/fileNames'
+import { callCore, chooseFolder, joinPath } from '../lib/coreClient'
 import { Notice } from '../lib/Notice'
 import { Fold } from '../settings/Fold'
 import { SaveTemplate } from '../settings/SaveTemplate'
@@ -17,8 +18,9 @@ export function ProjectStep(props: {
   result: GroupingResult | null
   name: string
   onName: (name: string) => void
-  projectDir: string
-  onProjectDir: (dir: string) => void
+  /** The folder the project folder goes in, or null for the app's project library. */
+  location: string | null
+  onLocation: (folder: string | null) => void
   /** Problems that keep the project from being created. */
   blocking: readonly string[]
   /** Whether the settings themselves are valid (a template can be saved). */
@@ -29,8 +31,8 @@ export function ProjectStep(props: {
 }) {
   const { settings } = props
   const chooseLocation = async () => {
-    const dir = await chooseFolder('Choose where to save the project')
-    if (dir) props.onProjectDir(dir)
+    const folder = await chooseFolder('Choose where to put the project folder')
+    if (folder) props.onLocation(folder)
   }
 
   return (
@@ -44,24 +46,28 @@ export function ProjectStep(props: {
             {!props.name.trim() && <span className="field-error">The project needs a name.</span>}
           </label>
           <div className="field wide">
-            <label className="field-label" htmlFor="project-dir">
-              Save the project in
-            </label>
+            <span className="field-label">Save the project in</span>
             <div className="input-row">
-              <input
-                id="project-dir"
-                className="mono"
-                value={props.projectDir}
-                spellCheck={false}
-                onChange={(event) => props.onProjectDir(event.target.value)}
-              />
+              {props.location ? (
+                // The core numbers the folder if this name is taken.
+                <span className="location-value mono" title={props.location}>
+                  {joinPath(props.location, fileStem(props.name, 'project'))}
+                </span>
+              ) : (
+                <span className="location-value">Organoid's project library</span>
+              )}
               <button type="button" onClick={chooseLocation}>
-                Choose…
+                Change…
               </button>
+              {props.location && (
+                <button type="button" className="quiet" onClick={() => props.onLocation(null)}>
+                  Use library
+                </button>
+              )}
             </div>
             <span className="field-hint">
-              The project folder holds the settings, thresholds, progress and one outline file per image. Your image
-              files are never changed.
+              The project keeps the settings, thresholds, progress and outlines. Exports go wherever you choose, and
+              your image files are never changed.
             </span>
           </div>
         </div>

@@ -35,8 +35,8 @@ describe('step summaries', () => {
 
   it('names the images and threshold field values, channels, measurement and first image', () => {
     expect(gen5.name).toMatch(/Gen5/)
-    expect(filesSummary(result, gen5)).toBe('3 images · 3 patients')
-    expect(channelsSummary(gen5)).toBe('4 channels · GFP and TRITC measured')
+    expect(filesSummary(result, gen5)).toBe('3 images from 3 patients')
+    expect(channelsSummary(gen5)).toBe('4 channels, GFP and TRITC measured')
     expect(measurementSummary(gen5)).toBe('Thresholded mean (score), a cutoff per patient')
     expect(projectSummary(result)).toBe(`Opens ${result.images[0].name} when created`)
   })

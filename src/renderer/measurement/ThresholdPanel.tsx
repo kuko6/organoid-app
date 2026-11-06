@@ -58,26 +58,38 @@ export function ThresholdPanel(props: { editor: ThresholdEditor; error: string |
           <IconX aria-hidden="true" size={14} stroke={1.8} />
         </button>
       </div>
-      <div className="chips threshold-channels" role="tablist" aria-label="Channel">
-        {editor.channels.map((channel) => {
-          const value = current[channel.label]
-          const active = channel.label === selected.label
-          return (
-            <button
-              key={channel.label}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              className={`chip${active ? ' selected' : ''}`}
-              title={value === undefined ? `No ${channel.label} threshold yet` : `${channel.label} cutoff: ${value}`}
-              onClick={() => editor.onSelect(channel.label)}
-            >
-              <span className="swatch" style={{ background: channel.color }} />
-              {channel.label}
-              <span className="chip-value">{value ?? '–'}</span>
-            </button>
-          )
-        })}
+      {/* The channels, then how their histogram is drawn: like the channel editor's colour and Log. */}
+      <div className="editor-row">
+        <div className="chips threshold-channels" role="tablist" aria-label="Channel">
+          {editor.channels.map((channel) => {
+            const value = current[channel.label]
+            const active = channel.label === selected.label
+            return (
+              <button
+                key={channel.label}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`chip${active ? ' selected' : ''}`}
+                title={value === undefined ? `No ${channel.label} threshold yet` : `${channel.label} cutoff: ${value}`}
+                onClick={() => editor.onSelect(channel.label)}
+              >
+                <span className="swatch" style={{ background: channel.color }} />
+                {channel.label}
+                <span className="chip-value">{value ?? '–'}</span>
+              </button>
+            )
+          })}
+        </div>
+        <button
+          type="button"
+          className="text-button"
+          aria-pressed={editor.log}
+          title={editor.log ? 'Show pixel counts on a linear scale' : 'Show pixel counts on a log scale, so faint signal shows'}
+          onClick={() => editor.onLog(!editor.log)}
+        >
+          Log
+        </button>
       </div>
       {props.error && <p className="error">{props.error}</p>}
       {editor.histogram ? (
@@ -105,15 +117,6 @@ export function ThresholdPanel(props: { editor: ThresholdEditor; error: string |
             onClear={() => editor.onChange(editor.key, selected.label, null)}
           />
         </label>
-        <button
-          type="button"
-          className={`chip${editor.log ? ' selected' : ''}`}
-          aria-pressed={editor.log}
-          title="Log scale: small counts stay visible next to the background's peak"
-          onClick={() => editor.onLog(!editor.log)}
-        >
-          Log
-        </button>
         <button
           type="button"
           className={`chip${editor.highlight ? ' selected' : ''}`}

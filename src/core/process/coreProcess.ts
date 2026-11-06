@@ -1,4 +1,6 @@
 import path from 'node:path'
+import { PROJECT_LIBRARY_FOLDER } from '../project/constants'
+import { ProjectLibrary } from '../project/projectLibrary'
 import { ProjectStore } from '../project/projectStore'
 import { RecentProjects } from '../project/recents'
 import type { CoreControlMessage, CoreRequest, CoreResponse } from '../protocol'
@@ -21,12 +23,14 @@ function argument(name: string, fallback: string): string {
 const userData = argument('user-data', process.cwd())
 const modelsDir = argument('models-dir', path.join(process.cwd(), 'models'))
 
-const recents = new RecentProjects(path.join(userData, 'recent-projects.json'))
-const access = new FolderAccess(async () => (await recents.list()).map((entry) => entry.projectDir))
+const library = new ProjectLibrary(path.join(userData, PROJECT_LIBRARY_FOLDER))
+const recents = new RecentProjects(path.join(userData, 'recent-projects.json'), (dir) => library.contains(dir))
+// The library is the app's own; other projects are readable once opened (the recent list).
+const access = new FolderAccess(async () => [library.dir, ...(await recents.list()).map((entry) => entry.projectDir)])
 // Model packages live in <modelsDir>/<settings.segmentation.model>/.
 const segmenter = new Segmenter(modelsDir)
 const templates = new TemplateLibrary(path.join(userData, 'templates'))
-const handlers = createHandlers({ access, recents, segmenter, templates, projects: new ProjectStore() })
+const handlers = createHandlers({ access, library, recents, segmenter, templates, projects: new ProjectStore() })
 
 async function handle(request: CoreRequest): Promise<CoreResponse> {
   try {

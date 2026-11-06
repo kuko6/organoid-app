@@ -43,7 +43,7 @@ button {
   cursor: pointer;
   transition:
     color 110ms ease,
-    background 110ms ease;
+    background-color 110ms ease;
 }
 
 button:hover:not(:disabled) {
@@ -119,7 +119,10 @@ button.icon:hover:not(:disabled) {
   background-image: none;
 }
 
-input:not([type='checkbox']):not([type='radio']):not([type='color']),
+/* :where() keeps these defaults as weak as a bare `input`, so a component's own
+   field rules (the image filter's room for its icon, the 64 px threshold
+   fields) win without having to out-count three :not()s. */
+input:where(:not([type='checkbox'], [type='radio'], [type='color'])),
 select,
 textarea {
   width: 100%;
@@ -129,7 +132,7 @@ textarea {
   background: var(--surface-sunken);
 }
 
-input:not([type='checkbox']):not([type='radio']):not([type='color']):focus,
+input:where(:not([type='checkbox'], [type='radio'], [type='color'])):focus,
 select:focus,
 textarea:focus {
   outline: 2px solid var(--accent);
@@ -276,6 +279,12 @@ h3 {
   white-space: nowrap;
 }
 
+.project-path.project-missing {
+  color: var(--warning);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
 .project-progress {
   display: grid;
   gap: var(--space-1);
@@ -330,10 +339,40 @@ h3 {
   white-space: nowrap;
 }
 
-.wizard-title .mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The Files step's image folder: Choose folder…, then the folder with Change…. */
+.wizard-folder {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-3);
+}
+
+/* Projects already made from the chosen images, under the folder. */
+.existing-projects {
+  margin-top: var(--space-3);
+}
+
+.existing-projects ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.existing-projects li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wizard-folder .location-value {
+  flex: 0 1 auto;
+}
+
+.wizard-folder button {
+  flex: none;
 }
 
 .wizard-body {
@@ -615,6 +654,16 @@ button.with-icon {
   height: var(--control-md);
 }
 
+/* The wizard's project location: where it goes, in words or as the chosen path. */
+.location-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  line-height: var(--control-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .files-result {
   display: grid;
   gap: var(--space-3);
@@ -873,13 +922,13 @@ tr.incomplete td {
   border-color: var(--accent);
 }
 
-/* The colour menu in the window's colours here; on the stage it takes the floating ones. */
-.channel-rules .colour-menu {
+/* The colour menu in the window's colours here and in the app's Settings; on the stage it takes the floating ones. */
+:is(.channel-rules, .app-settings) .colour-menu {
   border-color: var(--hairline);
   background: var(--surface-raised);
 }
 
-.channel-rules .menu-item {
+:is(.channel-rules, .app-settings) .menu-item {
   width: 100%;
   background: transparent;
 }
@@ -1089,8 +1138,10 @@ tr.incomplete td {
   gap: var(--space-2);
   width: 300px;
   max-height: 380px;
-  padding: 6px;
+  /* space-1 + border + the items' radius-sm make the menu's radius-lg. */
+  padding: var(--space-1);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .add-group {
@@ -1181,6 +1232,7 @@ tr.incomplete td {
 
 .settings-body {
   overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-4) 20px;
 }
 
@@ -1208,7 +1260,8 @@ tr.incomplete td {
 .app-settings {
   width: min(520px, calc(100vw - 48px));
   padding: 0;
-  overflow: hidden;
+  /* Visible, so the accent colour menu can drop past the dialog's edge. */
+  overflow: visible;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   color: var(--text);
@@ -1277,8 +1330,9 @@ tr.incomplete td {
 
 .segmented > button {
   height: 24px;
-  padding: 0 var(--space-3);
-  border: 0;
+  padding: 0 calc(var(--space-3) - 1px);
+  /* Transparent, so the selected ring still has an edge where box-shadows are dropped (forced colours). */
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   background: none;
@@ -1438,13 +1492,16 @@ button.switch[aria-checked='true']::after {
   font-weight: 500;
 }
 
-.topbar button.small {
-  height: var(--control-sm);
-  padding: 0 var(--space-2);
-}
-
 .topbar button.icon-only {
   padding: 0;
+}
+
+/* Quiet, so its padding shows only as a gap: it hangs out to where the rail's
+   rows start (space-2 from the edge), with its chevron on the rail's content
+   edge (14 px). The chevron's own side bearing balances the shorter padding. */
+.topbar button.back {
+  margin-left: calc(var(--space-2) - var(--space-3));
+  padding-left: 6px;
 }
 
 .topbar-project {
@@ -1523,7 +1580,7 @@ button.switch[aria-checked='true']::after {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--success);
+  background: var(--accent);
 }
 
 .search {
@@ -1613,7 +1670,7 @@ button.switch[aria-checked='true']::after {
 }
 
 .rail-status.done {
-  color: var(--success);
+  color: var(--accent);
 }
 
 .rail-status.done::before {
@@ -2318,6 +2375,31 @@ button.text-button[aria-pressed='true'] {
   pointer-events: none;
 }
 
+/* The accent colour in the app's Settings: a field on the dialog's colours,
+   at the right of its row, so its menu opens leftwards. */
+.app-settings .colour-field {
+  flex: none;
+}
+
+.app-settings .colour-field .colour-button {
+  border-color: var(--border-control);
+  background: var(--surface-sunken);
+}
+
+.app-settings .colour-field .colour-button:is(:hover, [aria-expanded='true']) {
+  border-color: var(--accent);
+  background: var(--surface-sunken);
+}
+
+.app-settings .colour-button svg {
+  color: var(--text-muted);
+}
+
+.app-settings .colour-menu {
+  right: 0;
+  left: auto;
+}
+
 /* Contrast: the histogram, dimmed outside the window; the window's edges are the handles. */
 /* Image values: as black as the image in every theme, drawn with the on-stage tokens. */
 .contrast-plot {
@@ -2419,6 +2501,7 @@ button.text-button[aria-pressed='true'] {
   width: var(--panel-width);
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-3);
   font: var(--type-label);
   font-weight: 400;
@@ -2437,6 +2520,7 @@ button.text-button[aria-pressed='true'] {
 }
 
 .panel-sub {
+  margin-left: var(--space-1);
   color: var(--float-muted);
   font-weight: 400;
 }
@@ -2735,7 +2819,9 @@ button.text-button[aria-pressed='true'] {
 
   button,
   button.switch::after,
-  .disclosure .caret {
+  .disclosure .caret,
+  .fold-chevron,
+  .channel-colour .swatch {
     transition: none;
   }
 }

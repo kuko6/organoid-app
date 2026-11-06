@@ -1,10 +1,10 @@
 import { readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { DEFAULT_PROJECT_FOLDER } from '../project/constants'
+import { LEGACY_PROJECT_FOLDER } from '../project/constants'
 
 // Folders a scan never descends into: hidden ones and project folders (which
 // hold exports that may contain images of their own).
-const SKIPPED_DIRECTORIES = new Set([DEFAULT_PROJECT_FOLDER])
+const SKIPPED_DIRECTORIES = new Set([LEGACY_PROJECT_FOLDER])
 
 /**
  * Relative paths ("/" separators) of every non-hidden file below `root`.

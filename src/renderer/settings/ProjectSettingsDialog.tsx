@@ -4,7 +4,7 @@ import { groupingProblems, type GroupedImage } from '../../core/grouping/groupFi
 import type { ProjectFile } from '../../core/project/projectFile'
 import { changesGrouping } from '../../core/settings/edit'
 import { settingsProblems, type Settings } from '../../core/settings/schema'
-import { callCore, errorText } from '../lib/coreClient'
+import { callCore, errorText, revealProject } from '../lib/coreClient'
 import { ChannelsStep } from './ChannelsStep'
 import { FilesStep } from './FilesStep'
 import { MeasurementStep } from './MeasurementStep'
@@ -123,6 +123,14 @@ export function ProjectSettingsDialog(props: {
         <div className="row">
           <h2 id="settings-title">Project settings</h2>
           <span className="spacer" />
+          <button
+            type="button"
+            className="quiet small"
+            title="Show the project's folder (settings, outlines, progress) in Finder"
+            onClick={() => void revealProject(props.projectDir)}
+          >
+            Show in Finder
+          </button>
           <button type="button" className="icon" aria-label="Close" onClick={props.onClose}>
             <IconX aria-hidden="true" size={16} stroke={1.8} />
           </button>

@@ -7,11 +7,14 @@ import {
   MessageChannelMain,
   nativeTheme,
   session,
+  shell,
   utilityProcess,
   type UtilityProcess,
 } from 'electron'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { PROJECT_FILE, PROJECT_LIBRARY_FOLDER } from '../src/core/project/constants'
 import type { CoreControlMessage } from '../src/core/protocol'
 import {
   applyReport,
@@ -117,13 +120,21 @@ function createWindow() {
 }
 
 // Native folder picker. A folder chosen here is granted to the core, which
-// refuses to read anything the user did not pick (or open before).
-ipcMain.handle('dialog:chooseFolder', async (event, title: unknown, defaultPath: unknown) => {
+// refuses to read anything the user did not pick (or open before). macOS
+// doesn't show a picker's title, so the page can add a message above the
+// folders and name the button.
+ipcMain.handle('dialog:chooseFolder', async (event, title: unknown, extra: unknown) => {
   const owner = BrowserWindow.fromWebContents(event.sender)
+  const { defaultPath, message, buttonLabel } = (typeof extra === 'object' && extra !== null ? extra : {}) as Record<
+    string,
+    unknown
+  >
   const options: Electron.OpenDialogOptions = {
     title: typeof title === 'string' ? title : 'Choose a folder',
     properties: ['openDirectory', 'createDirectory'],
     ...(typeof defaultPath === 'string' ? { defaultPath } : {}),
+    ...(typeof message === 'string' ? { message } : {}),
+    ...(typeof buttonLabel === 'string' ? { buttonLabel } : {}),
   }
   const result = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options)
   if (result.canceled || result.filePaths.length === 0) return null
@@ -161,6 +172,39 @@ ipcMain.handle('dialog:saveFile', async (event, title: unknown, defaultName: unk
   if (result.canceled || !result.filePath) return null
   sendToCore({ type: 'grant', path: result.filePath })
   return result.filePath
+})
+
+// Project folders in Finder. The core runs in a utility process, which has no
+// `shell`, so main does these. It acts only on folders holding a project.json,
+// and moves to the Trash only projects in the app's own library, so a page
+// bug can't reveal or throw away other folders.
+function projectFolder(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const dir = path.resolve(value)
+  return existsSync(path.join(dir, PROJECT_FILE)) ? dir : null
+}
+
+ipcMain.handle('project:reveal', (_event, projectDir: unknown) => {
+  const dir = projectFolder(projectDir)
+  if (dir) shell.showItemInFolder(dir)
+})
+
+ipcMain.handle('project:trash', async (event, projectDir: unknown, name: unknown) => {
+  const dir = projectFolder(projectDir)
+  if (!dir || path.dirname(dir) !== path.join(app.getPath('userData'), PROJECT_LIBRARY_FOLDER)) return false
+  const owner = BrowserWindow.fromWebContents(event.sender)
+  const options: Electron.MessageBoxOptions = {
+    type: 'warning',
+    buttons: ['Move to Trash', 'Cancel'],
+    defaultId: 0,
+    cancelId: 1,
+    message: `Move “${typeof name === 'string' ? name : path.basename(dir)}” to the Trash?`,
+    detail: 'Its outlines, thresholds and progress go with it. Your image files and the exports you made stay where they are.',
+  }
+  const { response } = owner ? await dialog.showMessageBox(owner, options) : await dialog.showMessageBox(options)
+  if (response !== 0) return false
+  await shell.trashItem(dir)
+  return true
 })
 
 // The window only ever shows the app's own page. Nothing in it opens windows

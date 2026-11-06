@@ -1,4 +1,4 @@
-import { IconAlertTriangle, IconChartHistogram, IconChevronLeft, IconChevronRight, IconTable } from '@tabler/icons-react'
+import { IconAlertTriangle, IconChartHistogram, IconChevronLeft, IconChevronRight, IconSettings, IconTable } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { keyLabel } from '../lib/commands'
 import type { ExportSummary } from './exportSummary'
@@ -9,8 +9,8 @@ type PanelToggle = { open: boolean; toggle: () => void }
 
 /**
  * The workspace's header: back to projects, the project, the open image with
- * previous/next and its fields, the panel toggles and the project actions.
- * Saving is silent unless it fails.
+ * previous/next and its fields, the panel toggles, the project actions and
+ * the app's own Settings. Saving is silent unless it fails.
  */
 export function Topbar(props: {
   projectName: string
@@ -25,11 +25,13 @@ export function Topbar(props: {
   /** The open image's threshold scope in words ("patient 5"). */
   scopeDescription: string | null
   onSettings: () => void
+  /** The app's Settings (⌘,), as the start screen's gear opens them. */
+  onAppSettings: () => void
   export: { busy: boolean; summary: ExportSummary | null; error: string | null; exportAll: () => void }
 }) {
   return (
     <header className="topbar">
-      <button className="quiet small" onClick={props.onProjects}>
+      <button className="quiet back" onClick={props.onProjects}>
         <IconChevronLeft aria-hidden="true" size={14} stroke={1.8} />
         Projects
       </button>
@@ -63,7 +65,7 @@ export function Topbar(props: {
         </PanelButton>
       </span>
       <button title="Files, channels, metrics, thresholds and export columns" onClick={props.onSettings}>
-        Settings…
+        Project settings…
       </button>
       <button
         className="primary"
@@ -72,6 +74,14 @@ export function Topbar(props: {
         onClick={props.export.exportAll}
       >
         Export…
+      </button>
+      <button
+        className="quiet icon-only"
+        title="App settings: theme, colours and hints (⌘,)"
+        aria-label="App settings"
+        onClick={props.onAppSettings}
+      >
+        <IconSettings aria-hidden="true" size={18} stroke={1.6} />
       </button>
     </header>
   )
@@ -100,8 +110,7 @@ function ExportStatus(props: { busy: boolean; summary: ExportSummary | null; err
       {props.summary.text}
       {props.summary.warnings.map((warning) => (
         <span key={warning} className="error">
-          {' '}
-          · {warning}
+          . {warning}
         </span>
       ))}
     </span>

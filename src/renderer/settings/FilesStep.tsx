@@ -38,11 +38,11 @@ function describeIssue(issue: GroupingIssue): string {
     case 'unknown-channel':
       return `${issue.path} (“${issue.rawChannel}”)`
     case 'duplicate-channel':
-      return `${issue.image} · ${issue.channel}: ${issue.paths.join(', ')}`
+      return `${issue.image} (${issue.channel}): ${issue.paths.join(', ')}`
     case 'incomplete':
       return `${issue.image}: missing ${issue.missing.join(', ')}`
     case 'conflicting-field':
-      return `${issue.image} · ${issue.field}: ${issue.values.join(' / ')}`
+      return `${issue.image} (${issue.field}): ${issue.values.join(' / ')}`
     case 'duplicate-name':
       // Names differing only in case (or in characters a file name can't
       // hold) still share one file.
@@ -289,7 +289,7 @@ export function FilesStep(props: {
                         <td>
                           {image.files.map((file) => file.channel ?? 'from file').join(', ')}
                           {image.missing.length > 0 && (
-                            <span className="error"> · missing {image.missing.join(', ')}</span>
+                            <span className="error"> (missing {image.missing.join(', ')})</span>
                           )}
                         </td>
                       </tr>

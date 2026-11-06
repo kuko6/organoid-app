@@ -29,7 +29,7 @@ export function MeasurementsPanel(props: {
     <section className="floating-panel stage-panel" aria-label="Measurements">
       <div className="panel-title">
         <span>
-          Measurements {props.imageName && <span className="panel-sub">· {props.imageName}</span>}
+          Measurements {props.imageName && <span className="panel-sub">{props.imageName}</span>}
         </span>
         <button type="button" className="icon" onClick={props.onClose} title="Close (M)" aria-label="Close">
           <IconX aria-hidden="true" size={14} stroke={1.8} />

@@ -23,7 +23,7 @@ function scopeField(settings: Settings): string | null {
   return thresholds.scope === 'field' && thresholds.field ? thresholds.field : null
 }
 
-/** Files: the images, and how many values the threshold field has ("12 images · 3 patients"). */
+/** Files: the images, and how many values the threshold field has ("12 images from 3 patients"). */
 export function filesSummary(result: GroupingResult | null, settings: Settings): string {
   if (!result) return ''
   const parts = [count(result.images.length, 'image')]
@@ -32,16 +32,16 @@ export function filesSummary(result: GroupingResult | null, settings: Settings):
     const values = new Set(result.images.map((image) => image.fields[field]).filter(Boolean))
     parts.push(count(values.size, field))
   }
-  return parts.join(' · ')
+  return parts.join(' from ')
 }
 
-/** Channels: how many, and which are measured ("4 channels · GFP and TRITC measured"). */
+/** Channels: how many, and which are measured ("4 channels, GFP and TRITC measured"). */
 export function channelsSummary(settings: Settings): string {
   const { channels } = settings
   const measured = channels.filter((channel) => channel.roles.includes('measure')).map((channel) => channel.label)
   const parts = [count(channels.length, 'channel')]
   parts.push(measured.length > 0 ? `${listText(measured)} measured` : 'none measured')
-  return parts.join(' · ')
+  return parts.join(', ')
 }
 
 const METRIC_NAMES = new Map(
@@ -91,7 +91,7 @@ const CUTOFF_TEXT: Record<Settings['measurement']['thresholds']['scope'], string
  * measured on ImageJ 8-bit values, with a cutoff per patient."
  */
 export function readyText(result: GroupingResult | null, settings: Settings): string {
-  const images = filesSummary(result, settings).replace(' · ', ' from ')
+  const images = filesSummary(result, settings)
   const sentences = images ? [`${images}.`] : []
   const outline = listText([...new Set(Object.values(settings.segmentation.inputs))])
   const measured = settings.channels.filter((channel) => channel.roles.includes('measure')).map((channel) => channel.label)

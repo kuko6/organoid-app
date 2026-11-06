@@ -4,6 +4,7 @@ import { IconLayer, PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/l
 import { useMemo } from 'react'
 import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { PromptPoint } from '../../core/segmentation/prompts'
+import { stageOutline } from '../preferences/accentColours'
 import { usePreferences } from '../preferences/usePreferences'
 import { overlayLayerId, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 import type { Draft } from './annotationDocument'
@@ -16,8 +17,9 @@ import type { InsertionHandle, VertexHandle } from './useShapeEditing'
 
 type Rgba = [number, number, number, number]
 
-const OUTLINE: Rgba = [142, 226, 250, 230]
-const OUTLINE_SELECTED: Rgba = [142, 226, 250, 255]
+// Kept outlines and the click tool's box are in the outline colour (stageOutline):
+// 90% opaque, 100% when selected.
+const OUTLINE_ALPHA = 230
 const DRAFT: Rgba = [255, 214, 10, 255]
 const HANDLE_FILL: Rgba = [250, 250, 250, 250]
 const HANDLE_OUTLINE: Rgba = [20, 158, 255, 255]
@@ -42,7 +44,6 @@ function markIcon(id: string, path: string) {
 }
 const MARK_INCLUDE = markIcon('include', 'M6 12H18M12 6V18')
 const MARK_EXCLUDE = markIcon('exclude', 'M6 12H18')
-const PROMPT_BOX: Rgba = [142, 226, 250, 255]
 
 /** Overlays always draw on top of the image and never occlude each other. */
 const OVERLAY_PARAMETERS = { depthCompare: 'always' as const, depthWriteEnabled: false }
@@ -117,20 +118,22 @@ export function useAnnotationLayers(args: {
   } | null
 }): Layer[] {
   const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts } = args
+  const { colourBlind, accent, outline: outlineChoice } = usePreferences()
+  const outline = useMemo(() => stageOutline({ accent, outline: outlineChoice }).outline, [accent, outlineChoice])
 
   const outlines = useMemo(() => {
-    const paths: Path[] = objects.map((object) => ({
-      path: closed(object.points),
-      color: object.id === selectedId ? OUTLINE_SELECTED : OUTLINE,
-    }))
+    const paths: (Path & { selected: boolean })[] = objects.map((object) => {
+      const selected = object.id === selectedId
+      return { path: closed(object.points), color: [...outline, selected ? 255 : OUTLINE_ALPHA], selected }
+    })
     const layers: Layer[] = [
-      new PathLayer<Path>({
+      new PathLayer<Path & { selected: boolean }>({
         ...OVERLAY_LAYER_PROPS,
         id: overlayLayerId('annotation-outlines'),
         data: paths,
         getPath: (datum) => datum.path,
         getColor: (datum) => datum.color,
-        getWidth: (datum) => (datum.color === OUTLINE_SELECTED ? 2.5 : 1.5),
+        getWidth: (datum) => (datum.selected ? 2.5 : 1.5),
         widthUnits: 'pixels',
       }),
     ]
@@ -151,7 +154,7 @@ export function useAnnotationLayers(args: {
       )
     }
     return layers
-  }, [objects, draft, selectedId])
+  }, [objects, draft, selectedId, outline])
 
   const drawing = useMemo(() => {
     const { tool, points, hover } = live
@@ -266,7 +269,6 @@ export function useAnnotationLayers(args: {
   }, [editing])
 
   const { points: promptPoints, box: promptBox, liveBox, hovered: hoveredPrompt, handlers: promptHandlers } = prompts
-  const { colourBlind } = usePreferences()
   const promptLayers = useMemo(() => {
     const layers: Layer[] = []
     const box = liveBox ?? promptBox
@@ -275,9 +277,9 @@ export function useAnnotationLayers(args: {
         new PathLayer<Path, PathStyleExtensionProps<Path>>({
           ...OVERLAY_LAYER_PROPS,
           id: overlayLayerId('annotation-prompt-box'),
-          data: [{ path: boxPath(box), color: PROMPT_BOX }],
+          data: [{ path: boxPath(box), color: [...outline, 255] }],
           getPath: (datum) => datum.path,
-          getColor: PROMPT_BOX,
+          getColor: (datum) => datum.color,
           getWidth: 1.5,
           widthUnits: 'pixels',
           getDashArray: [4, 3],
@@ -335,7 +337,7 @@ export function useAnnotationLayers(args: {
       }
     }
     return layers
-  }, [promptPoints, promptBox, liveBox, hoveredPrompt, promptHandlers, colourBlind])
+  }, [promptPoints, promptBox, liveBox, hoveredPrompt, promptHandlers, colourBlind, outline])
 
   return useMemo(
     () => [...outlines, ...edit, ...drawing, ...promptLayers],

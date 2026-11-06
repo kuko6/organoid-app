@@ -3,12 +3,13 @@ import path from 'node:path'
 import { z } from 'zod'
 import { SettingsSchema, type Settings } from '../settings/schema'
 import { writeFileAtomic } from '../io/writeFileAtomic'
+import { PROJECT_FILE } from './constants'
 
 // project.json: one data folder plus everything done to it. Annotations live
 // beside it in annotations/<image>.geojson (added with the annotation tools).
+// The folder is in the app's library (projectLibrary.ts) or one the person chose.
 export const PROJECT_VERSION = 1
-export const PROJECT_FILE = 'project.json'
-export { DEFAULT_PROJECT_FOLDER } from './constants'
+export { LEGACY_PROJECT_FOLDER, PROJECT_FILE } from './constants'
 
 const DisplaySchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
@@ -51,6 +52,11 @@ async function exists(target: string): Promise<boolean> {
 
 export function projectFilePath(projectDir: string): string {
   return path.join(projectDir, PROJECT_FILE)
+}
+
+/** Whether the folder still holds a project (it may have been deleted, moved or be on a disconnected drive). */
+export function projectExists(projectDir: string): Promise<boolean> {
+  return exists(projectFilePath(projectDir))
 }
 
 export async function createProject(args: {

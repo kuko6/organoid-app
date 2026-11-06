@@ -6,11 +6,11 @@ import type { Prompts } from './segmentation/prompts'
 import type { ProjectFile } from './project/projectFile'
 import type { ProjectExport } from './project/projectExport'
 import type { OpenedProject, ProjectPatch } from './project/projectStore'
-import type { RecentProject } from './project/recents'
+import type { ListedProject } from './project/recents'
 import type { Settings } from './settings/schema'
 import type { SavedTemplates } from './settings/templateLibrary'
 
-export type { ImageMeasurement, OpenedProject, ProjectExport, ProjectPatch, SavedTemplates }
+export type { ImageMeasurement, ListedProject, OpenedProject, ProjectExport, ProjectPatch, SavedTemplates }
 
 // Request/response contract between the renderer and the core utility process,
 // carried over a MessagePort. Keeping it in one typed table means a future
@@ -19,8 +19,12 @@ export type { ImageMeasurement, OpenedProject, ProjectExport, ProjectPatch, Save
 export type CoreMethods = {
   /** `skip`: folders left out, e.g. a project stored inside its data folder (as opening it does). */
   scanFolder: { params: { root: string; skip?: string[] }; result: { root: string; paths: string[] } }
+  /**
+   * Creates the project in a new folder named after it: in the app's project
+   * library, or inside `parent` (chosen in a dialog) when it isn't null.
+   */
   createProject: {
-    params: { projectDir: string; dataRoot: string; name: string; settings: unknown }
+    params: { parent: string | null; dataRoot: string; name: string; settings: unknown }
     result: OpenedProject
   }
   openProject: { params: { projectDir: string }; result: OpenedProject }
@@ -81,8 +85,14 @@ export type CoreMethods = {
     params: { projectDir: string; parent: string; imageIds: string[] | null }
     result: ProjectExport
   }
-  /** `home` lets the start screen write paths below it as ~/… */
-  listRecent: { params: Record<string, never>; result: { home: string; projects: RecentProject[] } }
+  /**
+   * Recently opened projects, then the library's others. `home` lets the
+   * start screen write paths below it as ~/…
+   */
+  listProjects: { params: Record<string, never>; result: { home: string; projects: ListedProject[] } }
+  /** Projects made from this data folder (chosen in a dialog), including an old one saved inside it. */
+  projectsForData: { params: { dataRoot: string }; result: ListedProject[] }
+  /** Takes a project off the recent list; the folder stays on disk. */
   forgetRecent: { params: { projectDir: string }; result: null }
   /** The user's saved templates (the built-in ones ship with the renderer). */
   listTemplates: { params: Record<string, never>; result: SavedTemplates }

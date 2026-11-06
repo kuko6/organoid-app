@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import path from 'node:path'
 import { z } from 'zod'
 import { roundPoint } from '../annotations/geojson'
 import { AnnotationObjectSchema, PointSchema } from '../annotations/types'
@@ -8,9 +9,11 @@ import { loadImage } from '../images/loadImage'
 import type { LoadedImage } from '../images/types'
 import { ProjectMeasurements } from '../measurement/projectMeasurements'
 import { exportProject } from '../project/projectExport'
-import { createProject } from '../project/projectFile'
+import { LEGACY_PROJECT_FOLDER } from '../project/constants'
+import { createProject, projectExists } from '../project/projectFile'
+import { describeProject, type ProjectLibrary } from '../project/projectLibrary'
 import type { ProjectStore } from '../project/projectStore'
-import { projectProgress, type RecentProjects } from '../project/recents'
+import { listProjects, projectProgress, projectsOfData, type RecentProjects } from '../project/recents'
 import type { CoreMethods } from '../protocol'
 import { PromptsSchema } from '../segmentation/prompts'
 import type { SegmentationImage, Segmenter } from '../segmentation/segmenter'
@@ -32,12 +35,13 @@ export type Handlers = {
 /** One handler per protocol method. Transport lives in coreProcess.ts. */
 export function createHandlers(deps: {
   access: FolderAccess
+  library: ProjectLibrary
   projects: ProjectStore
   recents: RecentProjects
   segmenter: Segmenter
   templates: TemplateLibrary
 }): Handlers {
-  const { access, projects, recents, segmenter, templates } = deps
+  const { access, library, projects, recents, segmenter, templates } = deps
   const images = new PromiseCache<LoadedImage>(IMAGE_CACHE_SIZE)
 
   /** The image decoded, cached by what its pixels come from (imageSource.ts), not just its id. */
@@ -83,14 +87,28 @@ export function createHandlers(deps: {
     return opened
   }
 
+  async function listed() {
+    const recent = await recents.list()
+    const exist = await Promise.all(recent.map((entry) => projectExists(entry.projectDir)))
+    const present = new Set(recent.filter((_, index) => exist[index]).map((entry) => entry.projectDir))
+    const { projects, forget } = listProjects(
+      recent,
+      await library.list(),
+      (projectDir) => library.contains(projectDir),
+      present,
+    )
+    for (const projectDir of forget) await recents.remove(projectDir)
+    return projects
+  }
+
   return {
     async scanFolder({ root, skip }) {
       const resolved = await access.resolve(root)
       return { root: resolved, paths: await scanFolder(resolved, { skip }) }
     },
-    async createProject({ projectDir, dataRoot, name, settings }) {
+    async createProject({ parent, dataRoot, name, settings }) {
       const data = await access.resolve(dataRoot)
-      const project = await access.resolve(projectDir)
+      const project = await library.newProjectDir(parent === null ? null : await access.resolve(parent), name)
       await createProject({ projectDir: project, dataRoot: data, name, settings: loadSettings(settings) })
       access.grant(project)
       return openProject(project)
@@ -151,8 +169,16 @@ export function createHandlers(deps: {
       const ids = imageIds === null ? null : z.array(z.string()).parse(imageIds)
       return exportProject({ projects, measurements }, projectDir, await access.resolve(parent), ids)
     },
-    async listRecent() {
-      return { home: homedir(), projects: await recents.list() }
+    async listProjects() {
+      return { home: homedir(), projects: await listed() }
+    },
+    async projectsForData({ dataRoot }) {
+      const root = await access.resolve(dataRoot)
+      const found = projectsOfData(await listed(), root)
+      const legacy = path.join(root, LEGACY_PROJECT_FOLDER)
+      if (found.some((entry) => path.resolve(entry.projectDir) === legacy)) return found
+      const old = await describeProject(legacy)
+      return old ? [...found, { ...old, inLibrary: false }] : found
     },
     async forgetRecent({ projectDir }) {
       await recents.remove(projectDir)

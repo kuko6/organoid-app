@@ -9,13 +9,13 @@ import { Workspace, type ReconfigurePatch } from './workspace/Workspace'
 
 type Screen =
   | { kind: 'start' }
-  | { kind: 'wizard'; dataRoot: string; paths: string[]; saved: SavedTemplates }
+  | { kind: 'wizard'; saved: SavedTemplates; home: string }
   | { kind: 'workspace'; project: OpenedProject }
   | { kind: 'reconfiguring'; projectDir: string; patch: ReconfigurePatch }
 
 export function App() {
   const coreStopped = useSyncExternalStore(coreStatus.subscribe, coreStatus.stopped)
-  // The app's own Settings, from the app menu (⌘,) or the start screen's gear.
+  // The app's own Settings, from the app menu (⌘,) or the gear on the start screen and in the top bar.
   const [settingsOpen, setSettingsOpen] = useState(false)
   useEffect(() => window.organoid.onOpenSettings(() => setSettingsOpen(true)), [])
   return (
@@ -38,16 +38,15 @@ function Screens(props: { onSettings: () => void }) {
         <StartScreen
           onProject={open}
           onSettings={props.onSettings}
-          onNewProject={(dataRoot, paths, saved) => setScreen({ kind: 'wizard', dataRoot, paths, saved })}
+          onNewProject={(saved, home) => setScreen({ kind: 'wizard', saved, home })}
         />
       )
     case 'wizard':
       return (
         <NewProjectWizard
-          dataRoot={screen.dataRoot}
-          paths={screen.paths}
           saved={screen.saved}
-          onCreated={open}
+          home={screen.home}
+          onProject={open}
           onCancel={home}
         />
       )
@@ -56,6 +55,7 @@ function Screens(props: { onSettings: () => void }) {
         <Workspace
           project={screen.project}
           onClose={home}
+          onAppSettings={props.onSettings}
           onReconfigure={(patch) => setScreen({ kind: 'reconfiguring', projectDir: screen.project.projectDir, patch })}
         />
       )

@@ -3,10 +3,12 @@ import { DEFAULT_PREFERENCES, parsePreferences, resolveTheme } from './preferenc
 
 describe('parsePreferences', () => {
   it('reads stored preferences', () => {
-    expect(parsePreferences('{"theme":"light","colourBlind":true,"hints":false}')).toEqual({
+    expect(parsePreferences('{"theme":"light","colourBlind":true,"hints":false,"accent":"#B9A2FF","outline":"#ffffff"}')).toEqual({
       theme: 'light',
       colourBlind: true,
       hints: false,
+      accent: '#b9a2ff',
+      outline: '#ffffff',
     })
   })
 
@@ -17,7 +19,13 @@ describe('parsePreferences', () => {
   })
 
   it('keeps the valid fields of a partly broken entry', () => {
-    expect(parsePreferences('{"theme":"sepia","colourBlind":true}')).toEqual({ theme: 'dark', colourBlind: true, hints: true })
+    expect(parsePreferences('{"theme":"sepia","colourBlind":true,"accent":"teal","outline":3}')).toEqual({
+      theme: 'dark',
+      colourBlind: true,
+      hints: true,
+      accent: null,
+      outline: null,
+    })
   })
 })
 

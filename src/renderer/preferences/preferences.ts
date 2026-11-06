@@ -3,6 +3,8 @@
 // synchronously before the first render (no flash of the wrong theme) and
 // stay on this Mac's user profile. Pure, apart from the storage helpers.
 
+import { ACCENT_TOKEN_NAMES, accentTokens } from './accentColours'
+
 export type ThemeChoice = 'system' | 'dark' | 'light'
 
 export type Preferences = {
@@ -11,10 +13,14 @@ export type Preferences = {
   colourBlind: boolean
   /** The hint at the top of the image saying what to do next (Auto-outline). */
   hints: boolean
+  /** "#rrggbb" for the chrome's accent (made lighter or darker per theme); null keeps the design system's. */
+  accent: string | null
+  /** "#rrggbb" for outlines on the image; null follows the accent. */
+  outline: string | null
 }
 
 /** Dark until someone chooses otherwise: the workspace is designed dark first. */
-export const DEFAULT_PREFERENCES: Preferences = { theme: 'dark', colourBlind: false, hints: true }
+export const DEFAULT_PREFERENCES: Preferences = { theme: 'dark', colourBlind: false, hints: true, accent: null, outline: null }
 
 const STORAGE_KEY = 'organoid.preferences'
 const THEMES: readonly ThemeChoice[] = ['system', 'dark', 'light']
@@ -28,12 +34,18 @@ export function parsePreferences(text: string | null): Preferences {
     return DEFAULT_PREFERENCES
   }
   if (typeof stored !== 'object' || stored === null) return DEFAULT_PREFERENCES
-  const { theme, colourBlind, hints } = stored as Record<string, unknown>
+  const { theme, colourBlind, hints, accent, outline } = stored as Record<string, unknown>
   return {
     theme: THEMES.includes(theme as ThemeChoice) ? (theme as ThemeChoice) : DEFAULT_PREFERENCES.theme,
     colourBlind: typeof colourBlind === 'boolean' ? colourBlind : DEFAULT_PREFERENCES.colourBlind,
     hints: typeof hints === 'boolean' ? hints : DEFAULT_PREFERENCES.hints,
+    accent: hexOr(accent, DEFAULT_PREFERENCES.accent),
+    outline: hexOr(outline, DEFAULT_PREFERENCES.outline),
   }
+}
+
+function hexOr(value: unknown, fallback: string | null): string | null {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback
 }
 
 /** The theme to show: System follows macOS. */
@@ -70,9 +82,23 @@ export function systemPrefersDark(): boolean {
 export function applyPreferences(preferences: Preferences, systemDark: boolean): void {
   const root = document.documentElement
   const resolved = resolveTheme(preferences.theme, systemDark)
+  // Buttons fade their colours on hover; without this pause they would fade
+  // into the new theme while the surfaces around them switch at once.
+  const pause = document.createElement('style')
+  pause.textContent = '*,*::before,*::after{transition:none !important}'
+  document.head.append(pause)
   root.dataset.theme = resolved
   if (preferences.colourBlind) root.dataset.colourVision = 'safe'
   else delete root.dataset.colourVision
+  // Inline on <html>, so they win over tokens.css for whichever theme is showing.
+  const accent = preferences.accent === null ? null : accentTokens(preferences.accent, resolved)
+  for (const name of ACCENT_TOKEN_NAMES) {
+    if (accent) root.style.setProperty(`--${name}`, accent[name])
+    else root.style.removeProperty(`--${name}`)
+  }
+  // Reading layout applies the new colours while the pause is in place.
+  void document.body.offsetHeight
+  requestAnimationFrame(() => requestAnimationFrame(() => pause.remove()))
   const background = getComputedStyle(root).getPropertyValue('--window').trim()
   window.organoid?.reportAppearance({ theme: preferences.theme, resolved, background })
 }

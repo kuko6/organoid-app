@@ -59,8 +59,16 @@ export async function callCore<M extends CoreMethod>(
   })
 }
 
-export function chooseFolder(title: string, defaultPath?: string): Promise<string | null> {
-  return window.organoid.chooseFolder(title, defaultPath)
+export function chooseFolder(title: string, options?: FolderDialogOptions): Promise<string | null> {
+  return window.organoid.chooseFolder(title, options)
+}
+
+/** The folder of images a project is made from; the picker says the project is kept apart from it. */
+export function chooseImageFolder(): Promise<string | null> {
+  return chooseFolder('Choose the folder with your images', {
+    message: 'Choose the folder with your images. The project is saved separately, and your files are never changed.',
+    buttonLabel: 'Use these images',
+  })
 }
 
 export function chooseFile(title: string): Promise<string | null> {
@@ -69,6 +77,15 @@ export function chooseFile(title: string): Promise<string | null> {
 
 export function chooseSaveFile(title: string, defaultName?: string): Promise<string | null> {
   return window.organoid.chooseSaveFile(title, defaultName)
+}
+
+export function revealProject(projectDir: string): Promise<void> {
+  return window.organoid.revealProject(projectDir)
+}
+
+/** Asks first (a native dialog); true once the project is in the Trash. */
+export function trashProject(projectDir: string, name: string): Promise<boolean> {
+  return window.organoid.trashProject(projectDir, name)
 }
 
 export function joinPath(...parts: string[]): string {

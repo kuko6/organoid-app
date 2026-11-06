@@ -12,7 +12,7 @@ describe('export summary', () => {
   it('lists images left out, even when nothing else was exported', () => {
     const skipped = ["A1: its annotation file can't be read"]
     expect(exportSummary({ ...result, images: 0, objects: 0, skipped }, 'out')).toEqual({
-      text: 'Nothing was exported.',
+      text: 'Nothing was exported',
       warnings: ["Not exported: A1: its annotation file can't be read"],
     })
   })

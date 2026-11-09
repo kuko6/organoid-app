@@ -5,7 +5,8 @@ import type { PixelArray } from '../images/types'
 import { converter, isEightBit, tabulated, type Conversion } from './conversion'
 
 // Measures one image's objects: which pixels each covers (pixel-centre rule,
-// as the export and skimage rasterise), and per measured channel a histogram
+// as the export and skimage rasterise, counted as the object's own area,
+// which needs no channel), and per measured channel a histogram
 // of converted values plus raw sums. Every metric and threshold is computed
 // from these later (metrics.ts), so changing a threshold never rereads the
 // image. Pure.
@@ -22,7 +23,8 @@ export type ChannelValues = {
 export type ImageMeasurement = {
   /** Per measured channel: median raw value of the pixels outside every object (null if none). */
   background: Record<string, number | null>
-  objects: { id: string; channels: Record<string, ChannelValues> }[]
+  /** `pixels`: the object's area, the pixels it covers; the same in every channel. */
+  objects: { id: string; pixels: number; channels: Record<string, ChannelValues> }[]
 }
 
 export type MeasuredImage = {
@@ -44,7 +46,11 @@ export function measureImage(
     return pixels
   })
   const background: Record<string, number | null> = {}
-  const measured = objects.map((object) => ({ id: object.id, channels: {} as Record<string, ChannelValues> }))
+  const measured = objects.map((object, at) => ({
+    id: object.id,
+    pixels: pixelsOf[at].length,
+    channels: {} as Record<string, ChannelValues>,
+  }))
   for (const label of options.channels) {
     const channel = image.channels.find((candidate) => candidate.label === label)
     if (!channel) throw new Error(`The measured channel "${label}" isn't in this image.`)

@@ -15,7 +15,8 @@ import type { ImageMeasurement } from './measure'
 // nothing else ever invalidates one.
 
 export const MEASUREMENTS_FOLDER = 'measurements'
-const FILE_VERSION = 1
+// 2 added each object's own pixel count (its area without a channel).
+const FILE_VERSION = 2
 
 const ChannelValuesSchema = z.object({
   pixels: z.number(),
@@ -29,7 +30,7 @@ const StoredSchema = z.object({
   stamp: z.string(),
   measurement: z.object({
     background: z.record(z.string(), z.number().nullable()),
-    objects: z.array(z.object({ id: z.string(), channels: z.record(z.string(), ChannelValuesSchema) })),
+    objects: z.array(z.object({ id: z.string(), pixels: z.number(), channels: z.record(z.string(), ChannelValuesSchema) })),
   }),
 })
 

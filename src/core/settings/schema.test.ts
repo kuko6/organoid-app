@@ -90,6 +90,12 @@ describe('cross-field validation', () => {
     expect(errors(named('x'.repeat(32))).length).toBeGreaterThan(0)
   })
 
+  it('migrates version 5 settings with nothing hidden', () => {
+    const v5 = { ...labGen5, version: 5 }
+    expect(loadSettings(v5)).toEqual(loadSettings(labGen5))
+    expect(loadSettings(v5).export.hidden).toEqual([])
+  })
+
   it('migrates version 3 settings, dropping the annotation coordinates', () => {
     const v3 = { ...labGen5, version: 3, export: { ...labGen5.export, annotationCoordinates: 'centres' } }
     expect(loadSettings(v3)).toEqual(loadSettings(labGen5))

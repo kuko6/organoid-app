@@ -53,6 +53,13 @@ describe('project step', () => {
     )
   })
 
+  it('says when only the area is measured, without cutoffs', () => {
+    const area = { ...gen5, measurement: { ...gen5.measurement, metrics: ['area' as const] } }
+    expect(measurementSummary(area)).toBe('Area only')
+    expect(filesSummary(result, area)).toBe('3 images')
+    expect(readyText(result, area)).toBe('3 images. Auto-outline looks at DAPI; only the area is measured.')
+  })
+
   it('says when nothing is measured', () => {
     const none = { ...gen5, channels: gen5.channels.map((channel) => ({ ...channel, roles: [] })) }
     expect(readyText(result, { ...none, segmentation: { ...none.segmentation, inputs: {} } })).toBe(

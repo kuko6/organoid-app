@@ -5,7 +5,8 @@ import type { ExportSummary } from './exportSummary'
 import { panelToggleTitle, type StagePanel } from './panelToggles'
 import { KEYS } from './workspaceCommands'
 
-type PanelToggle = { open: boolean; toggle: () => void }
+/** `available` false: the panel has nothing to show for these settings, so its button is left out. */
+type PanelToggle = { open: boolean; available?: boolean; toggle: () => void }
 
 /**
  * The workspace's header: back to projects, the project, the open image with
@@ -55,10 +56,12 @@ export function Topbar(props: {
         </span>
       )}
       <span className="topbar-panels" role="group" aria-label="Panels">
-        <PanelButton panel="thresholds" toggle={props.panels.thresholds} scope={props.scopeDescription}>
-          <IconChartHistogram aria-hidden="true" size={14} stroke={1.8} />
-          Thresholds
-        </PanelButton>
+        {props.panels.thresholds.available !== false && (
+          <PanelButton panel="thresholds" toggle={props.panels.thresholds} scope={props.scopeDescription}>
+            <IconChartHistogram aria-hidden="true" size={14} stroke={1.8} />
+            Thresholds
+          </PanelButton>
+        )}
         <PanelButton panel="measurements" toggle={props.panels.measurements} scope={null}>
           <IconTable aria-hidden="true" size={14} stroke={1.8} />
           Measurements

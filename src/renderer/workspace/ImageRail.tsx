@@ -3,10 +3,12 @@ import { useState, type RefObject } from 'react'
 import type { GroupedImage } from '../../core/grouping/groupFiles'
 import type { ImageGroup, Statuses } from './imageGroups'
 import { emptyRailMessage, isDone, railGroups, railProgress } from './railView'
+import { Select } from '../lib/Select'
 
 /**
- * The image list, grouped by the project's navigator field, under the
- * project's progress and a filter. Each row shows its status (a filled dot
+ * The image list, grouped by the project's navigator field (chosen under
+ * the filter, saved with the project), under the project's progress and a
+ * filter. Each row shows its status (a filled dot
  * when done, a hollow ring when not; click to toggle) and object count.
  */
 export function ImageRail(props: {
@@ -14,6 +16,9 @@ export function ImageRail(props: {
   groups: ImageGroup[]
   /** The navigator's group field; undefined when the project doesn't group. */
   groupBy: string | undefined
+  /** The fields the list can be grouped by. */
+  fields: readonly string[]
+  onGroupBy: (field: string | undefined) => void
   statuses: Statuses
   /** Committed objects per image name. */
   counts: Record<string, number>
@@ -62,6 +67,18 @@ export function ImageRail(props: {
           <input type="checkbox" checked={unfinishedOnly} onChange={() => setUnfinishedOnly(!unfinishedOnly)} />
           Unfinished only
         </label>
+        {props.fields.length > 0 && (
+          <div className="rail-group-by muted">
+            Group by
+            <Select
+              label="Group by"
+              small
+              value={props.groupBy ?? ''}
+              options={[...props.fields.map((field) => ({ value: field, label: field })), { value: '', label: 'Nothing' }]}
+              onChange={(field) => props.onGroupBy(field || undefined)}
+            />
+          </div>
+        )}
       </div>
       {groups.length === 0 && <p className="rail-empty muted">{emptyRailMessage(filter)}</p>}
       {groups.map((group) => (

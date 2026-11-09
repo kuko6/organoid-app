@@ -11,14 +11,14 @@ import {
   IconWand,
   type IconProps,
 } from '@tabler/icons-react'
-import { useRef, useState, type ComponentType } from 'react'
+import { useState, type ComponentType } from 'react'
 import { TOOLS, type ToolDefinition } from '../annotations/tools'
 import type { AnnotationTool } from '../annotations/useAnnotationTools'
 import type { DrawingTool } from '../annotations/useDrawing'
 import { keyLabel, type KeyBinding } from '../lib/commands'
 import { Kbd } from '../lib/Kbd'
-import { useDismiss } from '../lib/useDismiss'
-import { DockMenu } from './DockMenu'
+import { Menu } from '../lib/Menu'
+import { useMenuButton } from '../lib/useMenuButton'
 import {
   disabledReason,
   drawButtonTool,
@@ -199,8 +199,7 @@ function DrawButton(props: { current: AnnotationTool; ready: boolean; onSelect: 
   // Remember the drawing tool however it was picked (button, menu or key).
   if ((props.current === 'freehand' || props.current === 'polygon') && props.current !== last) setLast(props.current)
   const [open, setOpen] = useState(false)
-  const group = useRef<HTMLSpanElement>(null)
-  useDismiss(open, group, () => setOpen(false))
+  const { group, close, buttonProps } = useMenuButton<HTMLSpanElement>(open, setOpen)
 
   const shown = tool(shownDrawingTool(props.current, last))
   const target = tool(drawButtonTool(props.current, last))
@@ -211,8 +210,10 @@ function DrawButton(props: { current: AnnotationTool; ready: boolean; onSelect: 
     // One highlighted shape with its chevron, like Auto-outline and its channel.
     <span className={`dock-group dock-split${drawing ? ' active' : ''}`} ref={group}>
       {open && (
-        <DockMenu
+        <Menu
           label="Drawing tool"
+          className="dock-popover"
+          onClose={close}
           items={both.map((each) => ({
             id: each.id,
             label: each.label,
@@ -220,8 +221,8 @@ function DrawButton(props: { current: AnnotationTool; ready: boolean; onSelect: 
             lead: <DockIcon icon={TOOL_ICONS[each.id]} />,
             binding: each.key,
             onSelect: () => {
+              close()
               props.onSelect(each.id)
-              setOpen(false)
             },
           }))}
         />
@@ -242,12 +243,10 @@ function DrawButton(props: { current: AnnotationTool; ready: boolean; onSelect: 
       <button
         type="button"
         className="dock-button dock-chevron"
-        aria-haspopup="menu"
-        aria-expanded={open}
         aria-label="Drawing tools"
         disabled={!props.ready}
         title={both.map((each) => `${each.label} (${keyLabel(each.key)})`).join(' or ')}
-        onClick={() => setOpen(!open)}
+        {...buttonProps}
       >
         <IconChevronUp aria-hidden="true" size={14} stroke={1.8} />
       </button>

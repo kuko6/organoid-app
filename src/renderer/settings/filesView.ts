@@ -45,6 +45,18 @@ export function groupingNotice(result: GroupingResult): Notice {
   }
 }
 
+/**
+ * Channels of the settings that no image has a file for, e.g. because their
+ * files are skipped: every image counts as missing them while they stay.
+ * None when channels come from the files themselves (multichannel files).
+ */
+export function absentChannels(result: GroupingResult, settings: Settings): string[] {
+  const files = result.images.flatMap((image) => image.files)
+  if (files.length === 0 || files.some((file) => file.channel === null)) return []
+  const present = new Set(files.map((file) => file.channel))
+  return settings.channels.map((channel) => channel.label).filter((label) => !present.has(label))
+}
+
 /** The image name worked out for an example image: "A1 and ROI1 make A1ROI1." */
 export function imageNameExample(settings: Settings, image: GroupedImage | undefined): string | null {
   if (!image) return null

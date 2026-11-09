@@ -51,12 +51,36 @@ export function metricValue(
   }
 }
 
-/** Channel -> metric -> value, for one object. */
-export type ObjectMetrics = Record<string, Partial<Record<Metric, number | null>>>
+/**
+ * Metrics of the object itself rather than of a channel's values: the
+ * same whatever the channel, so they need no measured channel.
+ */
+export function isObjectMetric(metric: Metric): boolean {
+  return metric === 'area'
+}
+
+/** Whether any metric reads a channel's values; with the area alone none does. */
+export function readsChannels(metrics: readonly Metric[]): boolean {
+  return metrics.some((metric) => !isObjectMetric(metric))
+}
+
+/** One object's values: object metrics once, channel metrics per channel. */
+export type ObjectMetrics = {
+  own: Partial<Record<Metric, number | null>>
+  /** Channel -> metric -> value. */
+  channels: Record<string, Partial<Record<Metric, number | null>>>
+}
+
+/** A metric's value for one object, in one channel unless it is an object metric. */
+export function metricOf(values: ObjectMetrics, metric: Metric, channel: string | null): number | null {
+  if (isObjectMetric(metric)) return values.own[metric] ?? null
+  return channel === null ? null : (values.channels[channel]?.[metric] ?? null)
+}
 
 /**
- * Every metric of every channel, per object of one image (in the
- * measurement's order). `cutoffs` holds each channel's threshold.
+ * Every metric, per object of one image (in the measurement's order): object
+ * metrics from the object's own pixels, the others per channel. `cutoffs`
+ * holds each channel's threshold.
  */
 export function objectMetrics(
   measurement: ImageMeasurement,
@@ -64,13 +88,19 @@ export function objectMetrics(
   metrics: readonly Metric[],
   cutoffs: Readonly<Record<string, number>>,
 ): ObjectMetrics[] {
+  const own = metrics.filter(isObjectMetric)
+  const perChannel = metrics.filter((metric) => !isObjectMetric(metric))
   return measurement.objects.map((object) => {
-    const values: ObjectMetrics = {}
+    const values: ObjectMetrics = {
+      // An object without pixels has no area, as metricValue says for a channel.
+      own: Object.fromEntries(own.map((metric) => [metric, object.pixels > 0 ? object.pixels : null])),
+      channels: {},
+    }
     for (const channel of channels) {
       const measured = object.channels[channel]
       const background = measurement.background[channel] ?? null
-      values[channel] = Object.fromEntries(
-        metrics.map((metric) => [metric, measured ? metricValue(metric, measured, cutoffs[channel] ?? 0, background) : null]),
+      values.channels[channel] = Object.fromEntries(
+        perChannel.map((metric) => [metric, measured ? metricValue(metric, measured, cutoffs[channel] ?? 0, background) : null]),
       )
     }
     return values

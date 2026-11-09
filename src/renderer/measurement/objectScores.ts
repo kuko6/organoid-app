@@ -1,5 +1,5 @@
 import type { ImageMeasurement } from '../../core/measurement/measure'
-import { isWholeNumberMetric, meanOf, objectMetrics, usesThreshold } from '../../core/measurement/metrics'
+import { isObjectMetric, isWholeNumberMetric, meanOf, metricOf, objectMetrics, usesThreshold } from '../../core/measurement/metrics'
 import { measuredChannels } from '../../core/settings/channelRules'
 import type { Metric, Settings } from '../../core/settings/schema'
 
@@ -13,7 +13,7 @@ export type ScoreMetric = { metric: Metric; name: string }
 
 export type ObjectScores = ScoreMetric & {
   whole: boolean
-  /** The channel columns; none when the metric is the area, which every channel shares. */
+  /** The channel columns; none for an object metric (the area), which needs no channel. */
   channels: string[]
   /**
    * Channels the metric needs a threshold for that the open image's scope
@@ -44,16 +44,15 @@ export function objectScores(
   cutoffs: Readonly<Record<string, number | undefined>>,
   metric: Metric,
 ): ObjectScores {
-  const channels = metric === 'area' ? [] : measuredChannels(settings)
+  const channels = isObjectMetric(metric) ? [] : measuredChannels(settings)
   const missing = usesThreshold(metric) ? channels.filter((channel) => cutoffs[channel] === undefined) : []
   const set = Object.fromEntries(channels.map((channel) => [channel, cutoffs[channel] ?? 0]))
   const values = objectMetrics(measurement, channels, [metric], set)
   const rows = measurement.objects.map((object, at) => ({
     id: object.id,
     number: at + 1,
-    // Every channel counts the same pixels: the object's area.
-    area: Object.values(object.channels)[0]?.pixels ?? null,
-    values: channels.map((channel) => (missing.includes(channel) ? null : (values[at][channel][metric] ?? null))),
+    area: object.pixels > 0 ? object.pixels : null,
+    values: channels.map((channel) => (missing.includes(channel) ? null : metricOf(values[at], metric, channel))),
   }))
   return {
     metric,

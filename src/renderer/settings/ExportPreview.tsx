@@ -1,7 +1,16 @@
 import { IconArrowLeft, IconArrowRight, IconPlus } from '@tabler/icons-react'
 import { useRef, useState, type DragEvent } from 'react'
 import type { GroupedImage } from '../../core/grouping/groupFiles'
-import { moveColumn, patternFields, placeColumn, renameColumn } from '../../core/settings/columns'
+import {
+  columnName,
+  hiddenColumnIds,
+  hideColumn,
+  moveColumn,
+  patternFields,
+  placeColumn,
+  renameColumn,
+  showColumn,
+} from '../../core/settings/columns'
 import { toggleMetric } from '../../core/settings/edit'
 import type { Metric, Settings } from '../../core/settings/schema'
 import { useDismiss } from '../lib/useDismiss'
@@ -12,9 +21,9 @@ const METRIC_INFO = new Map(METRIC_GROUPS.flatMap((group) => group.metrics).map(
 
 /**
  * The measurements table as the export writes it, with example values. A
- * column's header opens its menu (export name, order, removing a
- * measurement) and can be dragged to another place; "Add" offers the
- * measurements not in the table yet.
+ * column's header opens its menu (export name, order, removing it) and can
+ * be dragged to another place; "Add" offers the columns removed earlier and
+ * the measurements not in the table yet.
  */
 export function ExportPreview(props: {
   settings: Settings
@@ -75,7 +84,7 @@ export function ExportPreview(props: {
                   alignRight={at >= preview.columns.length / 2}
                   first={at === 0}
                   last={at === preview.columns.length - 1}
-                  removable={column.metric && metrics.length > 1}
+                  removable={!column.metric || metrics.length > 1}
                   settings={settings}
                   onChange={onChange}
                   onDragStart={() => {
@@ -90,10 +99,12 @@ export function ExportPreview(props: {
               </th>
             ))}
             <th className="add-column">
-              <AddMeasurement
+              <AddColumn
+                hidden={hiddenColumnIds(settings).map((id) => ({ id, name: columnName(settings, id), description: describe(id) }))}
                 metrics={metrics}
                 open={menu === '+'}
                 onOpenChange={(open) => setMenu(open ? '+' : null)}
+                onShow={(id) => onChange(showColumn(settings, id))}
                 onAdd={(metric) => onChange(toggleMetric(settings, metric))}
               />
             </th>
@@ -187,20 +198,18 @@ function ColumnMenu(props: {
               <IconArrowRight aria-hidden="true" size={13} stroke={1.8} />
             </button>
             <span className="spacer" />
-            {column.metric && (
-              <button
-                type="button"
-                className="small quiet"
-                disabled={!props.removable}
-                title={props.removable ? undefined : 'At least one measurement is needed'}
-                onClick={() => {
-                  onChange(toggleMetric(settings, column.id as Metric))
-                  props.onOpenChange(false)
-                }}
-              >
-                Remove
-              </button>
-            )}
+            <button
+              type="button"
+              className="small quiet"
+              disabled={!props.removable}
+              title={props.removable ? 'Leave out of the export; Add brings it back' : 'At least one measurement is needed'}
+              onClick={() => {
+                onChange(column.metric ? toggleMetric(settings, column.id as Metric) : hideColumn(settings, column.id))
+                props.onOpenChange(false)
+              }}
+            >
+              Remove
+            </button>
           </div>
         </div>
       )}
@@ -208,10 +217,13 @@ function ColumnMenu(props: {
   )
 }
 
-function AddMeasurement(props: {
+function AddColumn(props: {
+  /** Columns removed from the table, shown again by picking them. */
+  hidden: readonly { id: string; name: string; description: string }[]
   metrics: readonly Metric[]
   open: boolean
   onOpenChange: (open: boolean) => void
+  onShow: (id: string) => void
   onAdd: (metric: Metric) => void
 }) {
   const container = useRef<HTMLSpanElement>(null)
@@ -220,6 +232,7 @@ function AddMeasurement(props: {
     ...group,
     metrics: group.metrics.filter((info) => !props.metrics.includes(info.metric)),
   })).filter((group) => group.metrics.length > 0)
+  const nothing = groups.length === 0 && props.hidden.length === 0
 
   return (
     <span className="column-head" ref={container}>
@@ -228,15 +241,35 @@ function AddMeasurement(props: {
         className="column-button add with-icon"
         aria-haspopup="menu"
         aria-expanded={props.open}
-        disabled={groups.length === 0}
-        title={groups.length === 0 ? 'Every measurement is in the table' : 'Add a measurement'}
+        disabled={nothing}
+        title={nothing ? 'Every column and measurement is in the table' : 'Add a column or measurement'}
         onClick={() => props.onOpenChange(!props.open)}
       >
         <IconPlus aria-hidden="true" size={14} stroke={1.8} />
         Add
       </button>
       {props.open && (
-        <div className="popover add-popover align-right" role="menu" aria-label="Add a measurement">
+        <div className="popover add-popover align-right" role="menu" aria-label="Add a column or measurement">
+          {props.hidden.length > 0 && (
+            <div className="add-group">
+              <div className="add-group-name">Removed columns</div>
+              {props.hidden.map(({ id, name, description }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="menuitem"
+                  className="add-item"
+                  onClick={() => {
+                    props.onShow(id)
+                    props.onOpenChange(false)
+                  }}
+                >
+                  <span className="add-item-name">{name}</span>
+                  {description && <span className="field-hint">{description}</span>}
+                </button>
+              ))}
+            </div>
+          )}
           {groups.map((group) => (
             <div key={group.name} className="add-group">
               <div className="add-group-name">{group.name}</div>

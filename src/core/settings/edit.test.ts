@@ -1,15 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import { rankTemplates } from '../grouping/detectTemplate'
 import { channelMatcher } from './channelRules'
-import { columnName, duplicateColumnNames, measurementColumnIds, moveColumn, placeColumn, renameColumn } from './columns'
+import {
+  columnName,
+  duplicateColumnNames,
+  hiddenColumnIds,
+  hiddenRowKeys,
+  hideColumn,
+  measurementColumnIds,
+  moveColumn,
+  placeColumn,
+  renameColumn,
+  rowsPerChannel,
+  showColumn,
+} from './columns'
 import {
   addChannelFor,
   addSummary,
   changesGrouping,
+  fieldsOf,
   removeChannel,
   removeSummary,
   renameChannel,
   segmentationSlots,
+  setPattern,
   setSegmentationInput,
   setThresholdScope,
   toggleMetric,
@@ -122,9 +136,90 @@ describe('export columns', () => {
     expect(placeColumn(lab, 'nope', null)).toBe(lab)
   })
 
+  it('removes any column but a metric, and shows it again where it was', () => {
+    const hidden = hideColumn(lab, 'patient')
+    expect(measurementColumnIds(hidden)).toEqual(['sample', 'roi', 'object', 'channel', 'thresholded_mean', 'treatment', 'threshold'])
+    expect(hiddenColumnIds(hidden)).toEqual(['patient'])
+    expect(SettingsSchema.safeParse(hidden).success).toBe(true)
+    // Metrics leave through toggleMetric, so nothing measures them.
+    expect(hideColumn(lab, 'thresholded_mean')).toBe(lab)
+    expect(hideColumn(hidden, 'patient')).toBe(hidden)
+    // Moves skip hidden columns and keep their place for when they come back.
+    const moved = moveColumn(hidden, 'treatment', -1)
+    expect(measurementColumnIds(moved).slice(4, 6)).toEqual(['treatment', 'thresholded_mean'])
+    expect(measurementColumnIds(showColumn(moved, 'patient'))).toEqual([
+      'sample', 'roi', 'object', 'channel', 'treatment', 'patient', 'thresholded_mean', 'threshold',
+    ])
+    expect(placeColumn(hidden, 'patient', null)).toBe(hidden)
+    expect(placeColumn(hidden, 'sample', 'patient')).toBe(hidden)
+    expect(showColumn(lab, 'patient')).toBe(lab)
+  })
+
+  it('drops the channel and threshold columns when only the area is measured', () => {
+    const area = toggleMetric(toggleMetric(lab, 'area'), 'thresholded_mean')
+    expect(measurementColumnIds(area)).toEqual(['sample', 'roi', 'object', 'patient', 'treatment', 'area'])
+    expect(rowsPerChannel(area)).toBe(false)
+    expect(rowsPerChannel(lab)).toBe(true)
+    expect(hiddenRowKeys(hideColumn(area, 'channel'))).toEqual([])
+  })
+
+  it('warns when removed columns are the ones that tell rows apart', () => {
+    expect(hiddenRowKeys(hideColumn(lab, 'patient'))).toEqual([])
+    expect(hiddenRowKeys(hideColumn(hideColumn(lab, 'channel'), 'roi'))).toEqual(['roi', 'channel'])
+  })
+
+  it('ignores removed columns when looking for names used twice in the measurements table', () => {
+    expect(duplicateColumnNames(hideColumn(renameColumn(lab, 'threshold', 'sample'), 'threshold'))).toEqual([])
+    // Summaries still carry a removed field, so its name must stay distinct.
+    expect(duplicateColumnNames(hideColumn(renameColumn(lab, 'patient', 'sample'), 'patient'))).toEqual(['sample'])
+  })
+
   it('finds names used twice', () => {
     expect(duplicateColumnNames(lab)).toEqual([])
     expect(duplicateColumnNames(renameColumn(lab, 'patient', 'sample'))).toEqual(['sample'])
+  })
+})
+
+describe('pattern edits', () => {
+  const pattern = lab.inputs.pattern
+  const renamed = pattern.replace('<treatment>', '<row>').replace('<patient>', '<column>')
+
+  it('follows fields renamed in the pattern everywhere they are used', () => {
+    const settings = setThresholdScope(lab, 'field', 'patient')
+    const next = setPattern(settings, renamed, fieldsOf(pattern)!)
+    expect(SettingsSchema.safeParse(next).success).toBe(true)
+    expect(next.measurement.thresholds).toMatchObject({ scope: 'field', field: 'column' })
+    expect(next.export.columnOrder).toContain('row')
+    expect(next.export.columnOrder).not.toContain('treatment')
+  })
+
+  it('follows a name typed over letter by letter, through patterns that cannot be read', () => {
+    let settings = setThresholdScope(lab, 'field', 'patient')
+    let before = fieldsOf(pattern)!
+    for (const step of ['<patien>', '<p>', '<>', '<c>', '<column>']) {
+      const next = pattern.replace('<patient>', step)
+      settings = setPattern(settings, next, fieldsOf(settings.inputs.pattern) ?? before)
+      before = fieldsOf(next) ?? before
+    }
+    expect(settings.inputs.pattern).toBe(pattern.replace('<patient>', '<column>'))
+    expect(settings.measurement.thresholds.field).toBe('column')
+  })
+
+  it('drops references to fields that are gone', () => {
+    const keyed = { ...lab, inputs: { ...lab.inputs, imageKey: ['sample', 'treatment', 'roi'] } }
+    const withSummary = { ...keyed, export: { ...keyed.export, summaries: [{ name: 'Per patient', by: ['patient'], weight: 'object' as const }] } }
+    const gone = pattern.replace('(?<treatment>[A-Za-z]+)(?<patient>\\d+)', '[A-Za-z]+\\d+')
+    expect(gone).not.toBe(pattern)
+    const next = setPattern(setThresholdScope(withSummary, 'field', 'patient'), gone, fieldsOf(pattern)!)
+    expect(next.inputs.imageKey).toEqual(['sample', 'roi'])
+    expect(next.measurement.thresholds.scope).toBe('global')
+    expect(next.export.summaries).toEqual([])
+    expect(SettingsSchema.safeParse(next).success).toBe(true)
+  })
+
+  it('drops a key the pattern already lost when the pattern changes again', () => {
+    const stale = { ...lab, inputs: { ...lab.inputs, pattern: renamed, imageKey: ['sample', 'treatment', 'roi'] } }
+    expect(setPattern(stale, `${renamed} `, fieldsOf(renamed)!).inputs.imageKey).toEqual(['sample', 'roi'])
   })
 })
 

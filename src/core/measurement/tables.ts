@@ -1,12 +1,13 @@
 import { measuredChannels } from '../settings/channelRules'
-import { measurementColumnIds } from '../settings/columns'
+import { columnLayout, measurementColumnIds, rowsPerChannel } from '../settings/columns'
 import { MEASUREMENTS_SHEET, type Metric, type Settings } from '../settings/schema'
 import type { ImageMeasurement } from './measure'
-import { isWholeNumberMetric, meanOf, objectMetrics, type ObjectMetrics } from './metrics'
+import { isObjectMetric, isWholeNumberMetric, meanOf, metricOf, objectMetrics, type ObjectMetrics } from './metrics'
 import { cutoff, describeThresholdKey, thresholdKey, type Thresholds } from './thresholds'
 
 // The export's tables, laid out by the settings: one measurements table with
-// a row per object and measured channel, and one summary per
+// a row per object and measured channel (a row per object when only object
+// metrics such as the area are measured), and one summary per
 // `export.summaries` entry. For the Lab organoids template that is if-analysis'
 // measurements.csv and the quantification notebook's sheets. Groups and rows
 // sort like Python/pandas strings (by code unit, so "ROI10" < "ROI2"). Pure.
@@ -27,11 +28,14 @@ export function measurementTables(
   settings: Settings,
   thresholds: Thresholds,
 ): { tables: Table[]; warnings: string[] } {
-  const channels = measuredChannels(settings)
+  const perChannel = rowsPerChannel(settings)
+  // Without rows per channel no channel is read, so no threshold is missing.
+  const channels = perChannel ? measuredChannels(settings) : []
   const { metrics } = settings.measurement
   const name = (id: string) => settings.export.columns[id] ?? id
   const columnIds = measurementColumnIds(settings)
-  const fieldIds = columnIds.filter((id) => !SPECIAL_COLUMNS.has(id) && !metrics.includes(id as Metric))
+  // Summaries carry fields left out of the measurements table too.
+  const fieldIds = columnLayout(settings).filter((id) => !SPECIAL_COLUMNS.has(id) && !metrics.includes(id as Metric))
   const imageKey = settings.inputs.imageKey
   const sorted = [...images].sort((a, b) => compareTuples(imageKey.map((f) => a.fields[f]), imageKey.map((f) => b.fields[f])))
 
@@ -47,22 +51,19 @@ export function measurementTables(
   }
 
   // Per image: every channel's rows, object by object (if-analysis' order).
+  const row = (object: ObjectValues, channel: string | null): Cell[] =>
+    columnIds.map((id): Cell => {
+      if (id === 'object') return object.number
+      if (id === 'channel') return channel
+      if (id === 'threshold') return channel === null ? null : object.thresholds[channel]
+      if (metrics.includes(id as Metric)) return metricOf(object.values, id as Metric, channel)
+      return object.image.fields[id] ?? null
+    })
   const rows: Cell[][] = []
   for (const image of sorted) {
     const ofImage = objects.filter((object) => object.image === image)
-    for (const channel of channels) {
-      for (const object of ofImage) {
-        rows.push(
-          columnIds.map((id): Cell => {
-            if (id === 'object') return object.number
-            if (id === 'channel') return channel
-            if (id === 'threshold') return object.thresholds[channel]
-            if (metrics.includes(id as Metric)) return object.values[channel][id as Metric] ?? null
-            return image.fields[id] ?? null
-          }),
-        )
-      }
-    }
+    if (!perChannel) rows.push(...ofImage.map((object) => row(object, null)))
+    for (const channel of channels) rows.push(...ofImage.map((object) => row(object, channel)))
   }
   const measurements: Table = {
     name: MEASUREMENTS_SHEET,
@@ -132,11 +133,17 @@ function summaryTable(
       ordered.every(([, members]) => members.every((object) => object.image.fields[field] === members[0].image.fields[field])),
   )
   const countImages = !imageKey.every((field) => by.includes(field))
-  const means = metrics.flatMap((metric) => channels.map((channel) => ({ metric, channel })))
+  // Object metrics once ("mean_area"), the others per channel ("mean_score_GFP").
+  const means = metrics.flatMap((metric) =>
+    isObjectMetric(metric) ? [{ metric, channel: null }] : channels.map((channel): { metric: Metric; channel: string | null } => ({ metric, channel })),
+  )
 
   const columns: Column[] = [
     ...[...by, ...carried].map((field): Column => ({ name: name(field), kind: 'text' })),
-    ...means.map(({ metric, channel }): Column => ({ name: `mean_${name(metric)}_${channel}`, kind: 'real' })),
+    ...means.map(({ metric, channel }): Column => ({
+      name: channel === null ? `mean_${name(metric)}` : `mean_${name(metric)}_${channel}`,
+      kind: 'real',
+    })),
     ...(countImages ? [{ name: name('n_images'), kind: 'integer' as const }] : []),
     { name: name('n_objects'), kind: 'integer' },
   ]
@@ -146,7 +153,7 @@ function summaryTable(
       ...(JSON.parse(key) as string[]),
       ...carried.map((field) => members[0].image.fields[field]),
       ...means.map(({ metric, channel }) => {
-        const valuesOf = (group: readonly ObjectValues[]) => group.map((object) => object.values[channel][metric] ?? null)
+        const valuesOf = (group: readonly ObjectValues[]) => group.map((object) => metricOf(object.values, metric, channel))
         return weight === 'image'
           ? meanOf(images.map((image) => meanOf(valuesOf(members.filter((object) => object.image === image)))))
           : meanOf(valuesOf(members))

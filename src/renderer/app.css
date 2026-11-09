@@ -29,7 +29,6 @@ body,
 
 button,
 input,
-select,
 textarea {
   font: inherit;
   color: inherit;
@@ -123,7 +122,6 @@ button.icon:hover:not(:disabled) {
    field rules (the image filter's room for its icon, the 64 px threshold
    fields) win without having to out-count three :not()s. */
 input:where(:not([type='checkbox'], [type='radio'], [type='color'])),
-select,
 textarea {
   width: 100%;
   padding: 6px var(--space-2);
@@ -133,7 +131,6 @@ textarea {
 }
 
 input:where(:not([type='checkbox'], [type='radio'], [type='color'])):focus,
-select:focus,
 textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
@@ -875,20 +872,6 @@ tr.incomplete td {
   text-align: right;
 }
 
-/* A table whose cells open menus: nothing clips them, so the header rounds its own corners. */
-.table-scroll.table-menus {
-  overflow: visible;
-  max-height: none;
-}
-
-.table-menus thead th:first-child {
-  border-top-left-radius: var(--radius-lg);
-}
-
-.table-menus thead th:last-child {
-  border-top-right-radius: var(--radius-lg);
-}
-
 .channel-rules input:not([type='checkbox']) {
   height: 26px;
   padding: 0 var(--space-2);
@@ -920,29 +903,6 @@ tr.incomplete td {
 
 .colour-swatch-button[aria-expanded='true'] {
   border-color: var(--accent);
-}
-
-/* The colour menu in the window's colours here and in the app's Settings; on the stage it takes the floating ones. */
-:is(.channel-rules, .app-settings) .colour-menu {
-  border-color: var(--hairline);
-  background: var(--surface-raised);
-}
-
-:is(.channel-rules, .app-settings) .menu-item {
-  width: 100%;
-  background: transparent;
-}
-
-.channel-rules .menu-item:hover {
-  background: var(--hover);
-}
-
-.channel-rules .menu-item[aria-checked='true'] {
-  background: var(--selected);
-}
-
-.channel-rules .menu-separator {
-  background: var(--hairline);
 }
 
 .add-channel {
@@ -1260,8 +1220,6 @@ tr.incomplete td {
 .app-settings {
   width: min(520px, calc(100vw - 48px));
   padding: 0;
-  /* Visible, so the accent colour menu can drop past the dialog's edge. */
-  overflow: visible;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   color: var(--text);
@@ -1602,6 +1560,18 @@ button.switch[aria-checked='true']::after {
   padding: 0 var(--space-2) 0 28px;
 }
 
+.rail-group-by {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.rail-group-by > .select {
+  flex: 1;
+  min-width: 0;
+}
+
 .rail-empty {
   margin: var(--space-3) var(--space-2);
 }
@@ -1838,13 +1808,13 @@ button.switch[aria-checked='true']::after {
   background: var(--float-accent-soft);
 }
 
-:where(.dock, .dock-popover, .floating-panel) :is(input:not([type='checkbox']):not([type='color']), select) {
+:where(.dock, .dock-popover, .floating-panel) input:not([type='checkbox']):not([type='color']) {
   border-color: var(--float-control);
   color: var(--float-text);
   background: var(--float-field);
 }
 
-:where(.dock, .dock-popover, .floating-panel) :is(input, select):focus {
+:where(.dock, .dock-popover, .floating-panel) input:focus {
   outline-color: var(--float-accent);
 }
 
@@ -2046,30 +2016,77 @@ button.switch[aria-checked='true']::after {
   box-shadow: var(--shadow-menu), var(--shadow-float);
 }
 
-.dock-menu {
+/* Menus (lib/Menu.tsx): rows with a swatch or icon, a key and a tick column.
+   The window's colours in dialogs, the wizard and the rail; the floating
+   ones on the stage (below). */
+.menu {
   display: grid;
-  min-width: 168px;
   gap: 1px;
+  min-width: 168px;
+  padding: var(--space-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+}
+
+/* A field's menu is a popover in the top layer, so no scrolling dialog or
+   table clips it: under its field (above when there is no room), at least
+   as wide, and scrolling when long. */
+.menu[popover] {
+  inset: auto;
+  min-width: max(168px, anchor-size(width));
+  max-height: min(380px, 50vh);
+  margin: 4px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+}
+
+/* Its `display: grid` would otherwise beat the popover's hidden state. */
+.menu[popover]:not(:popover-open) {
+  display: none;
 }
 
 .menu-item {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  width: 100%;
   height: 28px;
+  flex: none;
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
+  color: inherit;
   font: var(--type-label);
   text-align: left;
+  white-space: nowrap;
 }
 
 .menu-item > span:not(.swatch, .menu-check) {
   flex: 1;
 }
 
-.menu-item[aria-checked='true'] {
-  background: var(--float-accent-soft);
+/* The pointer moves the focus (Menu.tsx), so the focused row is the one
+   highlight; plain hover would leave a second one behind the keyboard's. */
+.menu .menu-item:not(:focus) {
+  background: transparent;
+}
+
+.menu .menu-item:focus {
+  outline: none;
+  background: var(--hover);
+}
+
+.menu .menu-item[aria-checked='true'] {
+  background: var(--selected);
+}
+
+.menu-item:disabled {
+  color: var(--text-disabled);
 }
 
 .menu-check {
@@ -2077,7 +2094,109 @@ button.switch[aria-checked='true']::after {
   width: 14px;
   flex: none;
   place-items: center;
+  color: var(--accent-text);
+}
+
+.menu-separator {
+  height: 1px;
+  flex: none;
+  margin: 3px var(--space-1);
+  background: var(--hairline);
+}
+
+:is(.menu.dock-popover, :where(.dock, .floating-panel) .menu) {
+  border-color: var(--float-hairline);
+  color: var(--float-text);
+  background: var(--float-surface);
+  box-shadow: var(--shadow-menu), var(--shadow-float);
+  backdrop-filter: blur(16px) saturate(115%);
+}
+
+:is(.menu.dock-popover, :where(.dock, .floating-panel) .menu) .menu-item:focus {
+  background: var(--float-hover);
+}
+
+:is(.menu.dock-popover, :where(.dock, .floating-panel) .menu) .menu-item[aria-checked='true'] {
+  background: var(--float-accent-soft);
+}
+
+:is(.menu.dock-popover, :where(.dock, .floating-panel) .menu) .menu-item:disabled {
+  color: var(--float-muted);
+}
+
+:is(.menu.dock-popover, :where(.dock, .floating-panel) .menu) .menu-check {
   color: var(--float-accent);
+}
+
+:is(.menu.dock-popover, :where(.dock, .floating-panel) .menu) .menu-separator {
+  background: var(--float-hairline);
+}
+
+/* A dropdown field (lib/Select.tsx, and ColourField's): the chosen option and a chevron. */
+.select {
+  display: flex;
+  min-width: 0;
+}
+
+.select-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 var(--space-2);
+  border-color: var(--border-control);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--surface-sunken);
+  text-align: left;
+}
+
+/* A field, not a button: it doesn't light up under the pointer. */
+.select-button:hover:not(:disabled) {
+  background-image: none;
+}
+
+.select-button[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+/* Inset, like the focus ring of every field. */
+.select-button:focus-visible {
+  outline-offset: -1px;
+}
+
+.select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-button svg,
+.select-value.placeholder {
+  flex: none;
+  color: var(--text-muted);
+}
+
+:where(.dock, .floating-panel) .select-button {
+  border-color: var(--float-control);
+  color: var(--float-text);
+  background: var(--float-field);
+}
+
+:where(.dock, .floating-panel) .select-button:hover:not(:disabled) {
+  background: var(--float-field);
+}
+
+:where(.dock, .floating-panel) .select-button[aria-expanded='true'] {
+  border-color: var(--float-accent);
+}
+
+:where(.dock, .floating-panel) :is(.select-button svg, .select-value.placeholder) {
+  color: var(--float-muted);
 }
 
 /* The next step in words, top centre of the image; it never takes the pointer. */
@@ -2320,50 +2439,9 @@ button.text-button[aria-pressed='true'] {
   background: var(--float-accent-soft);
 }
 
-/* The colour dropdown; its menu drops down below it. */
+/* The colour dropdown: a Select-style field (or only a swatch) with its menu. */
 .colour-field {
-  position: relative;
-}
-
-.colour-field .colour-button {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 6px 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--float-field);
-  font: var(--type-label);
-}
-
-.colour-field .colour-button:is(:hover, [aria-expanded='true']) {
-  border-color: var(--float-accent);
-  background: var(--float-field);
-}
-
-.colour-button svg {
-  color: var(--float-muted);
-}
-
-.colour-menu {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 4px);
-  left: 0;
-  display: grid;
-  gap: 1px;
-  width: 168px;
-  padding: var(--space-1);
-  border: 1px solid var(--float-hairline);
-  border-radius: var(--radius-lg);
-  background: var(--float-surface);
-  box-shadow: var(--shadow-menu), var(--shadow-float);
-}
-
-.menu-separator {
-  height: 1px;
-  margin: 3px var(--space-1);
-  background: var(--float-hairline);
 }
 
 /* Present for showPicker(), never seen. */
@@ -2375,29 +2453,14 @@ button.text-button[aria-pressed='true'] {
   pointer-events: none;
 }
 
-/* The accent colour in the app's Settings: a field on the dialog's colours,
-   at the right of its row, so its menu opens leftwards. */
+/* The accent and outline colours in the app's Settings sit at the right of
+   their rows, so their menus open leftwards. */
 .app-settings .colour-field {
   flex: none;
 }
 
-.app-settings .colour-field .colour-button {
-  border-color: var(--border-control);
-  background: var(--surface-sunken);
-}
-
-.app-settings .colour-field .colour-button:is(:hover, [aria-expanded='true']) {
-  border-color: var(--accent);
-  background: var(--surface-sunken);
-}
-
-.app-settings .colour-button svg {
-  color: var(--text-muted);
-}
-
 .app-settings .colour-menu {
-  right: 0;
-  left: auto;
+  position-area: block-end span-inline-start;
 }
 
 /* Contrast: the histogram, dimmed outside the window; the window's edges are the handles. */
@@ -2797,11 +2860,6 @@ button.text-button[aria-pressed='true'] {
 .threshold-table tr.current td:first-child {
   color: var(--float-accent);
   font-weight: 600;
-}
-
-.metric-choice select {
-  width: auto;
-  padding: 2px 6px;
 }
 
 .missing-note .text-button {

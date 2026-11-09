@@ -1,6 +1,7 @@
 import { IconX } from '@tabler/icons-react'
 import type { Metric } from '../../core/settings/schema'
 import { formatCount, formatScore, type ObjectScores, type ScoreMetric } from './objectScores'
+import { Select } from '../lib/Select'
 
 /**
  * The open image's objects and their scores, like ImageJ's Results table:
@@ -36,16 +37,16 @@ export function MeasurementsPanel(props: {
         </button>
       </div>
       {props.metrics.length > 1 && scores && (
-        <label className="row metric-choice muted">
+        <div className="row metric-choice muted">
           Showing
-          <select value={scores.metric} onChange={(event) => props.onMetricChange(event.target.value as Metric)}>
-            {props.metrics.map(({ metric, name }) => (
-              <option key={metric} value={metric}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Select
+            label="Showing"
+            small
+            value={scores.metric}
+            options={props.metrics.map(({ metric, name }) => ({ value: metric, label: name }))}
+            onChange={props.onMetricChange}
+          />
+        </div>
       )}
       {props.error && <p className="error">{props.error}</p>}
       {!scores ? (

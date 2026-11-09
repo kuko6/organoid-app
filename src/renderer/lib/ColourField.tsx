@@ -1,7 +1,8 @@
-import { IconCheck, IconChevronDown } from '@tabler/icons-react'
+import { IconChevronDown } from '@tabler/icons-react'
 import { useRef } from 'react'
 import { channelPalette, colourName, type NamedColour } from './channelColours'
-import { useDismiss } from './useDismiss'
+import { Menu, type MenuItem } from './Menu'
+import { useMenuButton } from './useMenuButton'
 
 /**
  * A colour as a dropdown: the current colour's swatch and name, opening the
@@ -29,93 +30,64 @@ export function ColourField(props: {
    */
   follow?: { name: string; color: string; active: boolean; onSelect: () => void }
 }) {
-  const field = useRef<HTMLSpanElement>(null)
+  const { group, button, close, buttonProps } = useMenuButton<HTMLSpanElement>(props.open, props.onOpenChange)
   const picker = useRef<HTMLInputElement>(null)
-  useDismiss(props.open, field, () => props.onOpenChange(false))
   const palette = props.palette ?? channelPalette()
   const title = props.title ?? `Colour of ${props.label}`
-  const swatch = props.swatch ?? ((hex: string) => hex)
+  const swatch = (hex: string) => <span className="swatch square" style={{ background: props.swatch?.(hex) ?? hex }} />
   const following = props.follow?.active ?? false
   const name = following ? props.follow!.name : colourName(props.color, palette)
   const shown = following ? props.follow!.color : props.color
 
+  const choose = (apply: () => void) => () => {
+    close()
+    apply()
+  }
+  const items: MenuItem[] = [
+    ...(props.follow
+      ? [
+          {
+            id: 'follow',
+            label: props.follow.name,
+            lead: swatch(props.follow.color),
+            checked: following,
+            onSelect: choose(props.follow.onSelect),
+          },
+        ]
+      : []),
+    ...palette.map((colour, index) => ({
+      id: colour.name,
+      label: colour.name,
+      lead: swatch(colour.hex),
+      checked: !following && colour.hex.toLowerCase() === props.color.toLowerCase(),
+      separatorBefore: index === 0 && Boolean(props.follow),
+      onSelect: choose(() => props.onChange(colour.hex)),
+    })),
+    {
+      id: 'custom',
+      label: 'Custom colour…',
+      separatorBefore: true,
+      onSelect: choose(() => picker.current?.showPicker()),
+    },
+  ]
+
   return (
-    <span className="colour-field" ref={field}>
+    <span className="colour-field" ref={group}>
       <button
         type="button"
-        className={props.swatchOnly ? 'colour-swatch-button' : 'colour-button'}
-        aria-haspopup="menu"
-        aria-expanded={props.open}
+        className={props.swatchOnly ? 'colour-swatch-button' : 'select-button small'}
         title={`${title}${props.swatchOnly ? `: ${name}` : ''}`}
-        onClick={() => props.onOpenChange(!props.open)}
+        {...buttonProps}
       >
-        <span className="swatch square" style={{ background: swatch(shown) }} />
+        {swatch(shown)}
         {!props.swatchOnly && (
           <>
-            {name}
+            <span className="select-value">{name}</span>
             <IconChevronDown aria-hidden="true" size={14} stroke={1.8} />
           </>
         )}
       </button>
-      {props.open && (
-        <div className="colour-menu" role="menu" aria-label={title}>
-          {props.follow && (
-            <>
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={following}
-                className="menu-item"
-                onClick={() => {
-                  props.follow!.onSelect()
-                  props.onOpenChange(false)
-                }}
-              >
-                <span className="swatch square" style={{ background: swatch(props.follow.color) }} />
-                <span>{props.follow.name}</span>
-                <span className="menu-check" aria-hidden="true">
-                  {following && <IconCheck size={14} stroke={1.8} />}
-                </span>
-              </button>
-              <div className="menu-separator" role="separator" />
-            </>
-          )}
-          {palette.map((colour) => {
-            const checked = !following && colour.hex.toLowerCase() === props.color.toLowerCase()
-            return (
-              <button
-                key={colour.name}
-                type="button"
-                role="menuitemradio"
-                aria-checked={checked}
-                className="menu-item"
-                onClick={() => {
-                  props.onChange(colour.hex)
-                  props.onOpenChange(false)
-                }}
-              >
-                <span className="swatch square" style={{ background: swatch(colour.hex) }} />
-                <span>{colour.name}</span>
-                <span className="menu-check" aria-hidden="true">
-                  {checked && <IconCheck size={14} stroke={1.8} />}
-                </span>
-              </button>
-            )
-          })}
-          <div className="menu-separator" role="separator" />
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
-              props.onOpenChange(false)
-              picker.current?.showPicker()
-            }}
-          >
-            <span>Custom colour…</span>
-          </button>
-        </div>
-      )}
+      {props.open && <Menu label={title} anchor={button} onClose={close} className="colour-menu" items={items} />}
       {/* The system colour picker, opened by "Custom colour…". */}
       <input
         ref={picker}

@@ -9,8 +9,8 @@ describe('object scores', () => {
   const measurement: ImageMeasurement = {
     background: { GFP: 0, TRITC: 0 },
     objects: [
-      { id: 'a', channels: { GFP: { pixels: 2, rawSum: 0, histogram: [[10, 1], [50, 1]] }, TRITC: { pixels: 2, rawSum: 0, histogram: [[5, 2]] } } },
-      { id: 'b', channels: { GFP: { pixels: 1, rawSum: 0, histogram: [[40, 1]] }, TRITC: { pixels: 1, rawSum: 0, histogram: [[1, 1]] } } },
+      { id: 'a', pixels: 2, channels: { GFP: { pixels: 2, rawSum: 0, histogram: [[10, 1], [50, 1]] }, TRITC: { pixels: 2, rawSum: 0, histogram: [[5, 2]] } } },
+      { id: 'b', pixels: 1, channels: { GFP: { pixels: 1, rawSum: 0, histogram: [[40, 1]] }, TRITC: { pixels: 1, rawSum: 0, histogram: [[1, 1]] } } },
     ],
   }
 

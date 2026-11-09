@@ -1,14 +1,16 @@
 import { IconCheck, IconCopy } from '@tabler/icons-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { GroupingIssue, IgnoredFile } from '../../core/grouping/groupFiles'
+import { fieldsOf, removeChannel, setPattern } from '../../core/settings/edit'
 import { addRule, skipRules } from '../../core/settings/fileFilters'
 import { patternGroupNames, type Settings } from '../../core/settings/schema'
-import { count } from '../lib/words'
+import { count, listText } from '../lib/words'
 import { Notice } from '../lib/Notice'
 import { Fold } from './Fold'
 import { FileRules } from './FileRules'
-import { groupingNotice, imageNameExample } from './filesView'
+import { absentChannels, groupingNotice, imageNameExample } from './filesView'
 import type { Grouping } from './useGrouping'
+import { Select } from '../lib/Select'
 
 /** Image rows shown until "and N more" is clicked, and at most after. */
 const PREVIEW_ROWS = 3
@@ -81,6 +83,14 @@ export function FilesStep(props: {
   const [allRows, setAllRows] = useState(false)
   const setInputs = (patch: Partial<Settings['inputs']>) =>
     props.onChange({ ...props.settings, inputs: { ...inputs, ...patch } })
+  // The fields of the last pattern that could be read, so a group's name typed
+  // over letter by letter is still followed as a rename.
+  const lastFields = useRef(fieldsOf(inputs.pattern) ?? [])
+  const changePattern = (pattern: string) => {
+    const before = fieldsOf(inputs.pattern) ?? lastFields.current
+    lastFields.current = fieldsOf(pattern) ?? before
+    props.onChange(setPattern(props.settings, pattern, before))
+  }
 
   const groups = useMemo(() => {
     try {
@@ -96,11 +106,10 @@ export function FilesStep(props: {
     window.setTimeout(() => setCopied(false), 2000)
   }
 
+  // Rebuilt from the pattern's fields, so a key the pattern no longer has goes too.
   const toggleKey = (name: string) =>
     setInputs({
-      imageKey: inputs.imageKey.includes(name)
-        ? inputs.imageKey.filter((key) => key !== name)
-        : groups.filter((group) => group === name || inputs.imageKey.includes(group)),
+      imageKey: groups.filter((group) => (group === name ? !inputs.imageKey.includes(name) : inputs.imageKey.includes(group))),
     })
 
   const result = 'result' in props.grouping ? props.grouping.result : null
@@ -110,6 +119,7 @@ export function FilesStep(props: {
   }
 
   const notice = result && groupingNotice(result)
+  const absent = result ? absentChannels(result, props.settings) : []
   const example = imageNameExample(props.settings, result?.images[0])
   const rules = inputs.include.length + inputs.exclude.length
   const rows = result ? result.images.slice(0, allRows ? MAX_ROWS : PREVIEW_ROWS) : []
@@ -120,16 +130,18 @@ export function FilesStep(props: {
       <section className="wizard-section">
         <h2>How file names become images</h2>
         <div className="form-columns">
-          <label className="field">
+          <div className="field">
             <span className="field-label">Match against</span>
-            <select
+            <Select
+              label="Match against"
               value={inputs.matchOn}
-              onChange={(event) => setInputs({ matchOn: event.target.value as Settings['inputs']['matchOn'] })}
-            >
-              <option value="filename">File name</option>
-              <option value="relativePath">Path inside the folder</option>
-            </select>
-          </label>
+              options={[
+                { value: 'filename', label: 'File name' },
+                { value: 'relativePath', label: 'Path inside the folder' },
+              ]}
+              onChange={(matchOn) => setInputs({ matchOn })}
+            />
+          </div>
           <div className="field wide">
             <label className="field-label" htmlFor="files-pattern">
               File name pattern
@@ -142,7 +154,7 @@ export function FilesStep(props: {
                 rows={2}
                 value={inputs.pattern}
                 spellCheck={false}
-                onChange={(event) => setInputs({ pattern: event.target.value.replace(/[\r\n]/g, '') })}
+                onChange={(event) => changePattern(event.target.value.replace(/[\r\n]/g, ''))}
                 onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
               />
               <button
@@ -224,6 +236,19 @@ export function FilesStep(props: {
             <Notice kind={notice.kind} title={notice.title}>
               {notice.text}
             </Notice>
+            {absent.length > 0 && (
+              <Notice kind="warning" title={`No file has ${listText(absent)}`}>
+                {absent.length === 1 ? 'Its files are' : 'Their files are'} skipped or not in this folder, so every image
+                counts as missing {absent.length === 1 ? 'it' : 'them'}.{' '}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => props.onChange(absent.reduce(removeChannel, props.settings))}
+                >
+                  Remove {listText(absent)} from the channels
+                </button>
+              </Notice>
+            )}
             {[...issuesByKind].map(([kind, issues]) => (
               <details key={kind} className="issue-group">
                 <summary>

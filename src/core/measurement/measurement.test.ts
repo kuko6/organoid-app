@@ -8,6 +8,8 @@ import { formatCell, pythonFloat, toCsv } from './tableFiles'
 import { measurementTables, type MeasuredObjects } from './tables'
 import { setThreshold, thresholdKey, thresholdKeyLabel, thresholdKeys, thresholdScopeName } from './thresholds'
 
+import { hideColumn } from '../settings/columns'
+
 const lab = BUILT_IN_TEMPLATES[0]
 
 describe('conversion', () => {
@@ -41,6 +43,9 @@ describe('measuring', () => {
     expect(values.histogram[0]).toEqual([11, 1])
     // 27 outside pixels: the 14th smallest of 0-5, 10, 14, 15, 20, 24, 25, 30, 34, 35, 40-45, 50-55.
     expect(measured.background.GFP).toBe(34)
+    // The area needs no channel.
+    const area = measureImage({ width: 6, height: 6, channels: [] }, [{ id: 'a', points: square }], { conversion: 'raw', channels: [] })
+    expect(area.objects).toEqual([{ id: 'a', pixels: 9, channels: {} }])
     expect(() =>
       measureImage({ width: 6, height: 6, channels: [] }, [], { conversion: 'raw', channels: ['GFP'] }),
     ).toThrow(/isn't in this image/)
@@ -76,6 +81,8 @@ describe('tables', () => {
       background: { GFP: 0, TRITC: 0 },
       objects: Array.from({ length: count }, (_, at) => ({
         id: `${sample}${roi}-${at}`,
+        // The object's own area, apart from its one-pixel channel values.
+        pixels: 100 * (at + 1),
         channels: Object.fromEntries(
           Object.entries(scores).map(([channel, list]) => [channel, { pixels: 1, rawSum: 0, histogram: [[list[at], 1]] }]),
         ),
@@ -110,6 +117,39 @@ describe('tables', () => {
       'No GFP threshold for patient 1 (scored with 0)',
       'No TRITC threshold for patient 1 (scored with 0)',
     ])
+  })
+
+  it('leaves removed columns out of the measurements table, not out of the summaries', () => {
+    const settings = hideColumn(hideColumn(lab, 'treatment'), 'threshold')
+    const [measurements, roi] = measurementTables(images, settings, thresholds).tables
+    expect(measurements.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'organoid_id', 'channel', 'score', 'patient'])
+    expect(measurements.rows[0]).toEqual(['A1', 'ROI10', 1, 'GFP', 0, '1'])
+    expect(roi.columns.map((column) => column.name)).toContain('treatment')
+  })
+
+  it('writes one row per object when only the area is measured, with no channel or threshold', () => {
+    const area = { ...lab, export: { ...lab.export, columnOrder: [] }, measurement: { ...lab.measurement, metrics: ['area' as const] } }
+    const [measurements, roi] = measurementTables(images, area, {}).tables
+    expect(measurements.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'organoid_id', 'area', 'treatment', 'patient'])
+    expect(measurements.rows).toEqual([
+      ['A1', 'ROI10', 1, 100, 'A', '1'],
+      ['A1', 'ROI10', 2, 200, 'A', '1'],
+      ['A1', 'ROI10', 3, 300, 'A', '1'],
+      ['A1', 'ROI2', 1, 100, 'A', '1'],
+      ['B1', 'ROI1', 1, 100, 'B', '1'],
+    ])
+    expect(roi.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'treatment', 'patient', 'mean_area', 'n_organoids'])
+    expect(roi.rows[0]).toEqual(['A1', 'ROI10', 'A', '1', 200, 3])
+    // No missing thresholds: nothing reads a channel.
+    expect(measurementTables(images, area, {}).warnings).toEqual([])
+  })
+
+  it('writes the area once per object in summaries, beside per-channel metrics', () => {
+    const both = { ...lab, measurement: { ...lab.measurement, metrics: ['area' as const, 'thresholded_mean' as const] } }
+    const [measurements, roi] = measurementTables(images, both, thresholds).tables
+    expect(measurements.rows).toHaveLength(10)
+    expect(roi.columns.map((column) => column.name)).toContain('mean_area')
+    expect(roi.columns.map((column) => column.name)).not.toContain('mean_area_GFP')
   })
 
   it('summarises like the notebook: per ROI, per sample, and per sample with each ROI counted once', () => {

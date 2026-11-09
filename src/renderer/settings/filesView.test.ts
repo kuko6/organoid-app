@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { groupFiles } from '../../core/grouping/groupFiles'
 import { BUILT_IN_TEMPLATES } from '../../core/settings/templates'
-import { groupingNotice, imageNameExample } from './filesView'
+import { absentChannels, groupingNotice, imageNameExample } from './filesView'
 
 const gen5 = BUILT_IN_TEMPLATES[0]
 const CHANNELS = ['Bright Field', 'Confocal DAPI 405,442', 'Confocal GFP 469,525', 'Confocal TRITC 556,600']
 const files = (well: string, channels = CHANNELS) => channels.map((name) => `${well}ROI1_01_1_1_[${name}]_001.tif`)
+
+describe('absentChannels', () => {
+  it('names the channels no file has, e.g. when their files are skipped', () => {
+    const someChannels = CHANNELS.slice(0, 2)
+    expect(absentChannels(groupFiles([...files('A1', someChannels), ...files('B2', someChannels)], gen5), gen5)).toEqual(['GFP', 'TRITC'])
+    expect(absentChannels(groupFiles([...files('A1'), ...files('B2', someChannels)], gen5), gen5)).toEqual([])
+    expect(absentChannels(groupFiles([], gen5), gen5)).toEqual([])
+  })
+})
 
 describe('groupingNotice', () => {
   it('says all is well, naming the channels', () => {

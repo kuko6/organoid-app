@@ -1,6 +1,6 @@
 import type { GroupedImage } from '../../core/grouping/groupFiles'
 import { measuredChannels } from '../../core/settings/channelRules'
-import { columnName, measurementColumnIds, patternFields } from '../../core/settings/columns'
+import { columnName, measurementColumnIds, patternFields, rowsPerChannel } from '../../core/settings/columns'
 import { METRICS, type Metric, type Settings } from '../../core/settings/schema'
 
 // The Measurement step's "What you'll get": the measurements table as the
@@ -45,11 +45,11 @@ export function objectNoun(settings: Settings): string {
 /**
  * Three example rows: object 1 in each measured channel, then the next
  * objects, so a table with a channel column shows one row per object and
- * channel, as the export writes it.
+ * channel, as the export writes it (objects 1-3 without one).
  */
 export function measurementPreview(settings: Settings, image: GroupedImage | undefined): Preview {
   const fields = new Set(patternFields(settings))
-  const channels = measuredChannels(settings)
+  const channels = rowsPerChannel(settings) ? measuredChannels(settings) : []
   const columns = measurementColumnIds(settings).map((id) => ({
     id,
     name: columnName(settings, id),

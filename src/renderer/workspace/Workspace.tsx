@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CoreMethods, OpenedProject } from '../../core/protocol'
 import { hasPrompts } from '../../core/segmentation/prompts'
-import { segmentationSlots, setSegmentationInput } from '../../core/settings/edit'
+import { patternFields } from '../../core/settings/columns'
+import { segmentationSlots, setGroupBy, setSegmentationInput } from '../../core/settings/edit'
 import { cachedLoader } from '../../core/util/promiseCache'
 import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
 import { useAnnotationTools, type AnnotationTool } from '../annotations/useAnnotationTools'
@@ -264,6 +265,8 @@ export function Workspace(props: {
         images={images}
         groups={groups}
         groupBy={groupBy}
+        fields={patternFields(file.settings)}
+        onGroupBy={(field) => update((current) => ({ settings: setGroupBy(current.settings, field) }))}
         filterRef={imageFilter}
         statuses={file.statuses}
         counts={counts}

@@ -1,7 +1,7 @@
 import { IconChevronUp } from '@tabler/icons-react'
-import { useRef, useState } from 'react'
-import { useDismiss } from '../lib/useDismiss'
-import { DockMenu } from './DockMenu'
+import { useState } from 'react'
+import { Menu } from '../lib/Menu'
+import { useMenuButton } from '../lib/useMenuButton'
 
 export type ModelInputOption = { label: string; color: string }
 
@@ -29,15 +29,16 @@ function SlotPicker(props: {
 }) {
   const { slot, label } = props
   const [open, setOpen] = useState(false)
-  const group = useRef<HTMLSpanElement>(null)
-  useDismiss(open, group, () => setOpen(false))
+  const { group, close, buttonProps } = useMenuButton<HTMLSpanElement>(open, setOpen)
   const current = props.options.find((option) => option.label === label)
 
   return (
     <span className="dock-group" ref={group}>
       <span className="dock-split-separator" aria-hidden="true" />
       {open && (
-        <DockMenu
+        <Menu
+          className="dock-popover"
+          onClose={close}
           label={props.named ? `Channel for the model's ${slot} input` : 'Channel Auto-outline looks at'}
           items={props.options.map((option) => ({
             id: option.label,
@@ -45,8 +46,8 @@ function SlotPicker(props: {
             checked: option.label === label,
             lead: <span className="swatch square" style={{ background: option.color }} />,
             onSelect: () => {
+              close()
               props.onChange(slot, option.label)
-              setOpen(false)
             },
           }))}
         />
@@ -54,10 +55,8 @@ function SlotPicker(props: {
       <button
         type="button"
         className="dock-button dock-channel"
-        aria-haspopup="menu"
-        aria-expanded={open}
         title={`The channel Auto-outline looks at${props.named ? ` as "${slot}"` : ''} (the segmentation model's input)`}
-        onClick={() => setOpen(!open)}
+        {...buttonProps}
       >
         {current && <span className="swatch square" style={{ background: current.color }} />}
         <span>

@@ -7,7 +7,7 @@ import { z } from 'zod'
 // Bump SETTINGS_VERSION on any breaking change and add a step to
 // migrateSettings() so existing projects and shared template files keep
 // opening.
-export const SETTINGS_VERSION = 5
+export const SETTINGS_VERSION = 6
 
 const regexString = z.string().refine(
   (source) => {
@@ -135,6 +135,10 @@ const ExportSchema = z.object({
   // Order of the measurements table's columns (names before renaming);
   // unlisted ones follow in the default order.
   columnOrder: z.array(z.string()).default([]),
+  // Measurements table columns left out of the export (ids, as in
+  // columnOrder). Metrics are left out by removing them from
+  // measurement.metrics instead; summaries still see every field.
+  hidden: z.array(z.string()).default([]),
   // One workbook sheet each, after the measurements table.
   summaries: z.array(SummarySchema).default([]),
 })
@@ -151,7 +155,7 @@ const SettingsShape = z.object({
   channels: z.array(ChannelSchema).min(1),
   segmentation: SegmentationSchema,
   measurement: MeasurementSchema,
-  export: ExportSchema.default({ columns: {}, columnOrder: [], summaries: [] }),
+  export: ExportSchema.default({ columns: {}, columnOrder: [], hidden: [], summaries: [] }),
   navigator: NavigatorSchema.default({}),
 })
 
@@ -309,6 +313,10 @@ function migrateSettings(json: unknown): unknown {
       version: 5,
       inputs: isRecord(inputs) ? { ...inputs, include: list(inputs.include), exclude: list(inputs.exclude) } : inputs,
     }
+  }
+  if (settings.version === 5) {
+    // 6 added export.hidden; its default (nothing hidden) is how 5 exported.
+    settings = { ...settings, version: 6 }
   }
   return settings
 }

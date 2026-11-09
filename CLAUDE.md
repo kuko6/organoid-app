@@ -42,7 +42,13 @@ saved Settings object; a **project** copies one at creation.
   the path below the data folder, whatever `matchOn` is, so folders can be
   skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
   file counts), lists ignored files with the reason, and offers "skip this
-  file / folder" on files the pattern doesn't match.
+  file / folder" on files the pattern doesn't match. Channels no file has
+  (e.g. their files skipped) are named, with a button that removes them.
+- Pattern edits go through `setPattern` (`settings/edit.ts`): a group
+  renamed in place (same number of fields, compared with the last pattern
+  that could be read) is renamed in every reference (image key and name,
+  threshold field, summaries, column ids, navigator); references to groups
+  that are gone are dropped (a lost threshold field becomes global).
 - Per-image files (annotations, measurements) are named after the image, so
   names must give distinct file names (`imageFileKey`: case-insensitive, as
   macOS is). `fileNameClashes` finds the ones that don't; the wizard and the
@@ -70,7 +76,7 @@ src/core/          Node side; everything except process/ is pure or plain fs
   process/         the utility process: bootstrap/transport, handlers, folder access
   protocol.ts      the typed renderer ↔ core method table
 src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the root
-  lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, ColourField, NumberField, Notice
+  lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, Select and Menu, ColourField, NumberField, Notice
   viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
   annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
   measurement/     the Thresholds and Measurements panels: histogram, auto thresholds, highlight, scores
@@ -176,8 +182,9 @@ imported first) so it never tries `new Function`.
 
 ### Measurement
 
-- Each image has a working file `measurements/<image>.json`: per object and
-  measured channel (role `measure`) a histogram of converted values plus raw
+- Each image has a working file `measurements/<image>.json`: per object its
+  own pixel count (the area, which needs no channel) and per measured
+  channel (role `measure`) a histogram of converted values plus raw
   sums, and the image's background (median raw value outside every object,
   numpy's median). It is stamped with the outlines, conversion and channels
   it was measured from, and with the image's files (path, channel, size,
@@ -215,8 +222,15 @@ imported first) so it never tries `new Function`.
   cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:
   `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
+  `hidden` (columns left out of the measurements table, still carried by
+  summaries; metrics are removed from `measurement.metrics` instead),
   and `summaries` (named sheets grouped `by` fields, weighted per object or
-  per image). Summaries carry fields constant within a group (a sample's
+  per image). Rows are per object and measured channel, or per object
+  (`rowsPerChannel`) when only object metrics (`isObjectMetric`: area) are
+  chosen or nothing is measured; then there is no channel or threshold
+  column, the Measurement step leaves out brightness and cutoffs, and the
+  workspace has no Thresholds panel. Summaries average object metrics once
+  (`mean_area`), channel metrics per channel. Summaries carry fields constant within a group (a sample's
   patient). Rows and groups sort like Python strings (`ROI10` < `ROI2`). The
   CSV writes numbers like Python's csv module; the workbook (`write-excel-file`)
   follows the notebook's `write_excel` (frozen header, widths 12-24). The
@@ -322,6 +336,11 @@ to extend, well organised, and commented where the *why* isn't obvious.
 - TypeScript strict, `noUnusedLocals` / `noUnusedParameters`.
 - Keyboard commands are data (`lib/commands.ts`) bound by `KeyboardEvent.code`
   so they work on any keyboard layout and can be listed or remapped later.
+- Dropdowns are `lib/Select.tsx`, never a native `<select>` (macOS draws its
+  menu in system colours, and options can't hold a swatch). Every menu is
+  `lib/Menu.tsx` opened through `useMenuButton`: one look, arrow keys,
+  type-ahead, Tab and Esc. A field's menu is a popover in the top layer,
+  anchored with CSS anchor positioning, so dialogs and tables don't clip it.
 
 ## deck.gl / Viv notes
 

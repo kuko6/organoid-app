@@ -12,6 +12,7 @@ import { count } from '../lib/words'
 import { ColourField } from '../lib/ColourField'
 import { channelFileCounts, seenChannelTexts } from './channelsView'
 import type { Grouping } from './useGrouping'
+import { Select } from '../lib/Select'
 
 type SegmentOn = Settings['segmentation']['segmentOn']
 
@@ -99,7 +100,7 @@ export function ChannelsStep(props: {
           Each channel is found by a piece of text in the file name. The name you give it is what you see in the
           workspace and the export.
         </p>
-        <div className="table-scroll table-menus">
+        <div className="table-scroll">
           <table className="channel-rules">
             <thead>
               <tr>
@@ -197,47 +198,38 @@ export function ChannelsStep(props: {
           <h2>Auto-outline</h2>
           <div className="form-columns">
             {modelSlots.map((slot) => (
-              <label key={slot} className="field">
+              <div key={slot} className="field">
                 <span className="field-label">Auto-outline looks at{modelSlots.length > 1 ? ` (${slot})` : ''}</span>
-                <select
-                  value={settings.segmentation.inputs[slot] ?? ''}
-                  onChange={(event) => setModelInput(slot, event.target.value)}
-                >
-                  <option value="" disabled>
-                    Choose a channel
-                  </option>
-                  {settings.channels.map((channel) => (
-                    <option key={channel.label} value={channel.label}>
-                      {channel.label}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  label={`Auto-outline looks at${modelSlots.length > 1 ? ` (${slot})` : ''}`}
+                  value={settings.segmentation.inputs[slot]}
+                  placeholder="Choose a channel"
+                  options={settings.channels.map((channel) => ({
+                    value: channel.label,
+                    label: channel.label,
+                    lead: <span className="swatch square" style={{ background: channel.color }} />,
+                  }))}
+                  onChange={(label) => setModelInput(slot, label)}
+                />
                 <span className="field-hint">
                   The channel the outlining model sees. You can switch it in the dock while you work.
                 </span>
-              </label>
+              </div>
             ))}
-            <label className="field">
+            <div className="field">
               <span className="field-label">Outline the object</span>
-              <select
+              <Select
+                label="Outline the object"
                 value={settings.segmentation.segmentOn}
-                onChange={(event) =>
-                  props.onChange({
-                    ...settings,
-                    segmentation: { ...settings.segmentation, segmentOn: event.target.value as SegmentOn },
-                  })
+                options={OUTLINE_WHEN.map((option) => ({ value: option.value, label: option.name }))}
+                onChange={(segmentOn) =>
+                  props.onChange({ ...settings, segmentation: { ...settings.segmentation, segmentOn } })
                 }
-              >
-                {OUTLINE_WHEN.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
+              />
               <span className="field-hint">
                 {OUTLINE_WHEN.find((option) => option.value === settings.segmentation.segmentOn)?.hint}
               </span>
-            </label>
+            </div>
           </div>
         </section>
       )}

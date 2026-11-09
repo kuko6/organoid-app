@@ -60,7 +60,7 @@ The artifact is where design happens; `design/system/` is a snapshot of it. Neve
 |---|---|
 | Topbar | `workspace/Topbar.tsx` |
 | ImageRail | `workspace/ImageRail.tsx` |
-| Dock | `workspace/Dock.tsx` (`dockState.ts`), `workspace/ModelInputPicker.tsx`, `workspace/DockMenu.tsx` |
+| Dock | `workspace/Dock.tsx` (`dockState.ts`), `workspace/ModelInputPicker.tsx`; its menus are `lib/Menu.tsx` |
 | StageHint | `workspace/StageHint.tsx` (texts in `dockState.ts`) |
 | ChannelList | `workspace/ChannelList.tsx`, `lib/ColourField.tsx`, `workspace/ContrastPlot.tsx` (`contrastWindow.ts`) |
 | ThresholdPanel | `measurement/ThresholdPanel.tsx`, `measurement/ThresholdHistogram.tsx` |
@@ -71,7 +71,7 @@ The artifact is where design happens; `design/system/` is a snapshot of it. Neve
 | Choice | `wizard/StartingPoint.tsx` (starting-point cards) |
 | Notice | `lib/Notice.tsx` |
 | Table | `.table-scroll` in the wizard steps; `settings/ExportPreview.tsx` (column menus, drag to reorder) |
-| TextField, Chip, Button | `.field`, `.chip`, `button` styles in `app.css`, used across `wizard/` and `settings/` |
+| TextField, Chip, Button | `.field`, `.chip`, `button` styles in `app.css`, used across `wizard/` and `settings/`; the select is `lib/Select.tsx` (with `lib/Menu.tsx`, `lib/useMenuButton.ts`), never a native `<select>` |
 | Dialog | `settings/ProjectSettingsDialog.tsx` |
 | Fold | `settings/Fold.tsx` (More options, Skip or keep files, Save as a template) |
 | AppSettings | `preferences/AppSettingsDialog.tsx` (`preferences.ts`, `PreferencesProvider.tsx`) |

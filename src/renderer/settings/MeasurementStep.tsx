@@ -1,7 +1,7 @@
 import type { GroupedImage } from '../../core/grouping/groupFiles'
-import { usesThreshold } from '../../core/measurement/metrics'
+import { readsChannels as metricsReadChannels, usesThreshold } from '../../core/measurement/metrics'
 import { measuredChannels } from '../../core/settings/channelRules'
-import { duplicateColumnNames, patternFields } from '../../core/settings/columns'
+import { columnName, duplicateColumnNames, hiddenRowKeys, patternFields, rowsPerChannel } from '../../core/settings/columns'
 import { setThresholdScope, toggleThresholdChannel } from '../../core/settings/edit'
 import type { Settings } from '../../core/settings/schema'
 import { Notice } from '../lib/Notice'
@@ -10,6 +10,7 @@ import { Fold } from './Fold'
 import { CONVERSIONS, scopeHint } from './measurementOptions'
 import { objectNoun } from './measurementPreview'
 import { SummarySheets } from './SummarySheets'
+import { Select } from '../lib/Select'
 
 type Scope = Settings['measurement']['thresholds']['scope']
 
@@ -17,7 +18,8 @@ type Scope = Settings['measurement']['thresholds']['scope']
  * How objects are measured and exported: the measurements table as it will
  * look (its columns are edited in place), the two choices that change the
  * numbers, and under More options which channels get cutoffs and the
- * summary sheets.
+ * summary sheets. With only object metrics (the area) nothing reads a
+ * channel, so brightness and cutoffs are left out.
  */
 export function MeasurementStep(props: {
   settings: Settings
@@ -32,84 +34,99 @@ export function MeasurementStep(props: {
   const measured = measuredChannels(settings)
   const fields = patternFields(settings)
   const duplicates = duplicateColumnNames(settings)
+  const rowKeys = hiddenRowKeys(settings).map((id) => columnName(settings, id))
   const needsCutoff = measurement.metrics.some(usesThreshold)
   const scope = measurement.thresholds.scope
   const conversion = CONVERSIONS.find((option) => option.value === measurement.conversion)
   const thresholded = measurement.thresholds.channels
+  // Area alone needs no channel: brightness and cutoffs change nothing.
+  const readsChannels = metricsReadChannels(measurement.metrics)
+  const noun = objectNoun(settings)
 
   return (
     <div className="measurement-step">
       <section className="wizard-section">
         <h2>What you'll get</h2>
         <p className="muted">
-          One row per {objectNoun(settings)} and channel in measurements.csv, shown with example values. Click a column
+          One row per {noun}
+          {rowsPerChannel(settings) ? ' and channel' : ''} in measurements.csv, shown with example values. Click a column
           to rename, move or remove it.
         </p>
-        {measured.length === 0 && (
+        {readsChannels && measured.length === 0 && (
           <Notice kind="warning" title="No channel is measured">
             Tick Measured for the channels to score: {props.measuredNote}.
           </Notice>
         )}
         <ExportPreview settings={settings} image={props.image} onChange={onChange} />
+        {rowKeys.length > 0 && (
+          <p className="field-hint">
+            Without {rowKeys.join(', ')}, some rows can look the same. Add brings a removed column back.
+          </p>
+        )}
         {duplicates.length > 0 && (
           <p className="error">More than one column is called {duplicates.join(', ')}. Rename one of them.</p>
         )}
       </section>
 
-      <section className="wizard-section">
-        <h2>Two choices that change the numbers</h2>
-        <div className="form-columns">
-          <label className="field">
-            <span className="field-label">Brightness</span>
-            <select
-              value={measurement.conversion}
-              onChange={(event) =>
-                onChange({
-                  ...settings,
-                  measurement: { ...measurement, conversion: event.target.value as typeof measurement.conversion },
-                })
-              }
-            >
-              {CONVERSIONS.map((option) => (
-                <option key={option.value} value={option.value} title={option.description}>
-                  {option.name}
-                </option>
-              ))}
-            </select>
-            {conversion && (
-              <span className="field-hint" title={conversion.description}>
-                {conversion.summary}
+      {readsChannels ? (
+        <section className="wizard-section">
+          <h2>Two choices that change the numbers</h2>
+          <div className="form-columns">
+            <div className="field">
+              <span className="field-label">Brightness</span>
+              <Select
+                label="Brightness"
+                value={measurement.conversion}
+                options={CONVERSIONS.map((option) => ({
+                  value: option.value,
+                  label: option.name,
+                  title: option.description,
+                }))}
+                onChange={(next) => onChange({ ...settings, measurement: { ...measurement, conversion: next } })}
+              />
+              {conversion && (
+                <span className="field-hint" title={conversion.description}>
+                  {conversion.summary}
+                </span>
+              )}
+            </div>
+            <div className="field">
+              <span className="field-label">One cutoff for</span>
+              <Select
+                label="One cutoff for"
+                value={scope === 'field' ? `field:${measurement.thresholds.field ?? ''}` : scope}
+                options={[
+                  { value: 'global', label: 'All images' },
+                  ...fields.map((field) => ({ value: `field:${field}`, label: `Each ${field}` })),
+                  { value: 'image', label: 'Each image' },
+                  { value: 'none', label: 'No cutoffs' },
+                ]}
+                onChange={(value) => {
+                  const [next, field] = value.split(':') as [Scope, string?]
+                  onChange(setThresholdScope(settings, next, field))
+                }}
+              />
+              <span className={scope === 'none' && needsCutoff ? 'field-error' : 'field-hint'}>
+                {scopeHint(scope, measurement.thresholds.field)}
               </span>
-            )}
-          </label>
-          <label className="field">
-            <span className="field-label">One cutoff for</span>
-            <select
-              value={scope === 'field' ? `field:${measurement.thresholds.field ?? ''}` : scope}
-              onChange={(event) => {
-                const [next, field] = event.target.value.split(':') as [Scope, string?]
-                onChange(setThresholdScope(settings, next, field))
-              }}
-            >
-              <option value="global">All images</option>
-              {fields.map((field) => (
-                <option key={field} value={`field:${field}`}>
-                  Each {field}
-                </option>
-              ))}
-              <option value="image">Each image</option>
-              <option value="none">No cutoffs</option>
-            </select>
-            <span className={scope === 'none' && needsCutoff ? 'field-error' : 'field-hint'}>
-              {scopeHint(scope, measurement.thresholds.field)}
-            </span>
-          </label>
-        </div>
-      </section>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="wizard-section">
+          <p className="muted">
+            Only the area is measured: the pixels inside each {noun}'s outline, so no channel, brightness or cutoff is
+            involved. Add a measurement to the table to measure channels too.
+          </p>
+        </section>
+      )}
 
-      <Fold title="More options" text="Which channels get a cutoff, and summary sheets in the workbook">
+      <Fold
+        title="More options"
+        text={readsChannels ? 'Which channels get a cutoff, and summary sheets in the workbook' : 'Summary sheets in the workbook'}
+      >
         <div className="more-options">
-          {scope !== 'none' && (
+          {readsChannels && scope !== 'none' && (
             <div className="field">
               <span className="field-label">Channels with a cutoff</span>
               <div className="chips">

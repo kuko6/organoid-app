@@ -18,6 +18,7 @@ import { hexToRgb, rgbToCss } from '../lib/color'
 import type { ProjectFile } from '../../core/project/projectFile'
 import type { ProjectPatch } from '../../core/protocol'
 import { measuredChannels } from '../../core/settings/channelRules'
+import { rowsPerChannel } from '../../core/settings/columns'
 import type { ChannelView } from '../workspace/channelDisplay'
 import type { ThresholdChannel, ThresholdEditor } from './ThresholdPanel'
 import { highlightColor } from './thresholdHighlight'
@@ -52,7 +53,10 @@ export function useMeasurementPanel(args: {
 }) {
   const { projectDir, file, update, images, image, channels, objects, selectedObject, onSelectObject } = args
   const { settings, thresholds } = file
-  const [thresholdsOpen, setThresholdsOpen] = useState(false)
+  // Without a channel to cut off (area only, or no cutoffs) there is no Thresholds panel.
+  const thresholdsAvailable = rowsPerChannel(settings) && thresholdedChannels(settings).length > 0
+  const [thresholdsChosen, setThresholdsOpen] = useState(false)
+  const thresholdsOpen = thresholdsChosen && thresholdsAvailable
   const [measurementsOpen, setMeasurementsOpen] = useState(false)
   const open = thresholdsOpen || measurementsOpen
   const [chosenChannel, setChannel] = useState<string | null>(null)
@@ -158,7 +162,13 @@ export function useMeasurementPanel(args: {
 
   return {
     toggles: {
-      thresholds: { open: thresholdsOpen, toggle: () => setThresholdsOpen((current) => !current) },
+      thresholds: {
+        open: thresholdsOpen,
+        available: thresholdsAvailable,
+        toggle: () => {
+          if (thresholdsAvailable) setThresholdsOpen(!thresholdsOpen)
+        },
+      },
       measurements: { open: measurementsOpen, toggle: () => setMeasurementsOpen((current) => !current) },
     },
     /** The open image's scope value in words ("patient 5"), for the Thresholds toggle. */

@@ -1,6 +1,6 @@
 import { measuredChannels } from './channelRules'
 import { patternFields } from './columns'
-import { METRICS, type Metric, type Settings } from './schema'
+import { METRICS, patternGroupNames, type Metric, type Settings } from './schema'
 
 // Edits the wizard makes to settings, each keeping them consistent (a
 // renamed channel renamed everywhere, a removed one removed everywhere,
@@ -54,6 +54,72 @@ export function removeChannel(settings: Settings, label: string): Settings {
       },
     },
   }
+}
+
+/** A pattern's fields (named groups except the channel); null while it can't be read. */
+export function fieldsOf(pattern: string): string[] | null {
+  try {
+    return patternGroupNames(pattern).filter((name) => name !== 'channel')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Sets the file name pattern and keeps every reference to its fields valid.
+ * `before` holds the fields of the last pattern that could be read, since
+ * typing over a group's name passes through patterns that can't. With as
+ * many fields as before, one whose name changed in place is renamed
+ * everywhere (`treatment` typed over as `row`); references to fields that
+ * are gone are dropped (a threshold field falls back to one cutoff for all
+ * images). The image name keeps a placeholder that is gone, so its error
+ * shows rather than image names changing silently.
+ */
+export function setPattern(settings: Settings, pattern: string, before: readonly string[]): Settings {
+  const next = { ...settings, inputs: { ...settings.inputs, pattern } }
+  const after = fieldsOf(pattern)
+  if (after === null) return next
+  const renames = new Map<string, string>()
+  if (before.length === after.length) {
+    before.forEach((name, at) => {
+      const to = after[at]
+      if (to !== name && !after.includes(name) && !before.includes(to)) renames.set(name, to)
+    })
+  }
+  const follow = (name: string) => renames.get(name) ?? name
+  const kept = (name: string) => after.includes(name)
+  const { inputs, measurement, export: exported, navigator } = next
+  const { thresholds } = measurement
+  const field = thresholds.field === undefined ? undefined : follow(thresholds.field)
+  const lost = thresholds.scope === 'field' && (field === undefined || !kept(field))
+  const groupBy = navigator.groupBy === undefined ? undefined : follow(navigator.groupBy)
+  return {
+    ...next,
+    inputs: {
+      ...inputs,
+      imageKey: inputs.imageKey.map(follow).filter(kept),
+      imageName: inputs.imageName?.replace(/\{([^{}]+)\}/g, (whole, name: string) => (renames.has(name) ? `{${follow(name)}}` : whole)),
+    },
+    measurement: {
+      ...measurement,
+      thresholds: lost ? { ...thresholds, scope: 'global', field: undefined } : { ...thresholds, field },
+    },
+    export: {
+      ...exported,
+      columns: Object.fromEntries(Object.entries(exported.columns).map(([id, name]) => [follow(id), name])),
+      columnOrder: exported.columnOrder.map(follow),
+      hidden: exported.hidden.map(follow),
+      summaries: exported.summaries
+        .map((summary) => ({ ...summary, by: summary.by.map(follow).filter(kept) }))
+        .filter((summary) => summary.by.length > 0),
+    },
+    navigator: { ...navigator, groupBy: groupBy !== undefined && kept(groupBy) ? groupBy : undefined },
+  }
+}
+
+/** Groups the image list by a field, or not at all (undefined). */
+export function setGroupBy(settings: Settings, field: string | undefined): Settings {
+  return { ...settings, navigator: { ...settings.navigator, groupBy: field } }
 }
 
 /** Point one model input slot at another channel. */

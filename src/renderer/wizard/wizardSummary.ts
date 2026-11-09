@@ -1,5 +1,6 @@
 import type { TemplateFit } from '../../core/grouping/detectTemplate'
 import type { GroupingResult } from '../../core/grouping/groupFiles'
+import { readsChannels } from '../../core/measurement/metrics'
 import type { Settings } from '../../core/settings/schema'
 import { count, listText } from '../lib/words'
 import { CONVERSIONS, METRIC_GROUPS } from '../settings/measurementOptions'
@@ -17,10 +18,10 @@ export function fitText(fit: TemplateFit): string {
   return `${count(fit.images, 'image')}, ${complete}${issues}`
 }
 
-/** The field cutoffs are set per, when thresholds are per pattern field. */
+/** The field cutoffs are set per, when thresholds are per pattern field (and a metric reads channels). */
 function scopeField(settings: Settings): string | null {
-  const { thresholds } = settings.measurement
-  return thresholds.scope === 'field' && thresholds.field ? thresholds.field : null
+  const { thresholds, metrics } = settings.measurement
+  return readsChannels(metrics) && thresholds.scope === 'field' && thresholds.field ? thresholds.field : null
 }
 
 /** Files: the images, and how many values the threshold field has ("12 images from 3 patients"). */
@@ -62,7 +63,11 @@ export function measurementSummary(settings: Settings): string {
     .map((metric) => METRIC_NAMES.get(metric) ?? metric)
   const metrics = names.length > 0 ? listText(names) : 'Area only'
   const field = scopeField(settings)
-  const scope = field ? `a cutoff per ${field}` : SCOPE_TEXT[settings.measurement.thresholds.scope]
+  const scope = !readsChannels(settings.measurement.metrics)
+    ? ''
+    : field
+      ? `a cutoff per ${field}`
+      : SCOPE_TEXT[settings.measurement.thresholds.scope]
   return scope ? `${metrics}, ${scope}` : metrics
 }
 
@@ -98,11 +103,12 @@ export function readyText(result: GroupingResult | null, settings: Settings): st
   const conversion = CONVERSIONS.find((option) => option.value === settings.measurement.conversion)?.name
   const field = scopeField(settings)
   const cutoff = field ? `with a cutoff per ${field}` : CUTOFF_TEXT[settings.measurement.thresholds.scope]
-  const measuring =
-    measured.length > 0
+  const measuring = !readsChannels(settings.measurement.metrics)
+    ? 'only the area is measured'
+    : measured.length > 0
       ? `${listText(measured)} ${measured.length === 1 ? 'is' : 'are'} measured on ${conversion ?? 'converted'} values, ${cutoff}`
       : null
   if (outline) sentences.push(`Auto-outline looks at ${outline}; ${measuring ?? 'no channel is measured'}.`)
-  else sentences.push(measuring ? `${measuring}.` : 'No channel is measured.')
+  else sentences.push(measuring ? `${measuring[0].toUpperCase()}${measuring.slice(1)}.` : 'No channel is measured.')
   return sentences.join(' ')
 }

@@ -3,6 +3,7 @@ import { patternFields, renameColumn, SUMMARY_COUNT_COLUMNS } from '../../core/s
 import { addSummary, removeSummary, toggleSummaryField, updateSummary } from '../../core/settings/edit'
 import type { Settings } from '../../core/settings/schema'
 import { COLUMN_DESCRIPTIONS } from './measurementOptions'
+import { Select } from '../lib/Select'
 
 /**
  * The workbook's extra sheets: the mean of every measurement per group of
@@ -41,16 +42,15 @@ export function SummarySheets(props: { settings: Settings; onChange: (settings: 
               </button>
             ))}
           </div>
-          <select
+          <Select
+            label="Weighting"
             value={summary.weight}
-            aria-label="Weighting"
-            onChange={(event) =>
-              onChange(updateSummary(settings, index, { weight: event.target.value as typeof summary.weight }))
-            }
-          >
-            <option value="object">Each object counts once</option>
-            <option value="image">Each image counts once</option>
-          </select>
+            options={[
+              { value: 'object', label: 'Each object counts once' },
+              { value: 'image', label: 'Each image counts once' },
+            ]}
+            onChange={(weight) => onChange(updateSummary(settings, index, { weight }))}
+          />
           <button
             type="button"
             className="icon"

@@ -70,7 +70,18 @@ export function showColumn(settings: Settings, id: string): Settings {
 
 /** A column's name in the export: its rename, else its id. */
 export function columnName(settings: Settings, id: string): string {
-  return settings.export.columns[id] ?? id
+  return settings.export.columns[id] ?? defaultColumnName(id)
+}
+
+/**
+ * Export names that differ from the column's id when it isn't renamed: the
+ * object's number reads as an id ("object_id"), whatever the objects are.
+ */
+const DEFAULT_COLUMN_NAMES: Partial<Record<string, string>> = { object: 'object_id' }
+
+/** A column's export name when the settings don't rename it. */
+export function defaultColumnName(id: string): string {
+  return DEFAULT_COLUMN_NAMES[id] ?? id
 }
 
 /**
@@ -80,7 +91,7 @@ export function columnName(settings: Settings, id: string): string {
  */
 export function renameColumn(settings: Settings, id: string, name: string): Settings {
   const { [id]: _previous, ...columns } = settings.export.columns
-  const keep = name.trim() !== '' && name !== id
+  const keep = name.trim() !== '' && name !== defaultColumnName(id)
   return { ...settings, export: { ...settings.export, columns: keep ? { ...columns, [id]: name } : columns } }
 }
 

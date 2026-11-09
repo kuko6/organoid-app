@@ -6,6 +6,7 @@ import type { AnnotationObject } from '../annotations/types'
 import type { ProjectMeasurements } from '../measurement/projectMeasurements'
 import { writeCsv, writeWorkbook } from '../measurement/tableFiles'
 import { measurementTables, type MeasuredObjects } from '../measurement/tables'
+import { columnName } from '../settings/columns'
 import type { ProjectStore } from './projectStore'
 import { writeFileAtomic } from '../io/writeFileAtomic'
 
@@ -70,7 +71,7 @@ export async function exportProject(
     if (!imageIds && objects.length === 0 && !done) continue
     const collection = toExportCollection(objects, {
       fields: image.fields,
-      objectProperty: settings.export.columns.object ?? 'object',
+      objectProperty: columnName(settings, 'object'),
     })
     await writeFileAtomic(path.join(annotations, annotationFileName(image.name)), `${JSON.stringify(collection)}\n`)
     result.images += 1

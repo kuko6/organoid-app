@@ -13,7 +13,7 @@ describe('measurementPreview', () => {
     expect(columns.map((column) => column.name)).toEqual([
       'sample',
       'roi',
-      'organoid_id',
+      'object_id',
       'channel',
       'score',
       'patient',
@@ -43,6 +43,7 @@ describe('words', () => {
   it('writes numbers and the object noun', () => {
     expect(exampleNumber(11008)).toBe('11 008')
     expect(exampleNumber(52.9)).toBe('52.90')
-    expect(objectNoun(gen5)).toBe('organoid')
+    expect(objectNoun(gen5)).toBe('object')
+    expect(objectNoun({ ...gen5, segmentation: { ...gen5.segmentation, classes: ['Spheroid'] } })).toBe('spheroid')
   })
 })

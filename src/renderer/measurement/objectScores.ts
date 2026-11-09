@@ -1,6 +1,7 @@
 import type { ImageMeasurement } from '../../core/measurement/measure'
 import { isObjectMetric, isWholeNumberMetric, meanOf, metricOf, objectMetrics, usesThreshold } from '../../core/measurement/metrics'
 import { measuredChannels } from '../../core/settings/channelRules'
+import { columnName } from '../../core/settings/columns'
 import type { Metric, Settings } from '../../core/settings/schema'
 
 // The open image's objects as the Measurements panel lists them: numbered
@@ -28,7 +29,7 @@ export type ObjectScores = ScoreMetric & {
 
 /** The settings' metrics under their export names (e.g. "score"). */
 export function scoreMetrics(settings: Settings): ScoreMetric[] {
-  return settings.measurement.metrics.map((metric) => ({ metric, name: settings.export.columns[metric] ?? metric }))
+  return settings.measurement.metrics.map((metric) => ({ metric, name: columnName(settings, metric) }))
 }
 
 /** The metric shown first: the first one thresholds change, since the panel sets them. */
@@ -56,7 +57,7 @@ export function objectScores(
   }))
   return {
     metric,
-    name: settings.export.columns[metric] ?? metric,
+    name: columnName(settings, metric),
     whole: isWholeNumberMetric(metric),
     channels,
     missing,

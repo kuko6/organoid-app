@@ -54,7 +54,7 @@ export function ProjectStep(props: {
                   {joinPath(props.location, fileStem(props.name, 'project'))}
                 </span>
               ) : (
-                <span className="location-value">Organoid's project library</span>
+                <span className="location-value">Outliner's project library</span>
               )}
               <button type="button" onClick={chooseLocation}>
                 Change…

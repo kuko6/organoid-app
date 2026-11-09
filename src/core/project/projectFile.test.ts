@@ -27,7 +27,7 @@ describe('project file', () => {
     expect(created.thresholds).toEqual({})
 
     const { file, dataRoot } = await readProject(projectDir)
-    expect(file.settings.name).toBe('Lab organoids (Gen5)')
+    expect(file.settings.name).toBe('Gen5')
     expect(dataRoot).toBe(data)
     // No temp files are left behind by the atomic write.
     expect(await readdir(projectDir)).toEqual(['project.json'])

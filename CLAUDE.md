@@ -1,6 +1,7 @@
-# Organoid app: agent guide
+# Outliner: agent guide
 
-A standalone Electron app for outlining objects (organoids, spheroids, …) in
+Outliner (formerly Organoid; the repo, package and data folder keep that
+name) is a standalone Electron app for outlining objects (organoids, spheroids, …) in
 multichannel microscopy images and measuring them. It split off from the WSI
 viewer (`~/Developer/wsi-viewer/electron-viv-demo`), whose minimal surface is
 the source of the copied viewer and annotation code.
@@ -35,9 +36,11 @@ saved Settings object; a **project** copies one at creation.
   dialog save the current settings as one. Template files cross the core
   boundary only through `dialog:openFile` / `dialog:saveFile`, which grant
   exactly the chosen file.
-- "Lab organoids (Gen5)" must keep reproducing `~/Developer/kami/if-analysis`:
+- "Gen5" must keep reproducing `~/Developer/kami/if-analysis`:
   grouping like `src/utils.py::_parse_filename`, ImageJ-style `to_uint8`, the
   thresholded-mean score, per-patient thresholds, and its GeoJSON format.
+  Its names are the app's own (class Object, `object_id`, `n_objects`):
+  if-analysis' notebooks are not a constraint, only its numbers and files.
 - File filters (`inputs.include` / `exclude`) are lists of regex rules on
   the path below the data folder, whatever `matchOn` is, so folders can be
   skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
@@ -221,7 +224,8 @@ imported first) so it never tries `new Function`.
   file stores them, so the panel shows what the export writes; metrics and
   cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:
-  `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
+  `columns` renames (also `object`, exported as `object_id` unless renamed
+  (`defaultColumnName`), `n_images`, `n_objects`), `columnOrder`,
   `hidden` (columns left out of the measurements table, still carried by
   summaries; metrics are removed from `measurement.metrics` instead),
   and `summaries` (named sheets grouped `by` fields, weighted per object or

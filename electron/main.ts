@@ -26,6 +26,12 @@ import {
   type Appearance,
 } from './appearance'
 
+// The app was called Organoid ("organoid-app"), and Electron names the
+// folder holding the project library, templates and preferences after the
+// app. Pinned before anything reads it, so renaming the app keeps them.
+app.setPath('userData', path.join(app.getPath('appData'), 'organoid-app'))
+app.setName('Outliner')
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DIST = path.join(here, '..', 'dist')
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
@@ -49,7 +55,7 @@ function startCore() {
   const modelsDir = app.isPackaged ? path.join(process.resourcesPath, 'models') : path.join(app.getAppPath(), 'models')
   const args = [`--user-data=${app.getPath('userData')}`, `--models-dir=${modelsDir}`]
   core = utilityProcess.fork(path.join(here, 'core.js'), args, {
-    serviceName: 'Organoid core',
+    serviceName: 'Outliner core',
   })
   core.on('exit', (code) => {
     console.error(`Core process exited with code ${code}`)
@@ -75,7 +81,7 @@ function createWindow() {
     height: 900,
     // The page's own window colour, so a light theme doesn't open on a dark frame.
     backgroundColor: launchBackground(appearance, nativeTheme.shouldUseDarkColors),
-    title: 'Organoid app',
+    title: 'Outliner',
     webPreferences: {
       preload: path.join(here, 'preload.mjs'),
       contextIsolation: true,

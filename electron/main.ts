@@ -50,8 +50,8 @@ function sendToCore(message: CoreControlMessage, transfer?: Electron.MessagePort
 
 function startCore() {
   // Model packages live in the repo's git-ignored models/ during development.
-  // A packaged app will ship them as a resource beside the asar (the
-  // distribution milestone).
+  // A packaged app carries them as a resource beside the asar
+  // (electron-builder.yml, extraResources).
   const modelsDir = app.isPackaged ? path.join(process.resourcesPath, 'models') : path.join(app.getAppPath(), 'models')
   const args = [`--user-data=${app.getPath('userData')}`, `--models-dir=${modelsDir}`]
   core = utilityProcess.fork(path.join(here, 'core.js'), args, {
@@ -284,8 +284,8 @@ ipcMain.on('appearance', (event, value: unknown) => {
 })
 
 void app.whenReady().then(() => {
-  // In development the Dock would show Electron's icon; the packaged app will
-  // take resources/icon.icns from its bundle (the distribution milestone).
+  // In development the Dock would show Electron's icon; the packaged app
+  // takes resources/icon.icns from its bundle (electron-builder.yml).
   if (process.platform === 'darwin' && !app.isPackaged) {
     app.dock?.setIcon(path.join(app.getAppPath(), 'resources', 'icon.png'))
   }

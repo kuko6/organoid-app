@@ -37,6 +37,9 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
+  // The built page is loaded from a file (loadFile), so its assets must be
+  // relative; the default '/assets/...' would point at the filesystem root.
+  base: './',
   plugins: [
     contentSecurityPolicy(),
     react(),
@@ -51,8 +54,8 @@ export default defineConfig({
           build: {
             rolldownOptions: {
               // Native addon (.node binary + dylib): loaded from node_modules
-              // at runtime, never bundled. Packaging it is the distribution
-              // milestone's job.
+              // at runtime, never bundled. electron-builder.yml unpacks it
+              // from the asar and keeps only the macOS binaries.
               external: ['onnxruntime-node'],
             },
           },

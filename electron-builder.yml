@@ -1,0 +1,34 @@
+# Packaging for macOS arm64 (npm run pack: unpacked .app, npm run dist: .dmg).
+# Output goes to release/ (git-ignored). Unsigned for now: electron-builder
+# ad-hoc signs arm64 builds so they run; Developer ID signing and
+# notarization are a later step.
+appId: io.github.kuko6.outliner
+productName: Outliner
+directories:
+  output: release
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+  - '!**/*.map'
+  # onnxruntime-node ships binaries for every platform; this build is macOS arm64 only.
+  - '!node_modules/onnxruntime-node/bin/napi-v6/linux/**'
+  - '!node_modules/onnxruntime-node/bin/napi-v6/win32/**'
+  - '!node_modules/onnxruntime-node/bin/napi-v6/darwin/x64/**'
+# A native addon can't be dlopen'ed from inside the asar.
+asarUnpack:
+  - node_modules/onnxruntime-node/**
+# main.ts reads model packages from <Resources>/models when packaged.
+extraResources:
+  - from: models
+    to: models
+    filter:
+      - '**/*'
+      - '!**/.DS_Store'
+mac:
+  target:
+    - dmg
+  icon: resources/icon.icns
+  category: public.app-category.productivity
+  identity: null
+  hardenedRuntime: false

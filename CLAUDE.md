@@ -143,7 +143,7 @@ imported first) so it never tries `new Function`.
 - A model package is a folder `models/<settings.segmentation.model>/` in
   this repo (git-ignored; e.g. `models/vit_t_lm`) with `manifest.json`,
   `encoder.onnx` and `prompt_decoder.onnx`. Main passes the folder to the core
-  (`--models-dir`); a packaged app will read it from its resources. if-analysis
+  (`--models-dir`); a packaged app reads it from its resources. if-analysis
   writes packages: `uv run --with onnx --with onnxruntime python -m
   model_export.export_sam_onnx --output <folder>`; `model_export.check_sam_onnx`
   compares ONNX with PyTorch.
@@ -305,7 +305,30 @@ npm run dev        # Vite + Electron (the user runs this)
 npm run typecheck
 npm test           # vitest: pure logic in core and renderer (no DOM tests)
 npm run design:tokens  # regenerate src/renderer/theme/tokens.css from design/system/tokens.json
+npm run pack       # unpacked release/mac-arm64/Outliner.app (the user runs this)
+npm run dist       # release/Outliner-<version>-arm64.dmg
 ```
+
+### Packaging
+
+`electron-builder.yml` (macOS arm64, unsigned, output in `release/`). Vite
+inlines every library into the renderer and core bundles, so `onnxruntime-node`
+is the only runtime `dependency`; the rest are `devDependencies` (otherwise
+electron-builder copies them into the asar for nothing). The native addon is
+`asarUnpack`ed and its linux/win32 binaries left out; `models/` ships as an
+extra resource (`<Resources>/models`, which `main.ts` passes as `--models-dir`).
+`scripts/checkModels.ts` stops a build when models are missing. The built page
+is loaded from a file, hence `base: './'` in `vite.config.ts`. To check a build
+without packaging: `npm run build && npx electron .`. Developer ID signing and
+notarization are not set up.
+
+Releases: pushing a `v*` tag runs `.github/workflows/release.yml` (macos-14),
+which builds the dmg and drafts a GitHub release; the tag must equal
+`package.json` `version`. Models come from a separate release tagged
+`models-v1` holding `models.zip` (made with `cd models && zip -r ../models.zip .`
+so each package is a top-level folder); a new package means a new tag and a
+changed `MODELS_TAG`. Do not make the repo or that release public before the
+model weights' licence is checked (vit_t_lm is micro-sam's finetuned model).
 
 ## Toolchain
 

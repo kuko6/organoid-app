@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Point } from '../../core/annotations/types'
-import { NO_PROMPTS, type Prompts } from '../../core/segmentation/prompts'
+import { NO_PROMPTS, hasPrompts, type Prompts } from '../../core/segmentation/prompts'
 import { isTyping } from '../lib/commands'
 import { claim, hasAltKey, isSecondaryButton, pointOf, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
+import type { AnnotationDocument } from './annotationDocument'
 
 type Box = [number, number, number, number]
 
@@ -18,20 +19,23 @@ const MIN_BOX_SIDE = 2
  * it, click it to flip it between inside and outside. Each edit bumps
  * `edits`, so an outline made from the old points can be redone.
  *
- * Every change keeps the previous prompts, so Backspace steps back one
- * change at a time. Changing `resetKey` (the image) clears everything.
+ * The prompts live in the image's document, where each change is one undo
+ * step (a drag is one step); this hook only turns pointer input into those
+ * changes. Changing `resetKey` (the image) drops a gesture in progress.
  */
 export function usePromptInput(args: {
   active: boolean
   resetKey: unknown
+  /** The open image's document, which owns the prompts. */
+  document: AnnotationDocument | null
+  /** Its prompts, for what is drawn; handlers read the document itself. */
+  prompts: Prompts
   /** Called before the first prompt of a new set is added. */
   onStart: () => void
 }) {
-  const { active, resetKey, onStart } = args
-  const [prompts, setPrompts] = useState<Prompts>(NO_PROMPTS)
-  const history = useRef<Prompts[]>([])
-  const latest = useRef(prompts)
-  latest.current = prompts
+  const { active, resetKey, document, prompts, onStart } = args
+  /** The prompts right now: several events can arrive before the next render. */
+  const current = () => document?.getSnapshot().prompts ?? NO_PROMPTS
   const [liveBox, setLiveBox] = useState<Box | null>(null)
   const boxStart = useRef<Point | null>(null)
   const shiftHeld = useShiftHeld(active)
@@ -41,28 +45,18 @@ export function usePromptInput(args: {
   const [dragging, setDragging] = useState(false)
   const [edits, setEdits] = useState(0)
 
-  const clear = useCallback(() => {
-    const had = latest.current !== NO_PROMPTS
-    history.current = []
+  useEffect(() => {
     boxStart.current = null
     moving.current = null
     setLiveBox(null)
     setHovered(null)
     setDragging(false)
-    setPrompts(NO_PROMPTS)
-    return had
-  }, [])
+  }, [resetKey])
 
-  useEffect(() => {
-    clear()
-  }, [resetKey, clear])
-
-  /** `before` lets a drag record the state from before its live updates. */
-  const change = (next: Prompts, before: Prompts = latest.current) => {
-    if (before === NO_PROMPTS) onStart()
-    history.current = [...history.current, before]
-    latest.current = next
-    setPrompts(next)
+  const change = (next: Prompts) => {
+    if (!document) return
+    if (!hasPrompts(current())) onStart()
+    document.setPrompts(next)
   }
 
   /** Replaces point `index` (or removes it, with null) without recording history. */
@@ -73,8 +67,8 @@ export function usePromptInput(args: {
       : prompts.points.filter((_, at) => at !== index),
   })
 
-  const edited = (next: Prompts, before?: Prompts) => {
-    change(next, before)
+  const edited = (next: Prompts) => {
+    change(next)
     setEdits((count) => count + 1)
   }
 
@@ -88,12 +82,12 @@ export function usePromptInput(args: {
       const index = info.object?.index
       if (!active || index === undefined || isSecondaryButton(event)) return false
       claim(event)
-      const point = latest.current.points[index]
+      const point = current().points[index]
       if (hasAltKey(event)) {
         setHovered(null)
-        edited(withPoint(latest.current, index, null))
+        edited(withPoint(current(), index, null))
       } else {
-        edited(withPoint(latest.current, index, { ...point, positive: !point.positive }))
+        edited(withPoint(current(), index, { ...point, positive: !point.positive }))
       }
       return true
     },
@@ -101,7 +95,7 @@ export function usePromptInput(args: {
       const index = info.object?.index
       if (!active || index === undefined || isSecondaryButton(event)) return false
       claim(event)
-      moving.current = { index, before: latest.current }
+      moving.current = { index, before: current() }
       setDragging(true)
       return true
     },
@@ -110,9 +104,8 @@ export function usePromptInput(args: {
       const point = pointOf(info)
       if (!move || !point) return false
       claim(event)
-      const current = latest.current.points[move.index]
-      latest.current = withPoint(latest.current, move.index, { ...current, x: point[0], y: point[1] })
-      setPrompts(latest.current)
+      const moved = current().points[move.index]
+      document?.previewPrompts(withPoint(current(), move.index, { ...moved, x: point[0], y: point[1] }))
       return true
     },
     onDragEnd: (info: PointerInfo, event: InteractionEvent): boolean => {
@@ -121,14 +114,15 @@ export function usePromptInput(args: {
       pointHandlers.onDrag(info, event)
       moving.current = null
       setDragging(false)
-      // One history step for the whole drag, recorded against the pre-drag points.
-      edited(latest.current, move.before)
+      // One undo step for the whole drag, recorded against the pre-drag points.
+      document?.commitPrompts(move.before)
+      setEdits((count) => count + 1)
       return true
     },
   }
 
   const addPoint = (point: Point, positive: boolean) =>
-    change({ ...latest.current, points: [...latest.current.points, { x: point[0], y: point[1], positive }] })
+    change({ ...current(), points: [...current().points, { x: point[0], y: point[1], positive }] })
 
   const onClick = (info: PointerInfo, event: InteractionEvent) => {
     // Right-clicks arrive through onContextMenu instead.
@@ -173,7 +167,7 @@ export function usePromptInput(args: {
       addPoint(start, false)
       return
     }
-    change({ ...latest.current, box: [start[0], start[1], end[0], end[1]] })
+    change({ ...current(), box: [start[0], start[1], end[0], end[1]] })
   }
 
   // Backspace can remove the point under the pointer, and deck.gl sends no
@@ -181,7 +175,6 @@ export function usePromptInput(args: {
   const hoveredPoint = active && hovered !== null && hovered < prompts.points.length ? hovered : null
 
   return {
-    prompts,
     /** The box being dragged, before it becomes a prompt. */
     liveBox,
     /** Shift is held with the tool active: left-drag draws a box instead of panning. */
@@ -193,17 +186,6 @@ export function usePromptInput(args: {
     edits,
     handlers: { onClick, onContextMenu, onDragStart, onDrag, onDragEnd },
     pointHandlers,
-    /** Backspace: removes the last prompt; false when there is none. */
-    removeLast(): boolean {
-      const previous = history.current.at(-1)
-      if (!previous) return false
-      history.current = history.current.slice(0, -1)
-      latest.current = previous
-      setPrompts(previous)
-      return true
-    },
-    /** Esc: clears all prompts; false when there were none. */
-    clear,
   }
 }
 

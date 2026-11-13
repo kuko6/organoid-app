@@ -3,6 +3,7 @@ import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { SegmentationInputs } from '../../core/protocol'
 import { hasPrompts, type Prompts } from '../../core/segmentation/prompts'
 import { callCore, errorText } from '../lib/coreClient'
+import type { Draft } from './annotationDocument'
 import { unmetClicksNotice } from './promptNotice'
 
 /**
@@ -37,7 +38,8 @@ export function usePromptSegmentation(args: {
    * model's outline, the outline is redone: the point was moved to fix it.
    */
   promptEdits: number
-  hasPromptDraft: boolean
+  /** The image's draft, which says which prompts its outline came from. */
+  draft: Draft | null
   /**
    * A point is being dragged. Segmenting on prompt waits for the drop: every
    * pointer move is a new prompt, and the model can't keep up with them.
@@ -45,7 +47,7 @@ export function usePromptSegmentation(args: {
   promptDragging: boolean
   onResult: (points: Point[], prompts: Prompts) => void
 }) {
-  const { projectDir, imageId, nextImageId, active, prompts, segmentOn, objectsRevision, promptDragging } = args
+  const { projectDir, imageId, nextImageId, active, prompts, segmentOn, objectsRevision, promptDragging, draft } = args
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** Set when the outline couldn't honour every point (the closest one is shown). */
@@ -121,20 +123,46 @@ export function usePromptSegmentation(args: {
     latestSegment.current = segment
   }, [segment])
 
-  const hasPromptDraft = useRef(args.hasPromptDraft)
-  hasPromptDraft.current = args.hasPromptDraft
+  const hasPromptDraft = useRef(false)
+  hasPromptDraft.current = draft?.source === 'prompt'
   const { promptEdits } = args
+  // Only a new edit asks: the draft and its clicks stay with their image, so
+  // coming back to it or to the Click tool must not redo a kept answer.
+  const seenEdits = useRef(promptEdits)
   useEffect(() => {
-    if (promptEdits > 0 && active && segmentOn === 'key' && hasPromptDraft.current) segment()
+    if (seenEdits.current === promptEdits) return
+    seenEdits.current = promptEdits
+    if (active && segmentOn === 'key' && hasPromptDraft.current) segment()
   }, [promptEdits, active, segmentOn, segment])
 
   // Segmenting on every prompt also reruns when the input channel changes,
   // and when objects change (a moved or deleted neighbour frees space), in
   // whichever tool. Not on just returning to the Click tool: nothing the
   // answer depends on changed, and it would undo hand edits to the draft.
+  //
+  // Nor when the draft already is the outline for these prompts, as after
+  // undo, redo or coming back to an image, which bring clicks and outline
+  // together: asking again would replace hand edits to it. Such a draft is
+  // asked for again only when its surroundings change under it (channel,
+  // objects) while it stays put.
+  const surroundings = useRef({ imageId, inputsKey, objectsRevision })
+  const lastDraft = useRef(draft)
   useEffect(() => {
-    if (segmentOn === 'prompt' && !promptDragging) segment()
+    const before = surroundings.current
+    surroundings.current = { imageId, inputsKey, objectsRevision }
+    if (segmentOn !== 'prompt' || promptDragging) return
+    const answered = draft !== null && draft.prompts === prompts
+    const changedAround =
+      before.imageId === imageId && (before.inputsKey !== inputsKey || before.objectsRevision !== objectsRevision)
+    const cameAlong = draft !== lastDraft.current
+    if (answered && (!changedAround || cameAlong)) return
+    segment()
+    // `draft` is read, not watched: an answer arriving must not ask again.
   }, [segmentOn, prompts, inputsKey, objectsRevision, promptDragging, segment])
+  // After the effect above on every render, so it compares with the draft of the render before.
+  useEffect(() => {
+    lastDraft.current = draft
+  })
 
   return {
     segment,

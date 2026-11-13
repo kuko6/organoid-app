@@ -163,7 +163,7 @@ export function Workspace(props: {
     inputs: modelInputs,
     promptEdits: tools.promptEdits,
     promptDragging: tools.promptDragging,
-    hasPromptDraft: ready?.state?.draft?.source === 'prompt',
+    draft: ready?.state?.draft ?? null,
     segmentOn: file.settings.segmentation.segmentOn,
     onResult: tools.showPromptResult,
   })

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clipOutline } from '../../core/annotations/clip'
 import { pointInPolygon, type ImageSize } from '../../core/annotations/geometry'
 import type { Point } from '../../core/annotations/types'
-import type { Prompts } from '../../core/segmentation/prompts'
+import { NO_PROMPTS, type Prompts } from '../../core/segmentation/prompts'
 import type { Settings } from '../../core/settings/schema'
 import { pointOf, type InteractionEvent, type PointerInfo, type ViewerOverlay } from '../viewer/overlay'
 import type { AnnotationDocument, AnnotationDocumentState } from './annotationDocument'
@@ -22,7 +22,9 @@ export type AnnotationTool = 'edit' | 'prompt' | 'freehand' | 'polygon'
  * Finishing a freehand or polygon outline makes it the draft, and so does a
  * model's answer to Click-tool prompts. Starting another outline, or the
  * first prompt of a new object, commits the previous draft first, so several
- * objects can be made in a row without pressing C.
+ * objects can be made in a row without pressing C. The prompts are part of
+ * the document: keeping the draft or drawing another outline clears them, and
+ * undo takes back one click with its outline.
  *
  * With overlap "clip", every outline is kept out of the committed objects
  * when it becomes the draft, when an edit gesture ends and again on commit.
@@ -72,23 +74,23 @@ export function useAnnotationTools(args: {
     if (fitted !== draft.points) document.previewPoints(draft.id, fitted)
     return document.commitDraft(objectClass)
   }, [document, fit, objectClass])
+  const prompts = state?.prompts ?? NO_PROMPTS
   const promptInput = usePromptInput({
     active: document !== null && tool === 'prompt' && !panning,
     resetKey: imageKey,
+    document,
+    prompts,
     onStart: commit,
   })
-  const clearPrompts = promptInput.clear
   const onFinish = useCallback(
     (points: Point[], source: DrawingTool) => {
       if (!document) return
-      // Committed first, so the new outline keeps out of it too. Prompts
-      // left over belonged to that draft (or to none): they go with it.
+      // Committed first, so the new outline keeps out of it too.
       commit()
-      clearPrompts()
       const fitted = fit(points, null)
       if (fitted) setSelectedId(document.setDraft(fitted, source))
     },
-    [document, commit, clearPrompts, fit],
+    [document, commit, fit],
   )
   const drawing = useDrawing({ tool: drawingTool, panning, resetKey: imageKey, image, onFinish })
 
@@ -132,8 +134,8 @@ export function useAnnotationTools(args: {
     live: { tool: drawingTool, points: drawing.livePoints, hover: drawing.hoverPoint },
     onPolygonVertexClick: drawing.onPolygonVertexClick,
     prompts: {
-      points: promptInput.prompts.points,
-      box: promptInput.prompts.box,
+      points: prompts.points,
+      box: prompts.box,
       liveBox: promptInput.liveBox,
       hovered: promptInput.hoveredPoint,
       handlers: tool === 'prompt' && !panning ? promptInput.pointHandlers : null,
@@ -205,7 +207,7 @@ export function useAnnotationTools(args: {
     /** Selects an object from outside the image (the measurement panel's table); null clears. */
     select: setSelectedId,
     /** Auto-outline's current clicks (prompts). */
-    prompts: promptInput.prompts,
+    prompts,
     /** Points of the freehand stroke or polygon being drawn; 0 when nothing is in progress. */
     drawingPoints: drawing.livePoints.length,
     /** Counts moves, deletes and flips of existing prompt points. */
@@ -217,24 +219,19 @@ export function useAnnotationTools(args: {
       // The core kept the model's outline out of other objects' pixels;
       // this lays it exactly along their edges.
       const fitted = fit(points, null)
-      if (document && fitted) setSelectedId(document.setDraft(fitted, 'prompt', prompts))
+      if (document && fitted && document.getSnapshot().prompts === prompts) {
+        setSelectedId(document.setPromptDraft(fitted, prompts))
+      }
     },
     /** C/Enter: commits the draft; its prompts go with it. */
-    commitDraft(): boolean {
-      if (!commit()) return false
-      promptInput.clear()
-      return true
-    },
+    commitDraft: (): boolean => commit() !== null,
     /**
      * Esc: drop the outline being drawn, else the prompts (and the outline
      * they produced), else the draft, else the selection.
      */
     cancel(): boolean {
       if (drawing.cancel()) return true
-      if (promptInput.clear()) {
-        if (document?.getSnapshot().draft?.source === 'prompt') document.discardDraft()
-        return true
-      }
+      if (document?.clearPrompts()) return true
       if (document?.getSnapshot().draft) {
         document.discardDraft()
         return true
@@ -244,16 +241,14 @@ export function useAnnotationTools(args: {
       return true
     },
     /**
-     * Backspace/Delete: remove the last polygon point or (Click tool) prompt,
-     * else delete the selected object or draft. The model's draft takes its
-     * prompts with it.
+     * Backspace/Delete: remove the last polygon point or (Click tool) take
+     * back the last change to the prompts, as Undo would, else delete the
+     * selected object or draft. The model's draft takes its prompts with it.
      */
     removeLast(): boolean {
       if (drawing.removeLastPoint()) return true
-      if (tool === 'prompt' && promptInput.removeLast()) return true
+      if (tool === 'prompt' && document?.undoPrompts()) return true
       if (!document || selectedId === null) return false
-      const { draft } = document.getSnapshot()
-      if (draft?.id === selectedId && draft.source === 'prompt') promptInput.clear()
       document.deleteObject(selectedId)
       setSelectedId(null)
       return true

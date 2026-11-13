@@ -183,6 +183,15 @@ imported first) so it never tries `new Function`.
   outline (2 px forgiven at its edge), since one piece, filled holes and
   clipping can drop or swallow a click the mask agreed with; the notice
   (`renderer/annotations/promptNotice.ts`) names them.
+- The Click tool's prompts live in the image's annotation document
+  (`annotationDocument.ts`) with the objects and the draft, under one
+  undo history: each change to the clicks is a step, a model's answer is not
+  (it belongs to the click that asked), so Undo takes back one click with
+  its outline and Backspace in the Click tool is that same undo
+  (`undoPrompts`, only when the last step was a click). A model draft never
+  outlives its clicks: clearing them drops it; keeping it, deleting it or
+  drawing another outline clears them. Segment on prompt doesn't ask again
+  for a draft that came back with its clicks (undo, redo, another image).
 - The renderer keeps one `segment` request out at a time
   (`usePromptSegmentation.ts`): stale answers are dropped anyway, so what is
   asked meanwhile becomes one request for the newest prompts. Segmenting on

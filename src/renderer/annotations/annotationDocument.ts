@@ -1,8 +1,9 @@
 import type { AnnotationObject, AnnotationSource, Point } from '../../core/annotations/types'
-import type { Prompts } from '../../core/segmentation/prompts'
+import { NO_PROMPTS, hasPrompts, type Prompts } from '../../core/segmentation/prompts'
 
-// One image's annotations while it is being worked on: the committed objects
-// plus at most one draft, with undo/redo over both. A plain store
+// One image's annotations while it is being worked on: the committed objects,
+// at most one draft and the Click tool's prompts, with undo/redo over all
+// three. A plain store
 // (subscribe/getSnapshot) so React reads it with useSyncExternalStore and
 // persistence can listen without React.
 //
@@ -12,6 +13,11 @@ import type { Prompts } from '../../core/segmentation/prompts'
 //   drags) don't, so a cancelled drag never clears the redo branch.
 // - `revision` counts changes to the committed objects; persistence saves
 //   whenever it moves. Draft-only changes leave it alone.
+// - The prompts are the clicks (and box) of the object being made. Each change
+//   to them is one step, and the model's outline for them is not a step of its
+//   own: it belongs to the click that asked for it. So undo takes back one
+//   click together with its outline, and a model draft never outlives its
+//   clicks: clearing them drops it, keeping it or drawing another clears them.
 
 const MAX_HISTORY = 100
 
@@ -24,7 +30,7 @@ export type Draft = {
   createdAt: string
 }
 
-type Contents = { objects: AnnotationObject[]; draft: Draft | null }
+type Contents = { objects: AnnotationObject[]; draft: Draft | null; prompts: Prompts }
 
 export type AnnotationDocumentState = Contents & {
   revision: number
@@ -35,9 +41,29 @@ export type AnnotationDocumentState = Contents & {
 export type AnnotationDocument = {
   getSnapshot(): AnnotationDocumentState
   subscribe(listener: () => void): () => void
-  /** Makes `points` the draft, replacing any existing one. */
-  setDraft(points: Point[], source: AnnotationSource, prompts?: Prompts): string
+  /** Makes a drawn outline the draft, replacing any existing one; prompts left over go. */
+  setDraft(points: Point[], source: AnnotationSource): string
+  /**
+   * Shows a model's outline for `prompts` as the draft. Not recorded: undo
+   * goes back to before the click that asked for it. A model draft being
+   * replaced keeps its id, so it stays selected.
+   */
+  setPromptDraft(points: Point[], prompts: Prompts): string
   discardDraft(): void
+  /** One step: a click added, removed or flipped, or the box drawn. */
+  setPrompts(prompts: Prompts): void
+  /** A point's position while it is dragged; not recorded. */
+  previewPrompts(prompts: Prompts): void
+  /** Ends a drag: records one step that undoes back to `before`. */
+  commitPrompts(before: Prompts): void
+  /** Drops the prompts and the model draft made from them, as one step; false when there were none. */
+  clearPrompts(): boolean
+  /**
+   * Undoes the last step if it was a change to the prompts that are there
+   * (Backspace in the Click tool takes back a click); false when there are
+   * none or the last step was something else.
+   */
+  undoPrompts(): boolean
   /** Turns the draft into an object of `className`; returns it, or null without a draft. */
   commitDraft(className: string): AnnotationObject | null
   deleteObject(id: string): void
@@ -61,7 +87,7 @@ export function createAnnotationDocument(
   const now = options.now ?? (() => new Date().toISOString())
   const newId = options.newId ?? (() => globalThis.crypto.randomUUID())
 
-  let contents: Contents = { objects, draft: null }
+  let contents: Contents = { objects, draft: null, prompts: NO_PROMPTS }
   let history: Contents[] = []
   let future: Contents[] = []
   let revision = 0
@@ -97,6 +123,12 @@ export function createAnnotationDocument(
     }
   }
 
+  /** `prompts` in place; without any, the model draft made from them goes too. */
+  function withPrompts(prompts: Prompts): Contents {
+    if (hasPrompts(prompts)) return { ...contents, prompts }
+    return { ...contents, prompts: NO_PROMPTS, draft: contents.draft?.source === 'prompt' ? null : contents.draft }
+  }
+
   function pointsOf(id: string): Point[] | null {
     if (contents.draft?.id === id) return contents.draft.points
     return contents.objects.find((object) => object.id === id)?.points ?? null
@@ -118,6 +150,13 @@ export function createAnnotationDocument(
     return result
   }
 
+  function undo() {
+    const moved = step(history, future)
+    if (!moved) return
+    ;[history, future] = moved
+    publish()
+  }
+
   return {
     getSnapshot: () => snapshot,
     subscribe(listener) {
@@ -125,10 +164,51 @@ export function createAnnotationDocument(
       return () => listeners.delete(listener)
     },
 
-    setDraft(points, source, prompts) {
-      const draft: Draft = { id: newId(), points, source, ...(prompts ? { prompts } : {}), createdAt: now() }
-      record({ ...contents, draft })
+    setDraft(points, source) {
+      const draft: Draft = { id: newId(), points, source, createdAt: now() }
+      record({ ...contents, draft, prompts: NO_PROMPTS })
       return draft.id
+    },
+
+    setPromptDraft(points, prompts) {
+      const replaced = contents.draft?.source === 'prompt' ? contents.draft : null
+      const draft: Draft = {
+        id: replaced?.id ?? newId(),
+        points,
+        source: 'prompt',
+        prompts,
+        createdAt: replaced?.createdAt ?? now(),
+      }
+      contents = { ...contents, draft }
+      publish()
+      return draft.id
+    },
+
+    setPrompts(prompts) {
+      record(withPrompts(prompts))
+    },
+
+    previewPrompts(prompts) {
+      contents = { ...contents, prompts }
+      publish()
+    },
+
+    commitPrompts(before) {
+      if (before !== contents.prompts) record(contents, { ...contents, prompts: before })
+    },
+
+    clearPrompts() {
+      if (!hasPrompts(contents.prompts)) return false
+      record(withPrompts(NO_PROMPTS))
+      return true
+    },
+
+    undoPrompts() {
+      const target = history[history.length - 1]
+      if (!target || !hasPrompts(contents.prompts)) return false
+      if (target.objects !== contents.objects || target.prompts === contents.prompts) return false
+      undo()
+      return true
     },
 
     discardDraft() {
@@ -151,13 +231,14 @@ export function createAnnotationDocument(
         createdAt: draft.createdAt,
         updatedAt: timestamp,
       }
-      record({ objects: [...contents.objects, object], draft: null })
+      record({ objects: [...contents.objects, object], draft: null, prompts: NO_PROMPTS })
       return object
     },
 
     deleteObject(id) {
       if (contents.draft?.id === id) {
-        record({ ...contents, draft: null })
+        // A model draft takes its prompts with it.
+        record({ ...contents, draft: null, prompts: contents.draft.source === 'prompt' ? NO_PROMPTS : contents.prompts })
       } else if (contents.objects.some((object) => object.id === id)) {
         record({ ...contents, objects: contents.objects.filter((object) => object.id !== id) })
       }
@@ -182,12 +263,7 @@ export function createAnnotationDocument(
 
     restorePoints,
 
-    undo() {
-      const moved = step(history, future)
-      if (!moved) return
-      ;[history, future] = moved
-      publish()
-    },
+    undo,
 
     redo() {
       const moved = step(future, history)

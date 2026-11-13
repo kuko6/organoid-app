@@ -20,6 +20,7 @@ import { stageHint, type DockSituation, type HintPart } from './dockState'
 import { StageHint } from './StageHint'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
+import { saveProblem } from './saveProblem'
 import { MeasurementsPanel } from '../measurement/MeasurementsPanel'
 import { ThresholdPanel } from '../measurement/ThresholdPanel'
 import { useObjectLabelLayer } from '../annotations/useObjectLabelLayer'
@@ -46,7 +47,7 @@ export function Workspace(props: {
   onReconfigure: (patch: ReconfigurePatch) => void
 }) {
   const { projectDir, dataRoot, grouping } = props.project
-  const { file, update, saveError } = useProjectFile(projectDir, props.project.file)
+  const { file, update, unsaved: unsavedParts } = useProjectFile(projectDir, props.project.file)
   const viewer = useRef<ImageViewerHandle>(null)
   const imageFilter = useRef<HTMLInputElement>(null)
 
@@ -113,7 +114,7 @@ export function Workspace(props: {
   // --- annotations ----------------------------------------------------------
 
   const projectExport = useProjectExport(projectDir, dataRoot)
-  const { sessions, counts, saveError: annotationSaveError } = useAnnotationSessions(
+  const { sessions, counts, unsaved: unsavedOutlines } = useAnnotationSessions(
     projectDir,
     images,
     props.project.annotationCounts,
@@ -243,8 +244,6 @@ export function Workspace(props: {
   })
   useKeyboardCommands(settingsOpen ? [] : commands)
 
-  const problem = saveError ?? annotationSaveError
-
   return (
     <main className="workspace">
       <Topbar
@@ -253,7 +252,7 @@ export function Workspace(props: {
         fields={selected?.fields ?? null}
         onProjects={props.onClose}
         onStep={step}
-        saveProblem={problem}
+        saveProblem={saveProblem(images, unsavedOutlines, unsavedParts)}
         panels={measurements.toggles}
         scopeDescription={measurements.scopeDescription}
         onSettings={() => setSettingsOpen(true)}

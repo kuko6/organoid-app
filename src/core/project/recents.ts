@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import { writeFileAtomic } from '../io/writeFileAtomic'
+import { SerialTasks } from '../util/serialTasks'
 
 /** Projects kept outside the library; library projects are never dropped from the list. */
 const MAX_RECENTS = 20
@@ -74,7 +75,7 @@ export function projectProgress(
 
 export class RecentProjects {
   // Changes run one at a time: each reads the list and writes it whole.
-  private changes: Promise<unknown> = Promise.resolve()
+  private readonly changes = new SerialTasks()
 
   /** `uncapped`: projects (the library's) that stay listed however many others are opened. */
   constructor(
@@ -115,12 +116,10 @@ export class RecentProjects {
 
   /** Reads, changes (null: nothing to write) and saves the list, after any change before it. */
   private change(edit: (items: RecentProject[]) => RecentProject[] | null): Promise<void> {
-    const next = this.changes.catch(() => {}).then(async () => {
+    return this.changes.run(this.file, async () => {
       const edited = edit(await this.list())
       if (edited) await this.save(edited)
     })
-    this.changes = next
-    return next
   }
 
   private async save(items: RecentProject[]): Promise<void> {

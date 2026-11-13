@@ -20,7 +20,7 @@ export function Topbar(props: {
   fields: Record<string, string> | null
   onProjects: () => void
   onStep: (by: number) => void
-  /** Why the last save failed; null while saving works. */
+  /** What isn't saved and why (saveProblem.ts); null while everything is. */
   saveProblem: string | null
   panels: Record<StagePanel, PanelToggle>
   /** The open image's threshold scope in words ("patient 5"). */
@@ -50,7 +50,11 @@ export function Topbar(props: {
       <span className="spacer" />
       <ExportStatus {...props.export} />
       {props.saveProblem && (
-        <span className="topbar-status error" role="alert">
+        <span
+          className="topbar-status error"
+          role="alert"
+          title="The app keeps trying to save this. If you quit while this shows, these changes are lost."
+        >
           <IconAlertTriangle aria-hidden="true" size={14} stroke={1.8} />
           Not saved: {props.saveProblem}
         </span>

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { issueLines } from '../util/zodIssues'
 
 // Workflow settings: everything specific to one lab protocol lives here, never
 // in code. A template is a saved Settings object; a project copies one at
@@ -246,9 +247,7 @@ export const SettingsSchema = z.preprocess(migrateSettings, CurrentSettingsSchem
 /** Why settings don't validate, one line per issue ("measurement › metrics: …"); empty when they do. */
 export function settingsProblems(settings: unknown): string[] {
   const validation = SettingsSchema.safeParse(settings)
-  return validation.success
-    ? []
-    : validation.error.issues.map((issue) => `${issue.path.join(' › ') || 'settings'}: ${issue.message}`)
+  return validation.success ? [] : issueLines(validation.error, 'settings')
 }
 
 /** Validate untrusted JSON (a project file or a shared template). */

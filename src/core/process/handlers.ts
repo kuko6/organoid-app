@@ -1,8 +1,6 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { z } from 'zod'
 import { roundPoint } from '../annotations/geojson'
-import { AnnotationObjectSchema, PointSchema } from '../annotations/types'
 import { scanFolder } from '../grouping/scanFolder'
 import { imageSource } from '../images/imageSource'
 import { loadImage } from '../images/loadImage'
@@ -15,15 +13,11 @@ import { describeProject, type ProjectLibrary } from '../project/projectLibrary'
 import type { ProjectStore } from '../project/projectStore'
 import { listProjects, projectProgress, projectsOfData, type RecentProjects } from '../project/recents'
 import type { CoreMethods } from '../protocol'
-import { PromptsSchema } from '../segmentation/prompts'
 import type { SegmentationImage, Segmenter } from '../segmentation/segmenter'
 import { loadSettings } from '../settings/schema'
 import { writeTemplateFile, type TemplateLibrary } from '../settings/templateLibrary'
 import { PromiseCache } from '../util/promiseCache'
 import type { FolderAccess } from './folderAccess'
-
-const SegmentationInputsSchema = z.record(z.string(), z.string())
-const OutlinesSchema = z.array(z.array(PointSchema))
 
 /** Decoded images kept in the core for segmentation (and repeated loads): ~30 MB each. */
 const IMAGE_CACHE_SIZE = 2
@@ -133,41 +127,32 @@ export function createHandlers(deps: {
       return decodedImage(projectDir, imageId)
     },
     async prepareSegmentation({ projectDir, imageId, inputs }) {
-      const { model, request } = await segmentationImage(projectDir, imageId, SegmentationInputsSchema.parse(inputs))
+      const { model, request } = await segmentationImage(projectDir, imageId, inputs)
       await segmenter.prepare(model, request)
       return null
     },
     async segment({ projectDir, imageId, inputs, prompts, objects }) {
-      const { model, smoothing, overlap, request } = await segmentationImage(
-        projectDir,
-        imageId,
-        SegmentationInputsSchema.parse(inputs),
-      )
+      const { model, smoothing, overlap, request } = await segmentationImage(projectDir, imageId, inputs)
       // Only "clip" shapes the outline; "allow" keeps the model's outline.
-      const avoid = overlap === 'clip' ? OutlinesSchema.parse(objects) : []
-      return segmenter.segment(model, request, PromptsSchema.parse(prompts), { smoothing, avoid })
+      const avoid = overlap === 'clip' ? objects : []
+      return segmenter.segment(model, request, prompts, { smoothing, avoid })
     },
     async loadAnnotations({ projectDir, imageId }) {
       return projects.readAnnotations(projectDir, imageId)
     },
     async saveAnnotations({ projectDir, imageId, objects }) {
-      // Objects come from the renderer: validate before they reach disk.
-      await projects.writeAnnotations(projectDir, imageId, z.array(AnnotationObjectSchema).parse(objects))
+      await projects.writeAnnotations(projectDir, imageId, objects)
       measurements.scheduleRefresh(projectDir, imageId)
       return null
     },
     async measureObjects({ projectDir, imageId, objects }) {
       // Rounded as the annotation file stores them, so this is exactly what
       // the export measures (and the working file is reused after the save).
-      const stored = z
-        .array(AnnotationObjectSchema)
-        .parse(objects)
-        .map((object) => ({ ...object, points: object.points.map(roundPoint) }))
+      const stored = objects.map((object) => ({ ...object, points: object.points.map(roundPoint) }))
       return measurements.measure(projectDir, imageId, stored)
     },
     async exportProject({ projectDir, parent, imageIds }) {
-      const ids = imageIds === null ? null : z.array(z.string()).parse(imageIds)
-      return exportProject({ projects, measurements }, projectDir, await access.resolve(parent), ids)
+      return exportProject({ projects, measurements }, projectDir, await access.resolve(parent), imageIds)
     },
     async listProjects() {
       return { home: homedir(), projects: await listed() }
@@ -194,7 +179,7 @@ export function createHandlers(deps: {
       return templates.import(await access.resolve(file))
     },
     async removeTemplate({ name }) {
-      await templates.remove(z.string().parse(name))
+      await templates.remove(name)
       return null
     },
     async exportTemplate({ settings, file }) {

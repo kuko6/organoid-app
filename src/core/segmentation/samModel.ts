@@ -7,7 +7,15 @@ import { maskToOutline } from './maskOutline'
 import { loadModelPackage, type ModelManifest } from './modelPackage'
 import type { Prompts } from './prompts'
 import { prepareSamInput } from './samPreprocess'
-import { binaryMask, candidateOrder, chooseMask, decoderPoints, validatePrompts } from './samPrompts'
+import {
+  binaryMask,
+  candidateOrder,
+  chooseMask,
+  decoderPoints,
+  unmetPoints,
+  validatePrompts,
+  type UnmetPoints,
+} from './samPrompts'
 
 // onnxruntime-node is a native addon. Vite leaves it external (vite.config.ts)
 // and this ESM bundle loads it through require, which resolves its CommonJS
@@ -18,6 +26,15 @@ let ort: Ort | null = null
 const loadOrt = (): Ort => (ort ??= require('onnxruntime-node') as Ort)
 
 type Size = { width: number; height: number }
+
+/** Side of the decoder's low-resolution masks, which it also takes back as `mask_input`. */
+const LOW_RES_SIDE = 256
+/**
+ * Extra decoder runs when the chosen mask ignores a click. SAM is trained to
+ * correct a mask it is handed back with the same points; on recorded clicks
+ * one such pass honoured nearly every click the first answer ignored.
+ */
+const REFINEMENT_PASSES = 2
 
 /** An image as the model encoded it: what every prompt on that image reuses. */
 export type Embedding = { features: Tensor; original: Size; input: Size }
@@ -32,9 +49,12 @@ export type SegmentOptions = {
 export type SegmentResult = {
   points: Point[]
   score: number
-  /** Points the outline doesn't honour (0 when it agrees with every one). */
-  ignoredPoints: number
+  /** Clicks the outline doesn't honour (none when it agrees with every one). */
+  unmetPoints: UnmetPoints
 }
+
+type DecoderPoints = ReturnType<typeof decoderPoints>
+type Decoded = { masks: Float32Array; scores: Float32Array; lowRes: Float32Array | null }
 
 /** One loaded SAM-family package: an image encoder and a prompt decoder. */
 export class SamModel {
@@ -88,33 +108,60 @@ export class SamModel {
     if (options.avoid.some((ring) => seeds.some((seed) => pointInPolygon(seed, ring)))) {
       throw new Error('A + point is inside an existing object. Move it, or delete that object first.')
     }
-    const { Tensor } = loadOrt()
     const { width, height } = embedding.original
     const points = decoderPoints(prompts, embedding.original, embedding.input)
-    const outputs = await this.decoder.run({
-      image_embeddings: embedding.features,
-      point_coords: new Tensor('float32', points.coords, [1, points.count, 2]),
-      point_labels: new Tensor('float32', points.labels, [1, points.count]),
-      mask_input: new Tensor('float32', new Float32Array(256 * 256), [1, 1, 256, 256]),
-      has_mask_input: new Tensor('float32', new Float32Array(1), [1]),
-      orig_im_size: new Tensor('float32', Float32Array.from([height, width]), [2]),
-    })
-    const masks = outputs.masks.data as Float32Array
-    const scores = outputs.iou_predictions.data as Float32Array
     const { maskThreshold, multimaskTokens, singleMaskToken } = this.manifest.output
-    const candidates = candidateOrder(points.count, scores, { multimask: multimaskTokens, single: singleMaskToken })
-    const { token, disagreements } = chooseMask(masks, candidates, {
-      threshold: maskThreshold,
-      width,
-      height,
-      points: prompts.points,
-    })
+    const choose = ({ masks, scores }: Decoded) =>
+      chooseMask(
+        masks,
+        candidateOrder(points.count, scores, { multimask: multimaskTokens, single: singleMaskToken }),
+        { threshold: maskThreshold, width, height, points: prompts.points },
+      )
+
+    let decoded = await this.decode(embedding, points, null)
+    let chosen = choose(decoded)
+    for (let pass = 0; pass < REFINEMENT_PASSES && chosen.disagreements > 0 && decoded.lowRes; pass++) {
+      const plane = LOW_RES_SIDE * LOW_RES_SIDE
+      const refined = await this.decode(embedding, points, decoded.lowRes.slice(chosen.token * plane, (chosen.token + 1) * plane))
+      const rechosen = choose(refined)
+      if (rechosen.disagreements >= chosen.disagreements) break
+      decoded = refined
+      chosen = rechosen
+    }
+    const { masks, scores } = decoded
+    const { token } = chosen
 
     const outline = maskToOutline(binaryMask(masks, token, maskThreshold, width, height), seeds, {
       smoothing: options.smoothing,
       avoid: options.avoid,
     })
     if (!outline) throw new Error('The model found nothing there.')
-    return { points: outline, score: scores[token], ignoredPoints: disagreements }
+    return { points: outline, score: scores[token], unmetPoints: unmetPoints(prompts.points, outline) }
+  }
+
+  /** One decoder run; `maskInput` is a low-resolution mask from an earlier run to correct, or null. */
+  private async decode(embedding: Embedding, points: DecoderPoints, maskInput: Float32Array | null): Promise<Decoded> {
+    const { Tensor } = loadOrt()
+    const { width, height } = embedding.original
+    const outputs = await this.decoder.run({
+      image_embeddings: embedding.features,
+      point_coords: new Tensor('float32', points.coords, [1, points.count, 2]),
+      point_labels: new Tensor('float32', points.labels, [1, points.count]),
+      mask_input: new Tensor('float32', maskInput ?? new Float32Array(LOW_RES_SIDE * LOW_RES_SIDE), [
+        1,
+        1,
+        LOW_RES_SIDE,
+        LOW_RES_SIDE,
+      ]),
+      has_mask_input: new Tensor('float32', Float32Array.from([maskInput ? 1 : 0]), [1]),
+      orig_im_size: new Tensor('float32', Float32Array.from([height, width]), [2]),
+    })
+    // Packages exported before the refinement pass was used may lack this output.
+    const lowRes = outputs.low_res_masks?.data
+    return {
+      masks: outputs.masks.data as Float32Array,
+      scores: outputs.iou_predictions.data as Float32Array,
+      lowRes: lowRes instanceof Float32Array ? lowRes : null,
+    }
   }
 }

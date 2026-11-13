@@ -176,6 +176,10 @@ export function usePromptInput(args: {
     change({ ...latest.current, box: [start[0], start[1], end[0], end[1]] })
   }
 
+  // Backspace can remove the point under the pointer, and deck.gl sends no
+  // leave event for a point (or a whole layer) that is gone.
+  const hoveredPoint = active && hovered !== null && hovered < prompts.points.length ? hovered : null
+
   return {
     prompts,
     /** The box being dragged, before it becomes a prompt. */
@@ -183,8 +187,8 @@ export function usePromptInput(args: {
     /** Shift is held with the tool active: left-drag draws a box instead of panning. */
     boxMode: active && shiftHeld,
     /** The prompt point under the pointer or being dragged ("hover"/"drag"), for cursors and panning. */
-    pointState: dragging ? ('drag' as const) : active && hovered !== null ? ('hover' as const) : null,
-    hoveredPoint: active ? hovered : null,
+    pointState: dragging ? ('drag' as const) : hoveredPoint !== null ? ('hover' as const) : null,
+    hoveredPoint,
     /** Counts edits to existing points (moves, deletes, flips). */
     edits,
     handlers: { onClick, onContextMenu, onDragStart, onDrag, onDragEnd },

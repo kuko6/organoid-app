@@ -3,7 +3,7 @@ import { pointInPolygon, polygonArea } from '../annotations/geometry'
 import { rasterise as rasteriseRings } from '../annotations/raster'
 import type { Point } from '../annotations/types'
 import { fillHoles, maskToOutline, selectComponent, traceIsolines, type BinaryMask } from './maskOutline'
-import { candidateOrder, chooseMask, decoderPoints, roundHalfEven, validatePrompts } from './samPrompts'
+import { candidateOrder, chooseMask, decoderPoints, roundHalfEven, unmetPoints, validatePrompts } from './samPrompts'
 
 function mask(rows: string[]): BinaryMask {
   const height = rows.length
@@ -73,6 +73,24 @@ describe('SAM prompts', () => {
     // tie goes to the earlier one in SAM's order.
     const contradiction = [inside, { x: 1.5, y: 0.5, positive: true }, { x: 1.5, y: 0.5, positive: false }]
     expect(chooseMask(masks, [0, 1, 2, 3], { ...options, points: contradiction })).toEqual({ token: 1, disagreements: 1 })
+  })
+
+  it('counts the clicks an outline leaves out or swallows, forgiving ones on its edge', () => {
+    const outline: Point[] = [
+      [10, 10],
+      [30, 10],
+      [30, 30],
+      [10, 30],
+    ]
+    const click = (x: number, y: number, positive: boolean) => ({ x, y, positive })
+    expect(unmetPoints([click(20, 20, true), click(40, 20, false)], outline)).toEqual({ positive: 0, negative: 0 })
+    expect(unmetPoints([click(40, 20, true), click(50, 50, true), click(20, 20, false)], outline)).toEqual({
+      positive: 2,
+      negative: 1,
+    })
+    // Within two pixels of the edge the outline's own rounding decides the side.
+    expect(unmetPoints([click(31.5, 20, true), click(28.5, 20, false)], outline)).toEqual({ positive: 0, negative: 0 })
+    expect(unmetPoints([click(33, 20, true), click(27, 20, false)], outline)).toEqual({ positive: 1, negative: 1 })
   })
 
   it('rejects points off the image and empty prompts', () => {
@@ -156,6 +174,32 @@ describe('mask outlines', () => {
     const outline = maskToOutline({ data, width, height }, [[20.5, 4.5]], { smoothing: 2 })!
     expect(outline).not.toBeNull()
     expect(Math.abs(polygonArea(outline) - 80) / 80).toBeLessThan(0.01)
+  })
+
+  it('keeps the click inside the outline when smoothing splits the piece', () => {
+    // Two discs joined by a bridge four pixels wide, which a sigma-4 blur
+    // pinches off. The larger disc alone is most of the piece.
+    const width = 220
+    const height = 160
+    const data = new Uint8Array(width * height)
+    const disc = (cx: number, cy: number, radius: number) => {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= radius ** 2) data[y * width + x] = 1
+      }
+    }
+    disc(60, 80, 30)
+    disc(150, 80, 20)
+    for (let y = 78; y < 82; y++) for (let x = 60; x < 150; x++) data[y * width + x] = 1
+    const large: Point = [60, 80]
+    const small: Point = [150, 80]
+    const fromLarge = maskToOutline({ data, width, height }, [large], { smoothing: 4 })!
+    expect(pointInPolygon(large, fromLarge)).toBe(true)
+    expect(pointInPolygon(small, fromLarge)).toBe(false)
+    // The small disc alone is under half the piece, so the click on it keeps
+    // the whole piece, exactly.
+    const fromSmall = maskToOutline({ data, width, height }, [small], { smoothing: 4 })!
+    expect(pointInPolygon(small, fromSmall)).toBe(true)
+    expect(pointInPolygon(large, fromSmall)).toBe(true)
   })
 
   it('smooths a ragged mask into a cleaner outline of the same object', () => {

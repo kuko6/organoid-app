@@ -174,11 +174,25 @@ imported first) so it never tries `new Function`.
   picker switches them. Requests carry the mapping (not read from the saved
   file), and workspace settings patches may not change grouping or channels
   (only `reconfigureProject` does, see the settings dialog below).
+- Prompts follow SAM (`samPrompts.ts`, `samModel.ts`): one click picks the
+  best-scored of the three multimask candidates, more prompts use the
+  single-mask token, and the first candidate agreeing with every click wins.
+  When none does, the chosen mask's low-resolution logits go back in as
+  `mask_input` with the same points (up to two passes, kept only while fewer
+  clicks are ignored). The answer's `unmetPoints` are counted on the finished
+  outline (2 px forgiven at its edge), since one piece, filled holes and
+  clipping can drop or swallow a click the mask agreed with; the notice
+  (`renderer/annotations/promptNotice.ts`) names them.
+- The renderer keeps one `segment` request out at a time
+  (`usePromptSegmentation.ts`): stale answers are dropped anyway, so what is
+  asked meanwhile becomes one request for the newest prompts. Segmenting on
+  prompt waits until a dragged point is dropped.
 - Mask → outline (`maskOutline.ts`): the piece under the first + point,
   holes filled, Gaussian-smoothed by `settings.segmentation.smoothing` (px;
   0 = exact mask), traced at 0.5, simplified to ≤160 vertices by raising the
   tolerance (never by thinning, which chops outlines), then offset (≤1 px,
-  vertices clamped to the image) to enclose the piece's pixel count. A piece the smoothing would erase
+  vertices clamped to the image) to enclose the piece's pixel count. Where smoothing splits
+  a piece, the loop around that + point is the one kept. A piece the smoothing would erase
   (under half its area left) keeps its exact outline.
 - Overlap `clip`: one rule for every outline, a polygon difference against
   the committed objects (`annotations/clip.ts`, `polyclip-ts`); the outline

@@ -62,9 +62,14 @@ export function useShapeEditing(args: {
   // Losing the selection or the tool mid-drag cancels rather than commits.
   useEffect(() => {
     if (gesture.current && (!enabled || gesture.current.shapeId !== selected?.id)) finishGesture(false)
-    if (!enabled) setHover(null)
     setInsertion((current) => (current && current.shapeId === selected?.id ? current : null))
   }, [enabled, selected?.id, finishGesture])
+
+  // The handles go with their outline (deleted, undone, deselected, another
+  // tool), and deck.gl sends no leave event for a layer that is gone: without
+  // this the move cursor stays, and with it the block on panning. The next
+  // pointer move sets the hover again if a handle is still under it.
+  useEffect(() => setHover(null), [enabled, selected?.id])
 
   useEffect(() => {
     const cancel = () => finishGesture(false)

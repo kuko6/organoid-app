@@ -1,3 +1,5 @@
+import { distance, nearestEdge, pointInPolygon } from '../annotations/geometry'
+import type { Point } from '../annotations/types'
 import type { PromptPoint, Prompts } from './prompts'
 
 // SAM's prompt handling, as SamPredictor and if-analysis' sam_prompt_worker
@@ -86,6 +88,34 @@ export function chooseMask(
     if (disagreements === 0) break
   }
   return best
+}
+
+/**
+ * A click this close to the outline (px) counts as honoured either way: the
+ * outline is the mask's edge simplified (1 px) and moved to its area (≤1 px),
+ * and masks often end right at a − click.
+ */
+const CLICK_TOLERANCE = 2
+
+/** Clicks an outline doesn't honour: + points left outside it, − points inside it. */
+export type UnmetPoints = { positive: number; negative: number }
+
+/**
+ * Counted on the finished outline, not the model's mask, so it says what the
+ * person sees: the outline keeps one piece of the mask, has no holes and
+ * stays out of other objects, each of which can drop or swallow a click the
+ * mask itself agreed with.
+ */
+export function unmetPoints(points: readonly PromptPoint[], outline: readonly Point[]): UnmetPoints {
+  const unmet: UnmetPoints = { positive: 0, negative: 0 }
+  for (const { x, y, positive } of points) {
+    const point: Point = [x, y]
+    if (pointInPolygon(point, outline) === positive) continue
+    const edge = nearestEdge(point, outline)
+    if (edge && distance(point, edge.projected) <= CLICK_TOLERANCE) continue
+    unmet[positive ? 'positive' : 'negative'] += 1
+  }
+  return unmet
 }
 
 /** The chosen token's plane as a binary mask. */

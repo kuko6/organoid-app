@@ -3,6 +3,7 @@ import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { SegmentationInputs } from '../../core/protocol'
 import { hasPrompts, type Prompts } from '../../core/segmentation/prompts'
 import { callCore, errorText } from '../lib/coreClient'
+import { unmetClicksNotice } from './promptNotice'
 
 /**
  * Asks the core's model for an outline from the Click tool's prompts: on `S`
@@ -12,7 +13,9 @@ import { callCore, errorText } from '../lib/coreClient'
  *
  * An answer is shown only if the prompts and input channels are still the
  * ones it was asked for: Esc, another click or a channel switch while it
- * runs makes it stale.
+ * runs makes it stale. So only one request runs at a time: whatever is asked
+ * meanwhile becomes a single request for the newest prompts once it returns,
+ * instead of a queue of answers nobody will see.
  */
 export function usePromptSegmentation(args: {
   projectDir: string
@@ -35,10 +38,15 @@ export function usePromptSegmentation(args: {
    */
   promptEdits: number
   hasPromptDraft: boolean
+  /**
+   * A point is being dragged. Segmenting on prompt waits for the drop: every
+   * pointer move is a new prompt, and the model can't keep up with them.
+   */
+  promptDragging: boolean
   onResult: (points: Point[], prompts: Prompts) => void
 }) {
-  const { projectDir, imageId, nextImageId, active, prompts, segmentOn, objectsRevision } = args
-  const [running, setRunning] = useState(0)
+  const { projectDir, imageId, nextImageId, active, prompts, segmentOn, objectsRevision, promptDragging } = args
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** Set when the outline couldn't honour every point (the closest one is shown). */
   const [notice, setNotice] = useState<string | null>(null)
@@ -66,32 +74,52 @@ export function usePromptSegmentation(args: {
     if (nextImageId) void callCore('prepareSegmentation', { projectDir, imageId: nextImageId, inputs }).catch(() => {})
   }, [active, imageId, nextImageId, projectDir, inputsKey])
 
+  /** A request is with the core, and another was asked for meanwhile. */
+  const request = useRef({ running: false, again: false })
+  const latestSegment = useRef<() => boolean>(() => false)
+  useEffect(
+    () => () => {
+      // Unmounted: the request still out must not start another.
+      latestSegment.current = () => false
+    },
+    [],
+  )
+
   const segment = useCallback((): boolean => {
     const asked = latestPrompts.current
     const askedInputs = latestInputs.current
     if (!imageId || !hasPrompts(asked)) return false
+    if (request.current.running) {
+      request.current.again = true
+      return true
+    }
     const current = () => latestPrompts.current === asked && latestInputs.current === askedInputs
-    setRunning((count) => count + 1)
+    request.current = { running: true, again: false }
+    setBusy(true)
     const objects = latestObjects.current.map((object) => object.points)
     callCore('segment', { projectDir, imageId, inputs: JSON.parse(askedInputs), prompts: asked, objects })
       .then(
         (result) => {
           if (!current()) return
           onResult.current(result.points, asked)
-          const ignored = result.ignoredPoints
-          setNotice(
-            ignored > 0
-              ? `The closest outline misses ${ignored} of your clicks: move or remove ${ignored === 1 ? 'it' : 'them'} and press S again.`
-              : null,
-          )
+          setNotice(unmetClicksNotice(result.unmetPoints))
         },
         (cause: unknown) => {
           if (current()) setError(errorText(cause))
         },
       )
-      .finally(() => setRunning((count) => count - 1))
+      .finally(() => {
+        const { again } = request.current
+        request.current = { running: false, again: false }
+        setBusy(false)
+        // The newest prompts, image and objects, whatever was asked in between.
+        if (again) latestSegment.current()
+      })
     return true
   }, [imageId, projectDir])
+  useEffect(() => {
+    latestSegment.current = segment
+  }, [segment])
 
   const hasPromptDraft = useRef(args.hasPromptDraft)
   hasPromptDraft.current = args.hasPromptDraft
@@ -105,12 +133,12 @@ export function usePromptSegmentation(args: {
   // whichever tool. Not on just returning to the Click tool: nothing the
   // answer depends on changed, and it would undo hand edits to the draft.
   useEffect(() => {
-    if (segmentOn === 'prompt') segment()
-  }, [segmentOn, prompts, inputsKey, objectsRevision, segment])
+    if (segmentOn === 'prompt' && !promptDragging) segment()
+  }, [segmentOn, prompts, inputsKey, objectsRevision, promptDragging, segment])
 
   return {
     segment,
-    busy: running > 0,
+    busy,
     error,
     notice,
     canSegment: imageId !== null && hasPrompts(prompts),

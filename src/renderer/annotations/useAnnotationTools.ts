@@ -210,6 +210,8 @@ export function useAnnotationTools(args: {
     drawingPoints: drawing.livePoints.length,
     /** Counts moves, deletes and flips of existing prompt points. */
     promptEdits: promptInput.edits,
+    /** A prompt point is being dragged (its position changes with every pointer move). */
+    promptDragging: promptInput.pointState === 'drag',
     /** Shows a model's outline for the current prompts as the draft (replacing the previous answer). */
     showPromptResult(points: Point[], prompts: Prompts) {
       // The core kept the model's outline out of other objects' pixels;

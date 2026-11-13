@@ -3,6 +3,7 @@ import { AnnotationObjectSchema, PointSchema, type AnnotationObject, type Point 
 import type { LoadedImage } from './images/types'
 import type { ImageMeasurement } from './measurement/measure'
 import { PromptsSchema } from './segmentation/prompts'
+import type { UnmetPoints } from './segmentation/samPrompts'
 import type { ProjectFile } from './project/projectFile'
 import type { ProjectExport } from './project/projectExport'
 import type { OpenedProject } from './project/projectStore'
@@ -119,8 +120,8 @@ type CoreResults = {
   segment: {
     points: Point[]
     score: number
-    /** Prompts the outline doesn't honour (the closest outline is returned). */
-    ignoredPoints: number
+    /** Clicks the outline doesn't honour (the closest outline is returned). */
+    unmetPoints: UnmetPoints
   }
   loadAnnotations: AnnotationObject[]
   saveAnnotations: null

@@ -1,5 +1,5 @@
 import { clipOutline } from '../annotations/clip'
-import { offsetToArea, polygonArea, simplifyOutline } from '../annotations/geometry'
+import { offsetToArea, pointInPolygon, polygonArea, simplifyOutline } from '../annotations/geometry'
 import { rasterise } from '../annotations/raster'
 import type { Point } from '../annotations/types'
 
@@ -58,7 +58,7 @@ export function maskToOutline(
   if (!piece) return null
   fillHoles(piece)
   const pixels = piece.data.reduce((sum, value) => sum + value, 0)
-  const smoothed = radius > 0 ? largestRing(traceIsolines({ ...piece, data: gaussianBlur(piece, options.smoothing) })) : null
+  const smoothed = radius > 0 ? clickedRing(traceIsolines({ ...piece, data: gaussianBlur(piece, options.smoothing) }), piece.seed) : null
   const outer =
     smoothed && polygonArea(smoothed) >= MIN_SMOOTHED_SHARE * pixels
       ? smoothed
@@ -80,7 +80,6 @@ function withoutTaken(mask: BinaryMask, taken: Uint8Array): BinaryMask {
   return { ...mask, data }
 }
 
-/** Blurring can pinch a thin bridge into two loops: keep the largest. */
 function largestRing(rings: Point[][]): Point[] | null {
   return rings.reduce<Point[] | null>(
     (best, ring) => (best === null || polygonArea(ring) > polygonArea(best) ? ring : best),
@@ -89,10 +88,21 @@ function largestRing(rings: Point[][]): Point[] | null {
 }
 
 /**
- * A crop around one piece with an empty border `margin` pixels wide; crop
- * pixel (0, 0) is image pixel (x0, y0).
+ * Blurring can pinch a thin bridge into two loops. The one to keep is the
+ * loop around the click that chose the piece, not simply the largest, which
+ * would leave the click outside its own outline. Null when the blur erased
+ * what was under the click; without a click, the largest loop.
  */
-type Crop = BinaryMask & { x0: number; y0: number }
+function clickedRing(rings: Point[][], seed: Point | null): Point[] | null {
+  return largestRing(seed ? rings.filter((ring) => pointInPolygon(seed, ring)) : rings)
+}
+
+/**
+ * A crop around one piece with an empty border `margin` pixels wide; crop
+ * pixel (0, 0) is image pixel (x0, y0). `seed` is the seed that chose the
+ * piece, null for the largest piece.
+ */
+type Crop = BinaryMask & { x0: number; y0: number; seed: Point | null }
 
 /** The 4-connected piece under a seed, or the largest piece, cropped to its bounds plus `margin`. */
 export function selectComponent(mask: BinaryMask, seeds: readonly Point[], margin = 1): Crop | null {
@@ -133,11 +143,13 @@ export function selectComponent(mask: BinaryMask, seeds: readonly Point[], margi
   }
 
   let chosen: { label: number; minX: number; minY: number; maxX: number; maxY: number } | null = null
+  let seed: Point | null = null
   for (const [x, y] of seeds) {
     const px = Math.floor(x)
     const py = Math.floor(y)
     if (px < 0 || py < 0 || px >= width || py >= height || !data[py * width + px]) continue
     chosen = { label: 1, ...fill(py * width + px, 1) }
+    seed = [x, y]
     break
   }
   if (!chosen) {
@@ -164,7 +176,7 @@ export function selectComponent(mask: BinaryMask, seeds: readonly Point[], margi
       if (labels[y * width + x] === chosen.label) crop[(y - y0) * cropWidth + (x - x0)] = 1
     }
   }
-  return { data: crop, width: cropWidth, height: cropHeight, x0, y0 }
+  return { data: crop, width: cropWidth, height: cropHeight, x0, y0, seed }
 }
 
 /** Fills every background region not 4-connected to the crop's border. */

@@ -11,6 +11,7 @@ import type { StagePanel } from './panelToggles'
 export const KEYS = {
   thresholds: { code: 'KeyT' },
   measurements: { code: 'KeyM' },
+  outlines: { code: 'KeyH' },
   outline: { code: 'KeyS' },
   keep: { code: 'KeyC' },
   finishPolygon: { code: 'Enter' },
@@ -38,6 +39,7 @@ export type WorkspaceActions = {
   undo: () => boolean
   redo: () => boolean
   togglePanel: (panel: StagePanel) => void
+  toggleOutlines: () => void
   exportAll: () => void
   focusImageFilter: () => void
   exportImage: () => void
@@ -93,6 +95,7 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
       keys: [KEYS.measurements],
       run: () => actions.togglePanel('measurements'),
     },
+    { id: 'view.outlines', label: 'Show or hide the outlines', keys: [KEYS.outlines], run: actions.toggleOutlines },
     { id: 'image.filter', label: 'Filter images', keys: [{ code: 'KeyF', mod: true }], run: actions.focusImageFilter },
     { id: 'export.project', label: 'Export annotations and measurements…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
     {

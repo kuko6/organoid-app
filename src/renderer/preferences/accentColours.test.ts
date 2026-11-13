@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { contrastRatio, hexToRgb, rgbToOklch } from '../lib/color'
+import { contrastRatio, hexToRgb, rgbToOklch, type Rgb } from '../lib/color'
 import {
   ACCENT_GROUNDS,
   ACCENT_PALETTE,
+  AUTO_OUTLINE,
   DEFAULT_ACCENT,
   DESIGNED_ACCENT,
   DESIGNED_STAGE_ACCENT,
+  OUTLINE_PALETTE,
   accentTokens,
+  autoOutline,
   shownAccent,
   stageAccent,
   stageOutline,
@@ -59,6 +62,25 @@ describe('accentTokens', () => {
     expect(stageOutline({ accent: '#b9a2ff', outline: null })).toEqual(stageAccent('#b9a2ff'))
     expect(stageOutline({ accent: '#b9a2ff', outline: '#ffffff' })).toEqual(stageAccent('#ffffff'))
     expect(stageOutline({ accent: null, outline: null })).toEqual(stageAccent(null))
+  })
+
+  it('picks the outline colour that stands out from the channels on show', () => {
+    const [blue, green, red, grey] = ['#4c8dff', '#3ddc84', '#ff5a5a', '#d9d9d9'].map(hexToRgb)
+    const named = (shown: Rgb[]) => OUTLINE_PALETTE.find((colour) => colour.hex === autoOutline(shown))?.name
+    // Nuclei alone, a green marker alone, brightfield (pale colours vanish on its greys).
+    expect(named([blue])).toBe('Lime')
+    expect(named([green])).toBe('Magenta')
+    expect(named([grey])).toBe('Magenta')
+    // Blue with green shows cyan where they overlap, the default outline's own colour.
+    expect(named([blue, green])).toBe('Magenta')
+    expect(named([blue, green, red])).toBe('Magenta')
+    expect(autoOutline([])).toBeNull()
+  })
+
+  it('follows the accent while no channel shows, and the pick once one does', () => {
+    const preferences = { accent: '#b9a2ff', outline: AUTO_OUTLINE }
+    expect(stageOutline(preferences)).toEqual(stageAccent('#b9a2ff'))
+    expect(stageOutline(preferences, [hexToRgb('#3ddc84')])).toEqual(stageAccent('#ff4de1'))
   })
 
   it.each(PICKS)('%s reads on Dark chrome', (hex) => {

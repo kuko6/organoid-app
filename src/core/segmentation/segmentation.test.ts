@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { pointInPolygon, polygonArea } from '../annotations/geometry'
 import { rasterise as rasteriseRings } from '../annotations/raster'
 import type { Point } from '../annotations/types'
-import { fillHoles, maskToOutline, selectComponent, traceIsolines, type BinaryMask } from './maskOutline'
-import { candidateOrder, chooseMask, decoderPoints, roundHalfEven, unmetPoints, validatePrompts } from './samPrompts'
+import { fillHoles, gaussianBlur, maskToOutline, selectComponent, traceIsolines, type BinaryMask } from './maskOutline'
+import { candidateOrder, chooseMask, decoderPoints, maskCell, roundHalfEven, unmetPoints, validatePrompts } from './samPrompts'
 
 function mask(rows: string[]): BinaryMask {
   const height = rows.length
@@ -30,6 +30,13 @@ function rasterise(ring: Point[], width: number, height: number): string[] {
 describe('SAM prompts', () => {
   it('rounds halves to even like Python', () => {
     expect([0.5, 1.5, 2.5, -0.5, 2.4, 2.6].map(roundHalfEven)).toEqual([0, 2, 2, 0, 2, 3])
+  })
+
+  it('sizes a mask pixel by the longest side, never under an image pixel', () => {
+    expect(maskCell({ width: 1960, height: 1960 })).toBeCloseTo(7.66, 2)
+    expect(maskCell({ width: 2048, height: 512 })).toBe(8)
+    expect(maskCell({ width: 512, height: 400 })).toBe(2)
+    expect(maskCell({ width: 200, height: 120 })).toBe(1)
   })
 
   it('pads point prompts, adds box corners, and shifts to pixel centres', () => {
@@ -177,29 +184,99 @@ describe('mask outlines', () => {
   })
 
   it('keeps the click inside the outline when smoothing splits the piece', () => {
-    // Two discs joined by a bridge four pixels wide, which a sigma-4 blur
-    // pinches off. The larger disc alone is most of the piece.
+    // Two discs joined by a bridge two pixels wide, which a sigma-4 blur
+    // pinches off.
     const width = 220
     const height = 160
-    const data = new Uint8Array(width * height)
-    const disc = (cx: number, cy: number, radius: number) => {
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= radius ** 2) data[y * width + x] = 1
+    const joined = (smallRadius: number) => {
+      const data = new Uint8Array(width * height)
+      const disc = (cx: number, cy: number, radius: number) => {
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= radius ** 2) data[y * width + x] = 1
+        }
       }
+      disc(60, 80, 30)
+      disc(110, 80, smallRadius)
+      for (let y = 79; y < 81; y++) for (let x = 60; x < 110; x++) data[y * width + x] = 1
+      return { data, width, height }
     }
-    disc(60, 80, 30)
-    disc(150, 80, 20)
-    for (let y = 78; y < 82; y++) for (let x = 60; x < 150; x++) data[y * width + x] = 1
     const large: Point = [60, 80]
-    const small: Point = [150, 80]
-    const fromLarge = maskToOutline({ data, width, height }, [large], { smoothing: 4 })!
+    const small: Point = [110, 80]
+
+    // A crumb (3% of the piece) is shed when the click is on the rest.
+    const crumb = joined(4)
+    const fromLarge = maskToOutline(crumb, [large], { smoothing: 4 })!
     expect(pointInPolygon(large, fromLarge)).toBe(true)
     expect(pointInPolygon(small, fromLarge)).toBe(false)
-    // The small disc alone is under half the piece, so the click on it keeps
-    // the whole piece, exactly.
-    const fromSmall = maskToOutline({ data, width, height }, [small], { smoothing: 4 })!
+    // A click on the crumb keeps the whole piece: its loop alone is not the object.
+    const fromSmall = maskToOutline(crumb, [small], { smoothing: 4 })!
     expect(pointInPolygon(small, fromSmall)).toBe(true)
     expect(pointInPolygon(large, fromSmall)).toBe(true)
+
+    // A part too big to shed (a fifth of the piece) stays, whichever part was clicked.
+    const part = joined(16)
+    const pixels = part.data.reduce((sum, value) => sum + value, 0)
+    for (const seed of [large, small]) {
+      const outline = maskToOutline(part, [seed], { smoothing: 4 })!
+      expect(pointInPolygon(large, outline)).toBe(true)
+      expect(pointInPolygon(small, outline)).toBe(true)
+      expect(Math.abs(polygonArea(outline) - pixels) / pixels).toBeLessThan(0.02)
+    }
+  })
+
+  it('smooths a small object less instead of drawing it smaller', () => {
+    // Strong smoothing moves a tightly curved edge inwards; the outline must
+    // still enclose the object, and still be smoother than the pixel steps.
+    for (const radius of [8, 18, 25, 50]) {
+      const size = 2 * radius + 140
+      const centre = size / 2
+      const data = new Uint8Array(size * size)
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if ((x - centre) ** 2 + (y - centre) ** 2 <= radius ** 2) data[y * size + x] = 1
+      const pixels = data.reduce((sum, value) => sum + value, 0)
+      for (const smoothing of [8, 20]) {
+        const outline = maskToOutline({ data, width: size, height: size }, [[centre + 0.5, centre + 0.5]], { smoothing })!
+        expect(Math.abs(polygonArea(outline) - pixels) / pixels).toBeLessThan(0.02)
+        const distances = outline.map(([x, y]) => Math.hypot(x - centre - 0.5, y - centre - 0.5))
+        expect(Math.max(...distances) - Math.min(...distances)).toBeLessThan(1)
+      }
+    }
+  })
+
+  it('blurs only near the edge, with the same result as blurring everything', () => {
+    // A disc with a notch and a hole-free bump, touching nothing; compared
+    // with the plain two-pass sum over every pixel.
+    const width = 90
+    const height = 70
+    const data = new Uint8Array(width * height)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const inDisc = (x - 40) ** 2 + (y - 35) ** 2 <= 18 ** 2
+        const inBump = Math.abs(x - 62) < 6 && Math.abs(y - 35) < 3
+        const inNotch = Math.abs(x - 40) < 2 && y < 30
+        if ((inDisc || inBump) && !inNotch) data[y * width + x] = 1
+      }
+    }
+    for (const sigma of [0.7, 2, 5]) {
+      const radius = Math.ceil(3 * sigma)
+      const kernel = Array.from({ length: 2 * radius + 1 }, (_, index) => Math.exp(-((index - radius) ** 2) / (2 * sigma * sigma)))
+      const total = kernel.reduce((sum, value) => sum + value, 0)
+      const pass = (source: ArrayLike<number>, stepX: number, stepY: number) =>
+        Float64Array.from({ length: width * height }, (_, index) => {
+          const x = index % width
+          const y = (index - x) / width
+          let sum = 0
+          for (let offset = -radius; offset <= radius; offset++) {
+            const sx = x + offset * stepX
+            const sy = y + offset * stepY
+            if (sx >= 0 && sx < width && sy >= 0 && sy < height) sum += (source[sy * width + sx] * kernel[offset + radius]) / total
+          }
+          return sum
+        })
+      const plain = pass(pass(data, 1, 0), 0, 1)
+      const fast = gaussianBlur({ data, width, height }, sigma)
+      const worst = plain.reduce((most, value, index) => Math.max(most, Math.abs(value - fast[index])), 0)
+      expect(worst).toBeLessThan(1e-5)
+    }
   })
 
   it('smooths a ragged mask into a cleaner outline of the same object', () => {

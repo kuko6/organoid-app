@@ -2331,6 +2331,32 @@ button.switch[aria-checked='true']::after {
   outline-offset: 2px;
 }
 
+/* The outlines' row sits apart from the channels. */
+.channel-list-separator {
+  grid-column: 1 / -1;
+  height: 1px;
+  margin: 3px var(--space-2);
+  background: var(--float-hairline);
+}
+
+/* How outlines are drawn, on the stage's black as they are on the image. */
+.outline-sample {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  place-items: center;
+  justify-self: center;
+  border-radius: 4px;
+  background: var(--stage);
+}
+
+.swatch.square.outline {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid;
+  border-radius: 2px;
+}
+
 .channel-row.hidden .channel-name {
   color: var(--float-muted);
 }

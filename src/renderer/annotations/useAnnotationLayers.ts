@@ -4,10 +4,10 @@ import { IconLayer, PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/l
 import { useMemo } from 'react'
 import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { PromptPoint } from '../../core/segmentation/prompts'
-import { stageOutline } from '../preferences/accentColours'
 import { usePreferences } from '../preferences/usePreferences'
 import { overlayLayerId, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 import type { Draft } from './annotationDocument'
+import type { OutlineLook } from './useOutlineLook'
 import type { InsertionHandle, VertexHandle } from './useShapeEditing'
 
 // Annotation overlays. Images hold a handful of objects, so every outline is
@@ -17,9 +17,12 @@ import type { InsertionHandle, VertexHandle } from './useShapeEditing'
 
 type Rgba = [number, number, number, number]
 
-// Kept outlines and the click tool's box are in the outline colour (stageOutline):
-// 90% opaque, 100% when selected.
+// Kept outlines and the click tool's box are in the outline colour (OutlineLook):
+// 90% opaque, 100% when selected. Filled outlines also tint their inside,
+// lightly enough for the image to show through.
 const OUTLINE_ALPHA = 230
+const FILL_ALPHA = 46
+const FILL_ALPHA_SELECTED = 77
 const DRAFT: Rgba = [255, 214, 10, 255]
 const HANDLE_FILL: Rgba = [250, 250, 250, 250]
 const HANDLE_OUTLINE: Rgba = [20, 158, 255, 255]
@@ -95,6 +98,8 @@ export function useAnnotationLayers(args: {
   objects: readonly AnnotationObject[]
   draft: Draft | null
   selectedId: string | null
+  /** Colour and style of the kept outlines. Hidden ones leave only the selected object, so it can still be found and edited. */
+  look: OutlineLook
   /** The outline being drawn, and the polygon's next-edge preview point. */
   live: { tool: 'freehand' | 'polygon' | null; points: Point[]; hover: Point | null }
   onPolygonVertexClick: (info: PointerInfo<{ index: number }>, event: InteractionEvent) => boolean
@@ -117,17 +122,33 @@ export function useAnnotationLayers(args: {
     handlers: EditLayerHandlers
   } | null
 }): Layer[] {
-  const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts } = args
-  const { colourBlind, accent, outline: outlineChoice } = usePreferences()
-  const outline = useMemo(() => stageOutline({ accent, outline: outlineChoice }).outline, [accent, outlineChoice])
+  const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts, look } = args
+  const { colourBlind } = usePreferences()
+  const { colour: outline, filled, hidden } = look
 
   const outlines = useMemo(() => {
-    const paths: (Path & { selected: boolean })[] = objects.map((object) => {
-      const selected = object.id === selectedId
-      return { path: closed(object.points), color: [...outline, selected ? 255 : OUTLINE_ALPHA], selected }
-    })
-    const layers: Layer[] = [
-      new PathLayer<Path & { selected: boolean }>({
+    type Outline = Path & { selected: boolean }
+    const paths: Outline[] = objects
+      .filter((object) => !hidden || object.id === selectedId)
+      .map((object) => {
+        const selected = object.id === selectedId
+        return { path: closed(object.points), color: [...outline, selected ? 255 : OUTLINE_ALPHA], selected }
+      })
+    const layers: Layer[] = []
+    if (filled) {
+      layers.push(
+        new PolygonLayer<Outline>({
+          ...OVERLAY_LAYER_PROPS,
+          id: overlayLayerId('annotation-fills'),
+          data: paths,
+          stroked: false,
+          getPolygon: (datum) => datum.path,
+          getFillColor: (datum) => [...outline, datum.selected ? FILL_ALPHA_SELECTED : FILL_ALPHA],
+        }),
+      )
+    }
+    layers.push(
+      new PathLayer<Outline>({
         ...OVERLAY_LAYER_PROPS,
         id: overlayLayerId('annotation-outlines'),
         data: paths,
@@ -136,7 +157,7 @@ export function useAnnotationLayers(args: {
         getWidth: (datum) => (datum.selected ? 2.5 : 1.5),
         widthUnits: 'pixels',
       }),
-    ]
+    )
     if (draft) {
       layers.push(
         new PathLayer<Path, PathStyleExtensionProps<Path>>({
@@ -154,7 +175,7 @@ export function useAnnotationLayers(args: {
       )
     }
     return layers
-  }, [objects, draft, selectedId, outline])
+  }, [objects, draft, selectedId, outline, filled, hidden])
 
   const drawing = useMemo(() => {
     const { tool, points, hover } = live

@@ -8,7 +8,7 @@ import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
 import { useAnnotationTools, type AnnotationTool } from '../annotations/useAnnotationTools'
 import { useImageAnnotations } from '../annotations/useImageAnnotations'
 import { usePromptSegmentation } from '../annotations/usePromptSegmentation'
-import { hexToRgb } from '../lib/color'
+import { hexToRgb, rgbToCss } from '../lib/color'
 import { useKeyboardCommands } from '../lib/commands'
 import { callCore } from '../lib/coreClient'
 import { usePreferences } from '../preferences/usePreferences'
@@ -24,6 +24,7 @@ import { saveProblem } from './saveProblem'
 import { MeasurementsPanel } from '../measurement/MeasurementsPanel'
 import { ThresholdPanel } from '../measurement/ThresholdPanel'
 import { useObjectLabelLayer } from '../annotations/useObjectLabelLayer'
+import { useOutlineLook } from '../annotations/useOutlineLook'
 import { ProjectSettingsDialog } from '../settings/ProjectSettingsDialog'
 import { useMeasurementPanel } from '../measurement/useMeasurementPanel'
 import { useProjectExport } from './useProjectExport'
@@ -132,6 +133,11 @@ export function Workspace(props: {
     () => (width !== undefined && height !== undefined ? { width, height } : null),
     [width, height],
   )
+  // Hiding the outlines (H) is for a look at the image under them: it lasts
+  // while the project is open and is never saved.
+  const [outlinesHidden, setOutlinesHidden] = useState(false)
+  const shownColours = useMemo(() => layers.filter((layer) => layer.visible).map((layer) => layer.color), [layers])
+  const outlineLook = useOutlineLook(shownColours, outlinesHidden)
   const tools = useAnnotationTools({
     document: annotationDocument,
     state: ready?.state ?? null,
@@ -140,6 +146,7 @@ export function Workspace(props: {
     image: imageSize,
     objectClass,
     overlap: file.settings.segmentation.overlap,
+    look: outlineLook,
   })
 
   // The model sees the channels the settings map to its inputs; the dock
@@ -184,6 +191,7 @@ export function Workspace(props: {
     ready?.state?.objects ?? null,
     tools.selectedId,
     measurements.toggles.measurements.open,
+    outlineLook,
   )
   // The threshold highlight sits under the annotation layers, the numbers over them.
   const overlay = annotationDocument
@@ -237,6 +245,7 @@ export function Workspace(props: {
     undo,
     redo,
     togglePanel: (panel) => measurements.toggles[panel].toggle(),
+    toggleOutlines: () => setOutlinesHidden((hidden) => !hidden),
     exportAll: projectExport.exportAll,
     focusImageFilter: () => imageFilter.current?.select(),
     exportImage: () => {
@@ -319,7 +328,18 @@ export function Workspace(props: {
           />
         )}
         {image && (
-          <ChannelList channels={channels} planes={image.channels} onToggle={toggleChannel} onChange={changeChannel} />
+          <ChannelList
+            channels={channels}
+            planes={image.channels}
+            onToggle={toggleChannel}
+            onChange={changeChannel}
+            outlines={{
+              shown: !outlinesHidden,
+              colour: rgbToCss(outlineLook.colour),
+              filled: outlineLook.filled,
+              onToggle: () => setOutlinesHidden((hidden) => !hidden),
+            }}
+          />
         )}
         {image && (
           <Dock

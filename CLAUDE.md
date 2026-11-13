@@ -197,12 +197,23 @@ imported first) so it never tries `new Function`.
   asked meanwhile becomes one request for the newest prompts. Segmenting on
   prompt waits until a dragged point is dropped.
 - Mask → outline (`maskOutline.ts`): the piece under the first + point,
-  holes filled, Gaussian-smoothed by `settings.segmentation.smoothing` (px;
-  0 = exact mask), traced at 0.5, simplified to ≤160 vertices by raising the
+  holes filled, Gaussian-smoothed by `settings.segmentation.smoothing` (0 =
+  exact mask), traced at 0.5, simplified to ≤160 vertices by raising the
   tolerance (never by thinning, which chops outlines), then offset (≤1 px,
-  vertices clamped to the image) to enclose the piece's pixel count. Where smoothing splits
-  a piece, the loop around that + point is the one kept. A piece the smoothing would erase
-  (under half its area left) keeps its exact outline.
+  vertices clamped to the image) to enclose the piece's pixel count. Smoothing
+  never changes what the object is: a small object starts at the sigma a
+  disc of its area can take (a blur moves a curved edge in by about
+  sigma² / 2r), and whenever the finished outline would be more than 2% off
+  the piece's area (a part pinched off, a piece narrower than the blur) the
+  blur is tried again weaker, down to the exact outline. Where it splits a
+  piece, the loop around that + point is the one tried. The blur only sums
+  pixels within its reach of an edge, so its cost follows the perimeter. The
+  strength counts pixels of the model's mask (`maskCell` in `samPrompts.ts`:
+  the decoder draws on a 256 grid over the longest side, 7.7 px on a 1960 px
+  image; `samModel.ts` converts to image px), because an outline's wobble is
+  that grid's and a strength in image px would suit one image size only. It
+  is chosen in the Channels step's Auto-outline section
+  (`renderer/settings/outlineSmoothing.ts`) and applies to new outlines.
 - Overlap `clip`: one rule for every outline, a polygon difference against
   the committed objects (`annotations/clip.ts`, `polyclip-ts`); the outline
   being made or changed yields, and where it would cross a neighbour it runs
@@ -329,7 +340,14 @@ has the workflow and a map from design components to app files).
   on `<html>`; the default leaves tokens.css as designed. Outlines, the click
   box and the selected label on the image take the outline colour, which
   follows the accent unless chosen, in its Dark shade (`stageOutline`), as
-  the stage is black in every theme. The page reports the
+  the stage is black in every theme. "Automatic" picks it per image from
+  the channels on show (`autoOutline`: the palette colour farthest in OKLab
+  from every shade those channels and their pairwise blends can show). The
+  outline style is Line or Filled (a light tint inside). The workspace
+  resolves all of it once (`annotations/useOutlineLook.ts`) for the outline
+  and number layers. Hiding the outlines (H, the row under the channels in
+  `ChannelList`) is workspace state, never saved; the draft, the clicks and
+  the selected object still show. The page reports the
   theme and its `window` colour to main (`electron/appearance.ts`), which
   sets the native window, title bar and dialogs to it and keeps a copy in
   `<userData>/appearance.json`, so the next launch opens in that colour

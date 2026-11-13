@@ -12,6 +12,8 @@ import {
   candidateOrder,
   chooseMask,
   decoderPoints,
+  LOW_RES_SIDE,
+  maskCell,
   unmetPoints,
   validatePrompts,
   type UnmetPoints,
@@ -27,8 +29,6 @@ const loadOrt = (): Ort => (ort ??= require('onnxruntime-node') as Ort)
 
 type Size = { width: number; height: number }
 
-/** Side of the decoder's low-resolution masks, which it also takes back as `mask_input`. */
-const LOW_RES_SIDE = 256
 /**
  * Extra decoder runs when the chosen mask ignores a click. SAM is trained to
  * correct a mask it is handed back with the same points; on recorded clicks
@@ -40,7 +40,11 @@ const REFINEMENT_PASSES = 2
 export type Embedding = { features: Tensor; original: Size; input: Size }
 
 export type SegmentOptions = {
-  /** Gaussian sigma (image px) for the mask before tracing; 0 follows the mask. */
+  /**
+   * How far the mask is smoothed before tracing, in pixels of the model's
+   * mask (`maskCell`), so one strength suits every image size; 0 follows the
+   * mask.
+   */
   smoothing: number
   /** Outlines the result must stay out of (empty to allow overlap). */
   avoid: readonly Point[][]
@@ -132,7 +136,7 @@ export class SamModel {
     const { token } = chosen
 
     const outline = maskToOutline(binaryMask(masks, token, maskThreshold, width, height), seeds, {
-      smoothing: options.smoothing,
+      smoothing: options.smoothing * maskCell(embedding.original),
       avoid: options.avoid,
     })
     if (!outline) throw new Error('The model found nothing there.')

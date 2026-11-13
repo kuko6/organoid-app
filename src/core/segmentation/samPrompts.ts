@@ -9,6 +9,19 @@ import type { PromptPoint, Prompts } from './prompts'
 type Size = { width: number; height: number }
 
 const PIXEL_CENTRE = 0.5
+/** Side of the decoder's low-resolution masks, which it also takes back as `mask_input`. */
+export const LOW_RES_SIDE = 256
+
+/**
+ * How many image px one pixel of the model's mask covers. The decoder draws
+ * every mask on a `LOW_RES_SIDE` grid over the image's longest side and only
+ * interpolates it up to the image, so an outline's detail below this size is
+ * the grid's, not the object's: on a 1960 px image, 7.7 px. Never under one
+ * image pixel, which is the grid the mask is finally cut on.
+ */
+export function maskCell(original: Size): number {
+  return Math.max(1, Math.max(original.width, original.height) / LOW_RES_SIDE)
+}
 /** SAM's point labels. */
 const LABEL = { negative: 0, positive: 1, boxTopLeft: 2, boxBottomRight: 3, padding: -1 } as const
 

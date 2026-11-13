@@ -4,6 +4,16 @@ import { channelPalette, colourName, type NamedColour } from './channelColours'
 import { Menu, type MenuItem } from './Menu'
 import { useMenuButton } from './useMenuButton'
 
+export type FollowChoice = {
+  name: string
+  /** The colour it gives now, where the system picker starts from. */
+  color: string
+  /** Its swatch as a CSS background, when it is not one colour. */
+  swatch?: string
+  active: boolean
+  onSelect: () => void
+}
+
 /**
  * A colour as a dropdown: the current colour's swatch and name, opening the
  * palette by name (the channel colours unless given) and "Custom colour…"
@@ -24,43 +34,40 @@ export function ColourField(props: {
   /** The colour a swatch shows for a choice, when it shows differently from how it is stored. */
   swatch?: (hex: string) => string
   /**
-   * A first choice that takes its colour from elsewhere ("Same as accent"),
-   * above the palette: `color` is the colour it gives now. While `active`, it
-   * names the field.
+   * First choices that take their colour from elsewhere ("Same as accent",
+   * "Automatic"), above the palette. While one is `active`, it names the field.
    */
-  follow?: { name: string; color: string; active: boolean; onSelect: () => void }
+  follow?: FollowChoice[]
 }) {
   const { group, button, close, buttonProps } = useMenuButton<HTMLSpanElement>(props.open, props.onOpenChange)
   const picker = useRef<HTMLInputElement>(null)
   const palette = props.palette ?? channelPalette()
   const title = props.title ?? `Colour of ${props.label}`
-  const swatch = (hex: string) => <span className="swatch square" style={{ background: props.swatch?.(hex) ?? hex }} />
-  const following = props.follow?.active ?? false
-  const name = following ? props.follow!.name : colourName(props.color, palette)
-  const shown = following ? props.follow!.color : props.color
+  const sample = (background: string) => <span className="swatch square" style={{ background }} />
+  const swatch = (hex: string) => sample(props.swatch?.(hex) ?? hex)
+  const follows = props.follow ?? []
+  const following = follows.find((choice) => choice.active)
+  const name = following ? following.name : colourName(props.color, palette)
+  const shown = following ? following.color : props.color
 
   const choose = (apply: () => void) => () => {
     close()
     apply()
   }
   const items: MenuItem[] = [
-    ...(props.follow
-      ? [
-          {
-            id: 'follow',
-            label: props.follow.name,
-            lead: swatch(props.follow.color),
-            checked: following,
-            onSelect: choose(props.follow.onSelect),
-          },
-        ]
-      : []),
+    ...follows.map((choice) => ({
+      id: `follow-${choice.name}`,
+      label: choice.name,
+      lead: choice.swatch ? sample(choice.swatch) : swatch(choice.color),
+      checked: choice.active,
+      onSelect: choose(choice.onSelect),
+    })),
     ...palette.map((colour, index) => ({
       id: colour.name,
       label: colour.name,
       lead: swatch(colour.hex),
       checked: !following && colour.hex.toLowerCase() === props.color.toLowerCase(),
-      separatorBefore: index === 0 && Boolean(props.follow),
+      separatorBefore: index === 0 && follows.length > 0,
       onSelect: choose(() => props.onChange(colour.hex)),
     })),
     {
@@ -79,7 +86,7 @@ export function ColourField(props: {
         title={`${title}${props.swatchOnly ? `: ${name}` : ''}`}
         {...buttonProps}
       >
-        {swatch(shown)}
+        {following?.swatch ? sample(following.swatch) : swatch(shown)}
         {!props.swatchOnly && (
           <>
             <span className="select-value">{name}</span>

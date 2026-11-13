@@ -90,6 +90,20 @@ describe('cross-field validation', () => {
     expect(errors(named('x'.repeat(32))).length).toBeGreaterThan(0)
   })
 
+  it('migrates version 6 smoothing, a strength in image px, to the default in mask pixels', () => {
+    const v6 = (smoothing?: number) => ({
+      ...labGen5,
+      version: 6,
+      segmentation: { ...labGen5.segmentation, ...(smoothing === undefined ? {} : { smoothing }) },
+    })
+    expect(loadSettings(v6()).segmentation.smoothing).toBe(1)
+    expect(loadSettings(v6(2)).segmentation.smoothing).toBe(1)
+    expect(loadSettings(v6(16)).segmentation.smoothing).toBe(1)
+    // "None" was a choice, not a guess at a size.
+    expect(loadSettings(v6(0)).segmentation.smoothing).toBe(0)
+    expect(errors({ ...labGen5, segmentation: { ...labGen5.segmentation, smoothing: 16 } }).length).toBeGreaterThan(0)
+  })
+
   it('migrates version 5 settings with nothing hidden', () => {
     const v5 = { ...labGen5, version: 5 }
     expect(loadSettings(v5)).toEqual(loadSettings(labGen5))

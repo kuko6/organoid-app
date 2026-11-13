@@ -11,6 +11,7 @@ import { patternGroupNames, type ChannelSettings, type Settings } from '../../co
 import { count } from '../lib/words'
 import { ColourField } from '../lib/ColourField'
 import { channelFileCounts, seenChannelTexts } from './channelsView'
+import { smoothingOptions } from './outlineSmoothing'
 import type { Grouping } from './useGrouping'
 import { Select } from '../lib/Select'
 
@@ -228,6 +229,22 @@ export function ChannelsStep(props: {
               />
               <span className="field-hint">
                 {OUTLINE_WHEN.find((option) => option.value === settings.segmentation.segmentOn)?.hint}
+              </span>
+            </div>
+            <div className="field">
+              <span className="field-label">Smooth the outline</span>
+              <Select
+                label="Smooth the outline"
+                value={String(settings.segmentation.smoothing)}
+                options={smoothingOptions(settings.segmentation.smoothing)}
+                onChange={(value) =>
+                  props.onChange({ ...settings, segmentation: { ...settings.segmentation, smoothing: Number(value) } })
+                }
+              />
+              <span className="field-hint">
+                Rounds off the steps and small bumps of an automatic outline without changing the object's area. The
+                strength follows the image size, so one choice suits small and large images. Outlines you already kept
+                stay as they are.
               </span>
             </div>
           </div>

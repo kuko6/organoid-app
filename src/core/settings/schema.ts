@@ -8,7 +8,7 @@ import { issueLines } from '../util/zodIssues'
 // Bump SETTINGS_VERSION on any breaking change and add a step to
 // migrateSettings() so existing projects and shared template files keep
 // opening.
-export const SETTINGS_VERSION = 6
+export const SETTINGS_VERSION = 7
 
 const regexString = z.string().refine(
   (source) => {
@@ -90,10 +90,12 @@ const SegmentationSchema = z.object({
   // "key": prompts only collect until S (napari pattern); "prompt": run the
   // decoder after every prompt.
   segmentOn: z.enum(['key', 'prompt']).default('key'),
-  // Gaussian smoothing (sigma, image px) of a model's mask before its outline
-  // is traced: removes pixel steps and nucleus-sized bumps. 0 traces the mask
-  // exactly. Optional with a default, so older settings files still load.
-  smoothing: z.number().min(0).max(20).default(2),
+  // Gaussian smoothing of a model's mask before its outline is traced, as a
+  // sigma in pixels of the model's own mask (segmentation/samPrompts.ts
+  // `maskCell`: 7.7 image px on a 1960 px image), so one strength suits every
+  // image size. 1 removes the wobble of that grid, which is not detail the
+  // model saw; 0 traces the mask exactly.
+  smoothing: z.number().min(0).max(4).default(1),
 })
 
 const MeasurementSchema = z.object({
@@ -316,6 +318,18 @@ function migrateSettings(json: unknown): unknown {
   if (settings.version === 5) {
     // 6 added export.hidden; its default (nothing hidden) is how 5 exported.
     settings = { ...settings, version: 6 }
+  }
+  if (settings.version === 6) {
+    // 7 measures segmentation.smoothing in the model's mask pixels instead of
+    // image px. A px value can't be converted without the images' size: 0
+    // (the exact mask) stays, any other strength takes the new default.
+    const { segmentation } = settings
+    let next = segmentation
+    if (isRecord(segmentation) && segmentation.smoothing !== 0) {
+      const { smoothing: _px, ...rest } = segmentation
+      next = rest
+    }
+    settings = { ...settings, version: 7, segmentation: next }
   }
   return settings
 }

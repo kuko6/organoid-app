@@ -8,6 +8,7 @@ import { pointOf, type InteractionEvent, type PointerInfo, type ViewerOverlay } 
 import type { AnnotationDocument, AnnotationDocumentState } from './annotationDocument'
 import { useAnnotationLayers } from './useAnnotationLayers'
 import { useDrawing, type DrawingTool } from './useDrawing'
+import type { OutlineLook } from './useOutlineLook'
 import { usePromptInput } from './usePromptInput'
 import { useShapeEditing, type EditableShape } from './useShapeEditing'
 import { useTemporaryPan } from './useTemporaryPan'
@@ -42,6 +43,8 @@ export function useAnnotationTools(args: {
   /** Class given to committed objects. */
   objectClass: string
   overlap: Settings['segmentation']['overlap']
+  /** How kept outlines are drawn, and whether they are hidden. */
+  look: OutlineLook
 }) {
   const { document, state, tool, imageKey, image, objectClass, overlap } = args
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -131,6 +134,7 @@ export function useAnnotationTools(args: {
     objects: objects ?? [],
     draft,
     selectedId,
+    look: args.look,
     live: { tool: drawingTool, points: drawing.livePoints, hover: drawing.hoverPoint },
     onPolygonVertexClick: drawing.onPolygonVertexClick,
     prompts: {

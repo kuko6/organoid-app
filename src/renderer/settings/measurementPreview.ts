@@ -37,7 +37,7 @@ export function exampleNumber(value: number): string {
   return value.toFixed(2)
 }
 
-/** The objects one row stands for, in the lab's word: "organoid" for a template whose class is Organoid. */
+/** The objects one row stands for, in the lab's word: "spheroid" for settings whose class is Spheroid. */
 export function objectNoun(settings: Settings): string {
   return (settings.segmentation.classes[0] ?? 'object').toLowerCase()
 }

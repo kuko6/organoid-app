@@ -63,7 +63,7 @@ export function StartScreen(props: {
         <IconSettings aria-hidden="true" size={18} stroke={1.6} />
       </button>
       <div className="start-column">
-        <h1>Organoid</h1>
+        <h1>Outliner</h1>
         <p className="muted start-tagline">Outline and measure objects in your microscopy images.</p>
         <div className="start-actions">
           <button className="primary large" disabled={busy} onClick={newProject}>

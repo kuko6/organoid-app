@@ -4,20 +4,13 @@ import { z } from 'zod'
 import { SettingsSchema, type Settings } from '../settings/schema'
 import { writeFileAtomic } from '../io/writeFileAtomic'
 import { PROJECT_FILE } from './constants'
+import { DisplaySchema, StatusesSchema, ThresholdsSchema } from './projectParts'
 
 // project.json: one data folder plus everything done to it. Annotations live
 // beside it in annotations/<image>.geojson (added with the annotation tools).
 // The folder is in the app's library (projectLibrary.ts) or one the person chose.
 export const PROJECT_VERSION = 1
 export { LEGACY_PROJECT_FOLDER, PROJECT_FILE } from './constants'
-
-const DisplaySchema = z.object({
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-  visible: z.boolean().optional(),
-  // Display window [low, high] shared by every image. Absent means the full
-  // range of the pixel type, i.e. no contrast adjustment.
-  contrast: z.tuple([z.number(), z.number()]).optional(),
-})
 
 export const ProjectFileSchema = z.object({
   version: z.literal(PROJECT_VERSION),
@@ -29,13 +22,9 @@ export const ProjectFileSchema = z.object({
   dataFolder: z.object({ relative: z.string(), absolute: z.string() }),
   // A copy of the template, so later template edits never change this project.
   settings: SettingsSchema,
-  // Threshold scope value (e.g. patient "3", or "*" for global) -> channel -> cutoff.
-  thresholds: z.record(z.string(), z.record(z.string(), z.number())).default({}),
-  // Channel label -> display state.
-  display: z.record(z.string(), DisplaySchema).default({}),
-  // Image name -> status. Absent means untouched or in progress (derived from
-  // annotations); "done" is set by Done & next.
-  statuses: z.record(z.string(), z.enum(['done'])).default({}),
+  thresholds: ThresholdsSchema.default({}),
+  display: DisplaySchema.default({}),
+  statuses: StatusesSchema.default({}),
   lastImage: z.string().optional(),
 })
 

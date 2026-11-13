@@ -45,8 +45,8 @@ describe('template library', () => {
   it('imports a shared file under a free name', async () => {
     const shared = path.join(root, 'shared.json')
     await writeTemplateFile(shared, lab)
-    expect((await library.import(shared)).name).toBe('Lab organoids (Gen5) (2)')
-    expect((await library.import(shared)).name).toBe('Lab organoids (Gen5) (3)')
+    expect((await library.import(shared)).name).toBe('Gen5 (2)')
+    expect((await library.import(shared)).name).toBe('Gen5 (3)')
   })
 
   it('lists files it cannot read as broken and leaves them alone', async () => {
@@ -62,7 +62,7 @@ describe('template library', () => {
 
 describe('template names', () => {
   it('makes file names from names, case-insensitively unique', () => {
-    expect(templateFileName('Lab organoids (Gen5)', [])).toBe('lab-organoids-gen5.json')
+    expect(templateFileName('Gen5', [])).toBe('gen5.json')
     expect(templateFileName('A b', ['A-B.json'])).toBe('a-b-2.json')
     expect(templateFileName('***', [])).toBe('template.json')
   })

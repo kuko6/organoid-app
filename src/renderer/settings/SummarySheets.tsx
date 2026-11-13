@@ -1,5 +1,5 @@
 import { IconPlus, IconX } from '@tabler/icons-react'
-import { patternFields, renameColumn, SUMMARY_COUNT_COLUMNS } from '../../core/settings/columns'
+import { defaultColumnName, patternFields, renameColumn, SUMMARY_COUNT_COLUMNS } from '../../core/settings/columns'
 import { addSummary, removeSummary, toggleSummaryField, updateSummary } from '../../core/settings/edit'
 import type { Settings } from '../../core/settings/schema'
 import { COLUMN_DESCRIPTIONS } from './measurementOptions'
@@ -74,7 +74,7 @@ export function SummarySheets(props: { settings: Settings; onChange: (settings: 
               <span className="field-label">{COLUMN_DESCRIPTIONS[id]}</span>
               <input
                 value={settings.export.columns[id] ?? ''}
-                placeholder={id}
+                placeholder={defaultColumnName(id)}
                 spellCheck={false}
                 aria-label={`Export name of ${id}`}
                 onChange={(event) => onChange(renameColumn(settings, id, event.target.value))}

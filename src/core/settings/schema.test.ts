@@ -12,7 +12,7 @@ describe('patternGroupNames', () => {
 describe('built-in templates', () => {
   it('all validate', () => {
     expect(BUILT_IN_TEMPLATES.map((template) => template.name)).toEqual([
-      'Lab organoids (Gen5)',
+      'Gen5',
       'OME-TIFF multichannel',
       'One file per channel',
     ])

@@ -1,11 +1,13 @@
 import path from 'node:path'
+import { ZodError } from 'zod'
 import { PROJECT_LIBRARY_FOLDER } from '../project/constants'
 import { ProjectLibrary } from '../project/projectLibrary'
 import { ProjectStore } from '../project/projectStore'
 import { RecentProjects } from '../project/recents'
-import type { CoreControlMessage, CoreRequest, CoreResponse } from '../protocol'
+import { CoreParams, type CoreControlMessage, type CoreRequest, type CoreResponse } from '../protocol'
 import { Segmenter } from '../segmentation/segmenter'
 import { TemplateLibrary } from '../settings/templateLibrary'
+import { issueLines } from '../util/zodIssues'
 import { FolderAccess } from './folderAccess'
 import { createHandlers } from './handlers'
 
@@ -34,12 +36,33 @@ const handlers = createHandlers({ access, library, recents, segmenter, templates
 
 async function handle(request: CoreRequest): Promise<CoreResponse> {
   try {
-    const handler = handlers[request.method] as ((params: unknown) => Promise<unknown>) | undefined
-    if (!handler) throw new Error(`Unknown method ${String(request.method)}`)
-    return { id: request.id, ok: true, result: await handler(request.params) }
+    if (!Object.hasOwn(handlers, request.method)) throw new Error(`Unknown method ${String(request.method)}`)
+    const handler = handlers[request.method] as (params: unknown) => Promise<unknown>
+    // The page is not trusted to send what the types say: a handler only sees checked params.
+    const params = CoreParams[request.method].parse(request.params)
+    return { id: request.id, ok: true, result: await handler(params) }
   } catch (error) {
-    return { id: request.id, ok: false, error: error instanceof Error ? error.message : String(error) }
+    // A zod error's own message is its issues as JSON, which the page shows as is.
+    const message =
+      error instanceof ZodError
+        ? `The ${request.method} request is not valid: ${issueLines(error, 'request').join('; ')}`
+        : error instanceof Error
+          ? error.message
+          : String(error)
+    return { id: request.id, ok: false, error: message }
   }
+}
+
+// Quitting: main asks the core to stop instead of killing it, and the process
+// ends once every page is gone and what the pages asked for is done. A port
+// closes only after its messages have arrived, so a save sent as the window
+// closed is still written.
+const ports = new Set<Electron.MessagePortMain>()
+let handling = 0
+let stopping = false
+
+function exitWhenDone() {
+  if (stopping && ports.size === 0 && handling === 0) process.exit(0)
 }
 
 process.parentPort.on('message', (event) => {
@@ -48,7 +71,21 @@ process.parentPort.on('message', (event) => {
     access.grant(message.path)
   } else if (message.type === 'connect') {
     const [port] = event.ports
-    port.on('message', async ({ data }) => port.postMessage(await handle(data as CoreRequest)))
+    ports.add(port)
+    port.on('message', async ({ data }) => {
+      handling++
+      const response = await handle(data as CoreRequest)
+      handling--
+      port.postMessage(response)
+      exitWhenDone()
+    })
+    port.on('close', () => {
+      ports.delete(port)
+      exitWhenDone()
+    })
     port.start()
+  } else if (message.type === 'shutdown') {
+    stopping = true
+    exitWhenDone()
   }
 })

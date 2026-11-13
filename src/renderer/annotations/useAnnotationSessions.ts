@@ -1,12 +1,12 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GroupedImage } from '../../core/grouping/groupFiles'
 import { callCore } from '../lib/coreClient'
-import { AnnotationSessions, type SaveResult } from './annotationSessions'
+import { AnnotationSessions } from './annotationSessions'
 
 /**
  * The open project's annotation sessions, plus what the rest of the
  * workspace needs from saving: object counts per image name (for the rail)
- * and the latest save error.
+ * and the images whose outlines aren't saved (by id, with the reason).
  */
 export function useAnnotationSessions(
   projectDir: string,
@@ -14,15 +14,14 @@ export function useAnnotationSessions(
   initialCounts: Record<string, number>,
 ) {
   const [counts, setCounts] = useState(initialCounts)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  const [unsaved, setUnsaved] = useState<ReadonlyMap<string, string>>(() => new Map())
 
   // Sessions outlive renders; they report saves through this ref so they
   // always see the current image list.
-  const onSaved = useRef<(result: SaveResult) => void>(() => {})
-  onSaved.current = ({ imageId, count, error }) => {
-    setSaveError(error)
+  const onSaved = useRef<(imageId: string, count: number) => void>(() => {})
+  onSaved.current = (imageId, count) => {
     const name = images.find((image) => image.id === imageId)?.name
-    if (name && !error) setCounts((current) => ({ ...current, [name]: count }))
+    if (name) setCounts((current) => ({ ...current, [name]: count }))
   }
 
   const sessions = useMemo(
@@ -34,10 +33,11 @@ export function useAnnotationSessions(
             await callCore('saveAnnotations', { projectDir, imageId, objects })
           },
         },
-        (result) => onSaved.current(result),
+        { onSaved: (imageId, count) => onSaved.current(imageId, count), onUnsaved: setUnsaved },
       ),
     [projectDir],
   )
+  useEffect(() => () => sessions.close(), [sessions])
 
-  return { sessions, counts, saveError }
+  return { sessions, counts, unsaved }
 }

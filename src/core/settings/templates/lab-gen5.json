@@ -1,6 +1,6 @@
 {
   "version": 6,
-  "name": "Lab organoids (Gen5)",
+  "name": "Gen5",
   "description": "BioTek Gen5 single-channel TIFFs named like A1ROI1_..._[Confocal DAPI 405,442]_001.tif. Reproduces if-analysis: ImageJ-style 8-bit conversion, thresholded mean score, per-patient GFP/TRITC thresholds.",
   "inputs": {
     "matchOn": "filename",
@@ -19,7 +19,7 @@
   "segmentation": {
     "model": "vit_t_lm",
     "inputs": { "image": "DAPI" },
-    "classes": ["Organoid"],
+    "classes": ["Object"],
     "overlap": "clip",
     "segmentOn": "key"
   },
@@ -30,7 +30,7 @@
     "background": "median-outside"
   },
   "export": {
-    "columns": { "thresholded_mean": "score", "object": "organoid_id", "n_images": "n_roi", "n_objects": "n_organoids" },
+    "columns": { "thresholded_mean": "score", "n_images": "n_roi" },
     "columnOrder": ["sample", "roi", "object", "channel", "thresholded_mean", "patient", "treatment", "threshold"],
     "summaries": [
       { "name": "ROI summary", "by": ["sample", "roi"] },

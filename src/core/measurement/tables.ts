@@ -1,5 +1,5 @@
 import { measuredChannels } from '../settings/channelRules'
-import { columnLayout, measurementColumnIds, rowsPerChannel } from '../settings/columns'
+import { columnLayout, columnName, measurementColumnIds, rowsPerChannel } from '../settings/columns'
 import { MEASUREMENTS_SHEET, type Metric, type Settings } from '../settings/schema'
 import type { ImageMeasurement } from './measure'
 import { isObjectMetric, isWholeNumberMetric, meanOf, metricOf, objectMetrics, type ObjectMetrics } from './metrics'
@@ -8,7 +8,7 @@ import { cutoff, describeThresholdKey, thresholdKey, type Thresholds } from './t
 // The export's tables, laid out by the settings: one measurements table with
 // a row per object and measured channel (a row per object when only object
 // metrics such as the area are measured), and one summary per
-// `export.summaries` entry. For the Lab organoids template that is if-analysis'
+// `export.summaries` entry. For the Gen5 template that is if-analysis'
 // measurements.csv and the quantification notebook's sheets. Groups and rows
 // sort like Python/pandas strings (by code unit, so "ROI10" < "ROI2"). Pure.
 
@@ -32,7 +32,7 @@ export function measurementTables(
   // Without rows per channel no channel is read, so no threshold is missing.
   const channels = perChannel ? measuredChannels(settings) : []
   const { metrics } = settings.measurement
-  const name = (id: string) => settings.export.columns[id] ?? id
+  const name = (id: string) => columnName(settings, id)
   const columnIds = measurementColumnIds(settings)
   // Summaries carry fields left out of the measurements table too.
   const fieldIds = columnLayout(settings).filter((id) => !SPECIAL_COLUMNS.has(id) && !metrics.includes(id as Metric))

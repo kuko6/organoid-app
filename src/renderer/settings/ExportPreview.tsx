@@ -3,6 +3,7 @@ import { useRef, useState, type DragEvent } from 'react'
 import type { GroupedImage } from '../../core/grouping/groupFiles'
 import {
   columnName,
+  defaultColumnName,
   hiddenColumnIds,
   hideColumn,
   moveColumn,
@@ -171,7 +172,7 @@ function ColumnMenu(props: {
             <input
               autoFocus
               value={settings.export.columns[column.id] ?? ''}
-              placeholder={column.id}
+              placeholder={defaultColumnName(column.id)}
               spellCheck={false}
               onChange={(event) => onChange(renameColumn(settings, column.id, event.target.value))}
               onBlur={(event) => onChange(renameColumn(settings, column.id, event.target.value.trim()))}

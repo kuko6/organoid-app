@@ -102,7 +102,7 @@ describe('tables', () => {
     const { tables, warnings } = measurementTables(images, lab, thresholds)
     const [measurements] = tables
     expect(measurements.columns.map((column) => column.name)).toEqual([
-      'sample', 'roi', 'organoid_id', 'channel', 'score', 'patient', 'treatment', 'threshold',
+      'sample', 'roi', 'object_id', 'channel', 'score', 'patient', 'treatment', 'threshold',
     ])
     // Python sorts "ROI10" before "ROI2"; per image all GFP rows, then TRITC.
     expect(measurements.rows.slice(0, 4)).toEqual([
@@ -122,7 +122,7 @@ describe('tables', () => {
   it('leaves removed columns out of the measurements table, not out of the summaries', () => {
     const settings = hideColumn(hideColumn(lab, 'treatment'), 'threshold')
     const [measurements, roi] = measurementTables(images, settings, thresholds).tables
-    expect(measurements.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'organoid_id', 'channel', 'score', 'patient'])
+    expect(measurements.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'object_id', 'channel', 'score', 'patient'])
     expect(measurements.rows[0]).toEqual(['A1', 'ROI10', 1, 'GFP', 0, '1'])
     expect(roi.columns.map((column) => column.name)).toContain('treatment')
   })
@@ -130,7 +130,7 @@ describe('tables', () => {
   it('writes one row per object when only the area is measured, with no channel or threshold', () => {
     const area = { ...lab, export: { ...lab.export, columnOrder: [] }, measurement: { ...lab.measurement, metrics: ['area' as const] } }
     const [measurements, roi] = measurementTables(images, area, {}).tables
-    expect(measurements.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'organoid_id', 'area', 'treatment', 'patient'])
+    expect(measurements.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'object_id', 'area', 'treatment', 'patient'])
     expect(measurements.rows).toEqual([
       ['A1', 'ROI10', 1, 100, 'A', '1'],
       ['A1', 'ROI10', 2, 200, 'A', '1'],
@@ -138,7 +138,7 @@ describe('tables', () => {
       ['A1', 'ROI2', 1, 100, 'A', '1'],
       ['B1', 'ROI1', 1, 100, 'B', '1'],
     ])
-    expect(roi.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'treatment', 'patient', 'mean_area', 'n_organoids'])
+    expect(roi.columns.map((column) => column.name)).toEqual(['sample', 'roi', 'treatment', 'patient', 'mean_area', 'n_objects'])
     expect(roi.rows[0]).toEqual(['A1', 'ROI10', 'A', '1', 200, 3])
     // No missing thresholds: nothing reads a channel.
     expect(measurementTables(images, area, {}).warnings).toEqual([])
@@ -155,7 +155,7 @@ describe('tables', () => {
   it('summarises like the notebook: per ROI, per sample, and per sample with each ROI counted once', () => {
     const [, roi, sample, roiWeighted] = measurementTables(images, lab, thresholds).tables
     expect(roi.columns.map((column) => column.name)).toEqual([
-      'sample', 'roi', 'patient', 'treatment', 'mean_score_GFP', 'mean_score_TRITC', 'n_organoids',
+      'sample', 'roi', 'patient', 'treatment', 'mean_score_GFP', 'mean_score_TRITC', 'n_objects',
     ])
     expect(roi.rows).toEqual([
       ['A1', 'ROI10', '1', 'A', 80 / 3, 2, 3],
@@ -163,9 +163,9 @@ describe('tables', () => {
       ['B1', 'ROI1', '1', 'B', 100, 10, 1],
     ])
     expect(sample.columns.map((column) => column.name)).toEqual([
-      'sample', 'patient', 'treatment', 'mean_score_GFP', 'mean_score_TRITC', 'n_roi', 'n_organoids',
+      'sample', 'patient', 'treatment', 'mean_score_GFP', 'mean_score_TRITC', 'n_roi', 'n_objects',
     ])
-    // Organoid-weighted: (0 + 20 + 60 + 30) / 4; ROI-weighted: (80/3 + 30) / 2.
+    // Object-weighted: (0 + 20 + 60 + 30) / 4; ROI-weighted: (80/3 + 30) / 2.
     expect(sample.rows[0]).toEqual(['A1', '1', 'A', 110 / 4, 11 / 4, 2, 4])
     expect(roiWeighted.name).toBe('Sample summary ROI-weighted')
     expect(roiWeighted.rows[0]).toEqual(['A1', '1', 'A', (80 / 3 + 30) / 2, (2 + 5) / 2, 2, 4])

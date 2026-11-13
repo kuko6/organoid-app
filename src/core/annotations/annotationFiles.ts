@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { writeFileAtomic } from '../io/writeFileAtomic'
+import { SerialTasks } from '../util/serialTasks'
 import { annotationFileName } from './fileNames'
 import { fromFeatureCollection, toFeatureCollection } from './geojson'
 import type { AnnotationObject } from './types'
@@ -14,7 +15,7 @@ export const ANNOTATIONS_FOLDER = 'annotations'
  */
 export class AnnotationFiles {
   private readonly folder: string
-  private readonly writes = new Map<string, Promise<void>>()
+  private readonly writes = new SerialTasks()
 
   constructor(projectDir: string) {
     this.folder = path.join(projectDir, ANNOTATIONS_FOLDER)
@@ -23,7 +24,7 @@ export class AnnotationFiles {
   /** The image's objects; an image without a file has none. */
   async read(imageName: string, defaultClass: string): Promise<AnnotationObject[]> {
     const file = this.path(imageName)
-    await this.writes.get(file)?.catch(() => {})
+    await this.writes.settled(file)
     let text: string
     try {
       text = await readFile(file, 'utf8')
@@ -43,11 +44,7 @@ export class AnnotationFiles {
     // Compact: indentation puts every coordinate on its own lines and more
     // than doubles the file. Any JSON viewer pretty-prints it when needed.
     const text = `${JSON.stringify(toFeatureCollection(imageName, objects))}\n`
-    const write = (this.writes.get(file) ?? Promise.resolve())
-      .catch(() => {}) // A failed write is reported to its caller; later writes still run.
-      .then(() => writeFileAtomic(file, text))
-    this.writes.set(file, write)
-    await write
+    await this.writes.run(file, () => writeFileAtomic(file, text))
   }
 
   /**

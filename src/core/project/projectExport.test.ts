@@ -83,15 +83,15 @@ describe('project export', () => {
     const annotations = path.join(result.folder, 'annotations')
     expect((await readdir(annotations)).sort()).toEqual(['A1ROI1.geojson', 'A1ROI2.geojson'])
     const exported = JSON.parse(await readFile(path.join(annotations, 'A1ROI1.geojson'), 'utf8'))
-    // Pixel edges, as stored; numbered by order as organoid_id.
+    // Pixel edges, as stored; numbered by order as object_id.
     expect(exported.features[0].geometry.coordinates).toEqual([[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]])
-    expect(exported.features[0]).toMatchObject({ id: 1, properties: { sample: 'A1', roi: 'ROI1', organoid_id: 1 } })
+    expect(exported.features[0]).toMatchObject({ id: 1, properties: { sample: 'A1', roi: 'ROI1', object_id: 1 } })
     expect(JSON.parse(await readFile(path.join(annotations, 'A1ROI2.geojson'), 'utf8')).features).toEqual([])
 
     // GFP 0, 10 in 8 bits: (v - 0) * 256 / 71 + 0.5 -> 0 and 36; the score is their mean.
     const csv = await readFile(path.join(result.folder, 'measurements.csv'), 'utf8')
     expect(csv).toBe(
-      'sample,roi,organoid_id,channel,score,patient,treatment,threshold\r\n' +
+      'sample,roi,object_id,channel,score,patient,treatment,threshold\r\n' +
         'A1,ROI1,1,GFP,18.0,1,A,0\r\n' +
         // TRITC 1000, 1001 over 1000-1007: 0.5 -> 0 and 32.5 -> 32.
         'A1,ROI1,1,TRITC,16.0,1,A,0\r\n',

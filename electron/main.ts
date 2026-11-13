@@ -26,6 +26,12 @@ import {
   type Appearance,
 } from './appearance'
 
+// The app was called Organoid ("organoid-app"), and Electron names the
+// folder holding the project library, templates and preferences after the
+// app. Pinned before anything reads it, so renaming the app keeps them.
+app.setPath('userData', path.join(app.getPath('appData'), 'organoid-app'))
+app.setName('Outliner')
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DIST = path.join(here, '..', 'dist')
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
@@ -34,6 +40,8 @@ let window: BrowserWindow | null = null
 let core: UtilityProcess | null = null
 /** Set on quit, when the core is stopped on purpose. */
 let quitting = false
+/** How long a quit waits for the core to finish its saves before stopping it anyway (ms). */
+const CORE_STOP_TIMEOUT_MS = 5000
 /** The person's theme as the page last reported it (appearance.ts); read once the app is ready. */
 let appearance: Appearance = DEFAULT_APPEARANCE
 const appearanceFile = () => path.join(app.getPath('userData'), 'appearance.json')
@@ -49,10 +57,10 @@ function startCore() {
   const modelsDir = app.isPackaged ? path.join(process.resourcesPath, 'models') : path.join(app.getAppPath(), 'models')
   const args = [`--user-data=${app.getPath('userData')}`, `--models-dir=${modelsDir}`]
   core = utilityProcess.fork(path.join(here, 'core.js'), args, {
-    serviceName: 'Organoid core',
+    serviceName: 'Outliner core',
   })
   core.on('exit', (code) => {
-    console.error(`Core process exited with code ${code}`)
+    if (!quitting) console.error(`Core process exited with code ${code}`)
     core = null
     // The page's calls in flight would never be answered: tell it, so it can
     // fail them and offer a reload (which starts a new core, see below).
@@ -75,7 +83,7 @@ function createWindow() {
     height: 900,
     // The page's own window colour, so a light theme doesn't open on a dark frame.
     backgroundColor: launchBackground(appearance, nativeTheme.shouldUseDarkColors),
-    title: 'Organoid app',
+    title: 'Outliner',
     webPreferences: {
       preload: path.join(here, 'preload.mjs'),
       contextIsolation: true,
@@ -224,12 +232,27 @@ app.on('window-all-closed', () => {
 })
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  if (!quitting && BrowserWindow.getAllWindows().length === 0) createWindow()
 })
 
 app.on('before-quit', () => {
   quitting = true
-  core?.kill()
+})
+
+// The windows are closed by now, and each page sent its last saves as it
+// closed (useProjectFile.ts). The core is asked to stop, which it does once
+// those are written (coreProcess.ts), and only then the app quits. A core
+// that takes too long (an export under way) is stopped as before.
+app.on('will-quit', (event) => {
+  const running = core
+  if (!running) return
+  event.preventDefault()
+  const timeout = setTimeout(() => running.kill(), CORE_STOP_TIMEOUT_MS)
+  running.once('exit', () => {
+    clearTimeout(timeout)
+    app.quit()
+  })
+  sendToCore({ type: 'shutdown' })
 })
 
 /**

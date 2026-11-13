@@ -74,7 +74,7 @@ describe('rankTemplates', () => {
     const gen5 = ['DAPI', 'GFP', 'TRITC'].map(
       (channel, index) => `A1ROI1_-2_${index + 2}_1_ZProj[Confocal ${channel}]_001.tif`,
     )
-    expect(rankTemplates(gen5, BUILT_IN_TEMPLATES)[0].template.name).toBe('Lab organoids (Gen5)')
+    expect(rankTemplates(gen5, BUILT_IN_TEMPLATES)[0].template.name).toBe('Gen5')
 
     const generic = ['well1_DAPI.tif', 'well1_GFP.tif', 'well2_DAPI.tif', 'well2_GFP.tif']
     expect(rankTemplates(generic, BUILT_IN_TEMPLATES)[0].template.name).toBe('One file per channel')
@@ -121,6 +121,10 @@ describe('export columns', () => {
     const renamed = renameColumn(lab, 'channel', 'stain')
     expect(columnName(renamed, 'channel')).toBe('stain')
     expect(renameColumn(renamed, 'channel', ' ').export.columns.channel).toBeUndefined()
+    // The object's number exports as object_id unless renamed; typing that name back drops the rename.
+    expect(columnName(lab, 'object')).toBe('object_id')
+    expect(columnName(renameColumn(lab, 'object', 'spheroid'), 'object')).toBe('spheroid')
+    expect(renameColumn(lab, 'object', 'object_id').export.columns.object).toBeUndefined()
     const moved = moveColumn(lab, 'channel', -1)
     expect(measurementColumnIds(moved).slice(0, 4)).toEqual(['sample', 'roi', 'channel', 'object'])
     expect(moveColumn(lab, 'sample', -1)).toBe(lab)

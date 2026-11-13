@@ -1,6 +1,7 @@
-# Organoid app: agent guide
+# Outliner: agent guide
 
-A standalone Electron app for outlining objects (organoids, spheroids, …) in
+Outliner (formerly Organoid; the repo, package and data folder keep that
+name) is a standalone Electron app for outlining objects (organoids, spheroids, …) in
 multichannel microscopy images and measuring them. It split off from the WSI
 viewer (`~/Developer/wsi-viewer/electron-viv-demo`), whose minimal surface is
 the source of the copied viewer and annotation code.
@@ -35,9 +36,11 @@ saved Settings object; a **project** copies one at creation.
   dialog save the current settings as one. Template files cross the core
   boundary only through `dialog:openFile` / `dialog:saveFile`, which grant
   exactly the chosen file.
-- "Lab organoids (Gen5)" must keep reproducing `~/Developer/kami/if-analysis`:
+- "Gen5" must keep reproducing `~/Developer/kami/if-analysis`:
   grouping like `src/utils.py::_parse_filename`, ImageJ-style `to_uint8`, the
   thresholded-mean score, per-patient thresholds, and its GeoJSON format.
+  Its names are the app's own (class Object, `object_id`, `n_objects`):
+  if-analysis' notebooks are not a constraint, only its numbers and files.
 - File filters (`inputs.include` / `exclude`) are lists of regex rules on
   the path below the data folder, whatever `matchOn` is, so folders can be
   skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
@@ -70,13 +73,13 @@ src/core/          Node side; everything except process/ is pure or plain fs
   annotations/     object type, polygon geometry, file names, per-image GeoJSON files (if-analysis/QuPath shape)
   segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
   measurement/     conversions, per-object histograms, metrics, export tables, measurements/ working files
-  util/            shared helpers (PromiseCache, file names), Node-free
+  util/            shared helpers (PromiseCache, SerialTasks, file names), Node-free
   io/              writeFileAtomic (temp file, fsync, rename), for every folder that saves
   project/         project.json, the project library, recents, ProjectStore (open projects, serialised saves)
   process/         the utility process: bootstrap/transport, handlers, folder access
-  protocol.ts      the typed renderer ↔ core method table
+  protocol.ts      the renderer ↔ core method table: a zod params schema and a result type per method
 src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the root
-  lib/             used by every feature: coreClient, keyboard commands (physical-key bindings), colours, Select and Menu, ColourField, NumberField, Notice
+  lib/             used by every feature: coreClient, SaveQueue, keyboard commands (physical-key bindings), colours, Select and Menu, ColourField, NumberField, Notice
   viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
   annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
   measurement/     the Thresholds and Measurements panels: histogram, auto thresholds, highlight, scores
@@ -126,6 +129,24 @@ image id. Pixel planes cross the MessagePort once per image.
   Trash run in main (`project:reveal`, `project:trash`, since the utility
   process has no `shell`). Main reveals only folders holding a `project.json`
   and trashes only those directly in the library, after a native confirm.
+### Saving
+
+- Nothing has a Save button. Outlines are sent to the core on every committed
+  change; project.json parts (`display`, `statuses`, `lastImage`,
+  `thresholds`, `settings`) 400 ms after the last edit, each part whole.
+  Both go through `lib/saveQueue.ts`: a key (image id, part) is saved only
+  once its newest save succeeded, and a failed one is sent again (every 5 s,
+  with the next change, when the workspace is left). The top bar names what
+  isn't saved (`workspace/saveProblem.ts`) until it is.
+- The core writes each file's saves in the order asked (`util/serialTasks.ts`)
+  and atomically (`io/writeFileAtomic.ts`).
+- Closing the window or quitting: the page sends pending project parts on
+  `beforeunload` (`useProjectFile.ts`). On quit main does not kill the core:
+  at `will-quit` it sends `shutdown`, and the core exits once every page's
+  port has closed and no request is being handled (`coreProcess.ts`); main
+  kills it after 5 s. A write that matters must therefore be awaited by its
+  handler; background work (measurement refresh) is dropped.
+
 If the core process stops, main tells the page (`core-exited`): pending and
 later calls fail, and the app offers a reload, which starts a new core. If
 the page crashes, main asks (Reload / Quit) instead of leaving it blank.
@@ -221,7 +242,8 @@ imported first) so it never tries `new Function`.
   file stores them, so the panel shows what the export writes; metrics and
   cutoffs apply in the renderer.
 - Tables (`measurement/tables.ts`) are laid out by `settings.export`:
-  `columns` renames (also `object`, `n_images`, `n_objects`), `columnOrder`,
+  `columns` renames (also `object`, exported as `object_id` unless renamed
+  (`defaultColumnName`), `n_images`, `n_objects`), `columnOrder`,
   `hidden` (columns left out of the measurements table, still carried by
   summaries; metrics are removed from `measurement.metrics` instead),
   and `summaries` (named sheets grouped `by` fields, weighted per object or
@@ -328,8 +350,13 @@ to extend, well organised, and commented where the *why* isn't obvious.
   a hook, `camelCase.ts` logic, and `camelCase.test.ts` the tests of that one
   module. A `.ts` file exporting a class is `PascalCase.ts` (e.g.
   `viewer/InteractiveDetailView.ts`, a deck.gl subclass).
-- New core functionality is a protocol method (`protocol.ts`) plus a handler
-  (`process/handlers.ts`); `coreProcess.ts` stays bootstrap and transport.
+- New core functionality is a protocol method (`protocol.ts`: a params schema
+  and a result type) plus a handler (`process/handlers.ts`); `coreProcess.ts`
+  stays bootstrap and transport. It parses every request with its schema, so
+  handlers get checked params and never parse their own. The page is not
+  trusted: `updateProject` takes only the parts in `ProjectPatchSchema`
+  (`project/projectParts.ts`, strict), because the data folder in project.json
+  is granted to the core when a project opens.
 - Share instead of duplicating: e.g. `channelMatcher` serves both grouping
   and image loading.
 - Comments explain decisions and third-party quirks, not what the code says.

@@ -7,13 +7,14 @@ import type { Settings } from '../../core/settings/schema'
 import { pointOf, type InteractionEvent, type PointerInfo, type ViewerOverlay } from '../viewer/overlay'
 import type { AnnotationDocument, AnnotationDocumentState } from './annotationDocument'
 import { useAnnotationLayers } from './useAnnotationLayers'
+import { useBrushEditing } from './useBrushEditing'
 import { useDrawing, type DrawingTool } from './useDrawing'
 import type { OutlineLook } from './useOutlineLook'
 import { usePromptInput } from './usePromptInput'
 import { useShapeEditing, type EditableShape } from './useShapeEditing'
 import { useTemporaryPan } from './useTemporaryPan'
 
-export type AnnotationTool = 'edit' | 'prompt' | 'freehand' | 'polygon'
+export type AnnotationTool = 'edit' | 'prompt' | 'freehand' | 'polygon' | 'brush'
 
 /**
  * The annotation tools for the open image: turns pointer input into document
@@ -26,6 +27,9 @@ export type AnnotationTool = 'edit' | 'prompt' | 'freehand' | 'polygon'
  * objects can be made in a row without pressing C. The prompts are part of
  * the document: keeping the draft or drawing another outline clears them, and
  * undo takes back one click with its outline.
+ *
+ * Outlines, kept or draft, are corrected with the Brush tool
+ * (`useBrushEditing`) or, selected, by their vertices (`useShapeEditing`).
  *
  * With overlap "clip", every outline is kept out of the committed objects
  * when it becomes the draft, when an edit gesture ends and again on commit.
@@ -128,13 +132,29 @@ export function useAnnotationTools(args: {
     onCommit,
     onRestore,
   })
-  gestureActive.current = () => drawing.isActive() || editing.dragging
+  // Hidden outlines can't be brushed: only what shows (the draft, the selection).
+  const { hidden } = args.look
+  const brushable = useMemo(
+    () => (hidden ? shapes.filter((shape) => shape.id === draft?.id || shape.id === selectedId) : shapes),
+    [hidden, shapes, draft, selectedId],
+  )
+  const brush = useBrushEditing({
+    enabled: document !== null && tool === 'brush' && !panning,
+    image,
+    shapes: brushable,
+    onSelect: setSelectedId,
+    onPreview,
+    onCommit,
+    onRestore,
+  })
+  gestureActive.current = () => drawing.isActive() || editing.dragging || brush.stroking
 
   const layers = useAnnotationLayers({
     objects: objects ?? [],
     draft,
     selectedId,
     look: args.look,
+    brush: brush.cursor,
     live: { tool: drawingTool, points: drawing.livePoints, hover: drawing.hoverPoint },
     onPolygonVertexClick: drawing.onPolygonVertexClick,
     prompts: {
@@ -160,7 +180,7 @@ export function useAnnotationTools(args: {
       : null,
   })
 
-  /** Edit tool: a click inside an outline selects it (the draft wins), elsewhere clears. */
+  /** Select and Brush tools: a click inside an outline selects it (the draft wins), elsewhere clears. */
   const selectAt = (info: PointerInfo) => {
     const point = pointOf(info)
     if (!point) return
@@ -168,19 +188,18 @@ export function useAnnotationTools(args: {
     setSelectedId(hit?.id ?? null)
   }
 
-  // Drawing and prompt input each ignore drags that aren't theirs.
-  const both =
-    (first: (info: PointerInfo, event: InteractionEvent) => void, second: (info: PointerInfo, event: InteractionEvent) => void) =>
-    (info: PointerInfo, event: InteractionEvent) => {
-      first(info, event)
-      second(info, event)
-    }
+  // Drawing, prompt input and the brush each ignore drags that aren't theirs.
+  const each =
+    (...handlers: ((info: PointerInfo, event: InteractionEvent) => void)[]) =>
+    (info: PointerInfo, event: InteractionEvent) =>
+      handlers.forEach((handler) => handler(info, event))
 
   const overlay: ViewerOverlay = {
     layers,
     blockDragPan:
       !panning &&
       (drawingTool !== null ||
+        tool === 'brush' ||
         promptInput.boxMode ||
         promptInput.pointState !== null ||
         editing.dragging ||
@@ -189,19 +208,22 @@ export function useAnnotationTools(args: {
       panning,
       hover: editing.hover,
       dragging: editing.dragging,
-      precise: drawingTool !== null || tool === 'prompt',
+      precise: drawingTool !== null || tool === 'prompt' || tool === 'brush',
       promptPoint: promptInput.pointState,
     }),
     onClick: (info: PointerInfo, event: InteractionEvent) => {
       if (panning) return
-      if (tool === 'edit') selectAt(info)
+      if (tool === 'edit' || tool === 'brush') selectAt(info)
       else if (tool === 'prompt') promptInput.handlers.onClick(info, event)
       else drawing.handlers.onClick(info, event)
     },
-    onHover: drawing.handlers.onHover,
-    onDragStart: both(drawing.handlers.onDragStart, promptInput.handlers.onDragStart),
-    onDrag: both(drawing.handlers.onDrag, promptInput.handlers.onDrag),
-    onDragEnd: both(drawing.handlers.onDragEnd, promptInput.handlers.onDragEnd),
+    onHover: (info: PointerInfo) => {
+      drawing.handlers.onHover(info)
+      brush.handlers.onHover(info)
+    },
+    onDragStart: each(drawing.handlers.onDragStart, promptInput.handlers.onDragStart, brush.handlers.onDragStart),
+    onDrag: each(drawing.handlers.onDrag, promptInput.handlers.onDrag, brush.handlers.onDrag),
+    onDragEnd: each(drawing.handlers.onDragEnd, promptInput.handlers.onDragEnd, brush.handlers.onDragEnd),
     onContextMenu: promptInput.handlers.onContextMenu,
   }
 
@@ -269,7 +291,7 @@ function cursorClass(state: {
   panning: boolean
   hover: 'body' | 'vertex' | null
   dragging: boolean
-  /** A tool that places points: drawing and prompts get the crosshair. */
+  /** A tool that places points or brushes: drawing, prompts and the brush get the crosshair. */
   precise: boolean
   /** A prompt point is under the pointer or being dragged. */
   promptPoint: 'hover' | 'drag' | null

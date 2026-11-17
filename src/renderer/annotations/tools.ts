@@ -36,4 +36,10 @@ export const TOOLS: ToolDefinition[] = [
     key: { code: 'KeyP' },
     hint: 'Click to place points; double-click, Enter or the first point finishes',
   },
+  {
+    id: 'brush',
+    label: 'Brush',
+    key: { code: 'KeyB' },
+    hint: 'Reshape an outline: drag from inside it to push its edge out, from outside to push it in. Zoom in for a finer brush; hold Space to pan',
+  },
 ]

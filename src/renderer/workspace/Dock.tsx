@@ -1,6 +1,7 @@
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
+  IconBrush,
   IconCheck,
   IconChevronUp,
   IconChevronsRight,
@@ -38,6 +39,7 @@ const TOOL_ICONS: Record<AnnotationTool, Icon> = {
   prompt: IconClick,
   freehand: IconSketching,
   polygon: IconPolygon,
+  brush: IconBrush,
 }
 
 const tool = (id: AnnotationTool): ToolDefinition => TOOLS.find((each) => each.id === id)!
@@ -48,7 +50,8 @@ function DockIcon({ icon: Icon }: { icon: Icon }) {
 
 /**
  * The tool bar floating at the bottom of the image: Select, Auto-outline
- * (with the channel it looks at), the drawing tool, then Outline and Keep,
+ * (with the channel it looks at), the drawing tool, the Brush that corrects
+ * what they made, then Outline and Keep,
  * then Done with undo and redo above it. One action at a time is marked as
  * the suggested next step.
  */
@@ -99,6 +102,7 @@ export function Dock(props: {
         {autoOutline && <ModelInputPicker {...props.modelInputs} />}
       </span>
       <DrawButton current={props.tool} ready={situation.ready} onSelect={props.onToolChange} />
+      <ToolButton tool={tool('brush')} current={props.tool} ready={situation.ready} onSelect={props.onToolChange} />
 
       <span className="dock-separator" aria-hidden="true" />
       {showsOutline(situation) &&

@@ -70,7 +70,7 @@ src/core/          Node side; everything except process/ is pure or plain fs
   settings/        schema, validation, channel rules, built-in templates
   grouping/        groupFiles (pure) and scanFolder (fs)
   images/          TIFF decoding (readTiff), plane layout (OME/ImageJ), pixel helpers, loadImage
-  annotations/     object type, polygon geometry, file names, per-image GeoJSON files (if-analysis/QuPath shape)
+  annotations/     object type, polygon geometry, clipping and brush reshaping, file names, per-image GeoJSON files (if-analysis/QuPath shape)
   segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
   measurement/     conversions, per-object histograms, metrics, export tables, measurements/ working files
   util/            shared helpers (PromiseCache, SerialTasks, file names), Node-free
@@ -234,6 +234,28 @@ imported first) so it never tries `new Function`.
   the stored ones, pixel x at [x, x + 1), which QuPath and if-analysis both
   read (if-analysis shifts by −0.5 for `skimage.draw.polygon`). Problems if-analysis
   would refuse (no pixels, shared pixels) and missing thresholds are reported.
+
+### Editing outlines
+
+- The Brush tool (B; `core/annotations/brush.ts`, `useBrushEditing.ts`)
+  is the main way to correct an outline, kept or draft, as QuPath's brush
+  is: a drag that starts inside an outline adds what the disc sweeps to it,
+  one that starts outside takes it away from the outline whose edge is
+  nearest (`brushTarget`; polygon union and difference, so untouched
+  stretches keep their vertices). The stroke's outline becomes the
+  selection; nothing has to be selected first. The result is always one
+  ring: holes are dropped, of several pieces the largest stays, and the
+  brush never erases an outline. A stroke is one undo step, fitted like any
+  edit (overlap rule, image border), then simplified to within 3% of the
+  brush radius (0.25 to 1 px). It only reshapes: it does not start outlines.
+- The brush has a fixed radius on screen, so zooming sets how fine it is
+  (`PointerInfo.viewport` gives the image px per screen px). Its ring is
+  dashed where a drag would take away. Like the drawing tools it keeps
+  drags for itself; Space pans. It was tried inside the Select tool first
+  (brush near the selected outline, pan elsewhere, Cmd-drag to move) and
+  was confusing there.
+- The Select tool (`useShapeEditing.ts`) stays for selecting, moving an
+  outline (drag inside it) and its vertices.
 
 ### Measurement
 

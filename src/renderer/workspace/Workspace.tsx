@@ -4,6 +4,7 @@ import { hasPrompts } from '../../core/segmentation/prompts'
 import { patternFields } from '../../core/settings/columns'
 import { segmentationSlots, setGroupBy, setSegmentationInput } from '../../core/settings/edit'
 import { cachedLoader } from '../../core/util/promiseCache'
+import { stepBrushSize, type BrushSize } from '../annotations/brushSize'
 import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
 import { useAnnotationTools, type AnnotationTool } from '../annotations/useAnnotationTools'
 import { useImageAnnotations } from '../annotations/useImageAnnotations'
@@ -144,6 +145,8 @@ export function Workspace(props: {
   const [outlinesHidden, setOutlinesHidden] = useState(false)
   const shownColours = useMemo(() => layers.filter((layer) => layer.visible).map((layer) => layer.color), [layers])
   const outlineLook = useOutlineLook(shownColours, outlinesHidden)
+  const { hints, brushSize, update: updatePreferences } = usePreferences()
+  const setBrushSize = (size: BrushSize) => updatePreferences({ brushSize: size })
   const tools = useAnnotationTools({
     document: annotationDocument,
     state: ready?.state ?? null,
@@ -153,6 +156,7 @@ export function Workspace(props: {
     objectClass,
     overlap: file.settings.segmentation.overlap,
     look: outlineLook,
+    brushSize,
   })
 
   // The model sees the channels the settings map to its inputs; the dock
@@ -242,7 +246,6 @@ export function Workspace(props: {
 
   // The settings dialog is modal: shortcuts wait until it closes.
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { hints } = usePreferences()
 
   const commands = workspaceCommands({
     previousImage: () => step(-1),
@@ -251,6 +254,11 @@ export function Workspace(props: {
     toggleChannel,
     soloChannel: soloChannelAt,
     setTool,
+    resizeBrush: (step) => {
+      if (tool !== 'brush') return false
+      setBrushSize(stepBrushSize(brushSize, step))
+      return true
+    },
     segment: segmentation.segment,
     commit: tools.commitDraft,
     doneAndNext,
@@ -379,6 +387,8 @@ export function Workspace(props: {
               options: modelInputOptions,
               onChange: setModelInput,
             }}
+            brushSize={brushSize}
+            onBrushSizeChange={setBrushSize}
           />
         )}
       </section>

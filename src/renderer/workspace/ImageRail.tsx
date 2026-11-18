@@ -1,15 +1,16 @@
 import { IconSearch } from '@tabler/icons-react'
-import { useState, type RefObject } from 'react'
+import { useState, type ReactNode, type RefObject } from 'react'
 import type { GroupedImage } from '../../core/grouping/groupFiles'
 import type { ImageGroup, Statuses } from './imageGroups'
-import { emptyRailMessage, isDone, railGroups, railProgress } from './railView'
+import { emptyRailMessage, isDone, needsCheck, railGroups, railProgress } from './railView'
 import { Select } from '../lib/Select'
 
 /**
  * The image list, grouped by the project's navigator field (chosen under
  * the filter, saved with the project), under the project's progress and a
  * filter. Each row shows its status (a filled dot
- * when done, a hollow ring when not; click to toggle) and object count.
+ * when done, a hollow ring when not; click to toggle), a "!" while an outline
+ * Outline all images wasn't sure of waits to be checked, and its object count.
  */
 export function ImageRail(props: {
   images: readonly GroupedImage[]
@@ -22,11 +23,15 @@ export function ImageRail(props: {
   statuses: Statuses
   /** Committed objects per image name. */
   counts: Record<string, number>
+  /** Names of images with an outline Outline all images wasn't sure of. */
+  doubtful: ReadonlySet<string>
   selectedId: string | null
   onSelect: (id: string) => void
   onSetDone: (name: string, done: boolean) => void
   /** The filter field, so ⌘F can focus it. */
   filterRef: RefObject<HTMLInputElement | null>
+  /** Actions on the whole list, under the progress (Outline all images). */
+  children?: ReactNode
 }) {
   const [query, setQuery] = useState('')
   const [unfinishedOnly, setUnfinishedOnly] = useState(false)
@@ -44,6 +49,7 @@ export function ImageRail(props: {
         <div className="progress" role="progressbar" aria-label="Images done" aria-valuenow={progress.percent}>
           <span style={{ width: `${progress.percent}%` }} />
         </div>
+        {props.children}
         <label className="search">
           <IconSearch aria-hidden="true" size={14} stroke={1.8} />
           <input
@@ -95,6 +101,7 @@ export function ImageRail(props: {
             {group.images.map((image) => {
               const done = isDone(props.statuses, image)
               const count = props.counts[image.name] ?? 0
+              const check = needsCheck(props.doubtful, props.statuses, image)
               return (
                 <li
                   key={image.id}
@@ -123,6 +130,16 @@ export function ImageRail(props: {
                     onClick={() => props.onSelect(image.id)}
                   >
                     <span className="rail-name-text">{image.name}</span>
+                    {check && (
+                      <span
+                        className="rail-check"
+                        role="img"
+                        aria-label="Outline to check"
+                        title="Outline all images wasn't sure of an outline here. Changing the outline or marking the image done clears this."
+                      >
+                        !
+                      </span>
+                    )}
                     {count > 0 && <span className="count">{count}</span>}
                   </button>
                 </li>

@@ -8,7 +8,7 @@ import { issueLines } from '../util/zodIssues'
 // Bump SETTINGS_VERSION on any breaking change and add a step to
 // migrateSettings() so existing projects and shared template files keep
 // opening.
-export const SETTINGS_VERSION = 7
+export const SETTINGS_VERSION = 8
 
 const regexString = z.string().refine(
   (source) => {
@@ -96,6 +96,19 @@ const SegmentationSchema = z.object({
   // image size. 1 removes the wobble of that grid, which is not detail the
   // model saw; 0 traces the mask exactly.
   smoothing: z.number().min(0).max(4).default(1),
+  // "Outline all images" (segmentation/findObjects.ts): which objects it
+  // outlines in each image on its own. "largest" keeps only the largest (one
+  // spheroid per well), "all" every one. Pieces under minArea pixels (as the
+  // area column counts them) are left alone either way. compare is a second
+  // channel where the whole object shows (a nuclear stain): outlines are
+  // picked to agree with it too, and marked when they don't; null for none.
+  find: z
+    .object({
+      objects: z.enum(['largest', 'all']).default('all'),
+      minArea: z.number().int().min(1).default(5000),
+      compare: z.string().min(1).nullable().default(null),
+    })
+    .default({ objects: 'all', minArea: 5000, compare: null }),
 })
 
 const MeasurementSchema = z.object({
@@ -207,6 +220,10 @@ const CurrentSettingsSchema = SettingsShape.superRefine((settings, ctx) => {
     if (!labels.includes(label)) {
       issue(['segmentation', 'inputs', slot], `Unknown channel "${label}"`)
     }
+  }
+  const { compare } = settings.segmentation.find
+  if (compare !== null && !labels.includes(compare)) {
+    issue(['segmentation', 'find', 'compare'], `Unknown channel "${compare}"`)
   }
   const { thresholds } = settings.measurement
   if (thresholds.scope === 'field' && !fields.includes(thresholds.field ?? '')) {
@@ -330,6 +347,11 @@ function migrateSettings(json: unknown): unknown {
       next = rest
     }
     settings = { ...settings, version: 7, segmentation: next }
+  }
+  if (settings.version === 7) {
+    // 8 added segmentation.find (Outline all images, with an optional
+    // channel to compare with); its defaults need nothing from 7.
+    settings = { ...settings, version: 8 }
   }
   return settings
 }

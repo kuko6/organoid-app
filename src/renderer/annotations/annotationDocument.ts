@@ -30,6 +30,15 @@ export type Draft = {
   createdAt: string
 }
 
+/** An outline made elsewhere, to be added as an object. */
+export type NewOutline = {
+  points: Point[]
+  source: AnnotationSource
+  prompts?: Prompts
+  /** Outline all images wasn't sure of it (AnnotationObject.doubtful). */
+  doubtful?: boolean
+}
+
 type Contents = { objects: AnnotationObject[]; draft: Draft | null; prompts: Prompts }
 
 export type AnnotationDocumentState = Contents & {
@@ -66,6 +75,11 @@ export type AnnotationDocument = {
   undoPrompts(): boolean
   /** Turns the draft into an object of `className`; returns it, or null without a draft. */
   commitDraft(className: string): AnnotationObject | null
+  /**
+   * Adds finished outlines (Outline all images) as objects of `className`
+   * with the next indexes, in one step, so Undo takes them all back.
+   */
+  addObjects(outlines: readonly NewOutline[], className: string): AnnotationObject[]
   deleteObject(id: string): void
   /**
    * Geometry not recorded in history: live drags, and an outline's final
@@ -117,9 +131,7 @@ export function createAnnotationDocument(
     if (draft?.id === id) return { ...contents, draft: { ...draft, points } }
     return {
       ...contents,
-      objects: contents.objects.map((object) =>
-        object.id === id ? { ...object, points, ...(stamp ? { updatedAt: now() } : {}) } : object,
-      ),
+      objects: contents.objects.map((object) => (object.id === id ? (stamp ? edited(object, points, now()) : { ...object, points }) : object)),
     }
   }
 
@@ -235,6 +247,27 @@ export function createAnnotationDocument(
       return object
     },
 
+    addObjects(outlines, className) {
+      if (outlines.length === 0) return []
+      const timestamp = now()
+      const first = Math.max(0, ...contents.objects.map((existing) => existing.index)) + 1
+      const added = outlines.map(
+        (outline, order): AnnotationObject => ({
+          id: newId(),
+          index: first + order,
+          class: className,
+          source: outline.source,
+          points: outline.points,
+          ...(outline.prompts ? { prompts: outline.prompts } : {}),
+          ...(outline.doubtful ? { doubtful: true } : {}),
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        }),
+      )
+      record({ ...contents, objects: [...contents.objects, ...added] })
+      return added
+    },
+
     deleteObject(id) {
       if (contents.draft?.id === id) {
         // A model draft takes its prompts with it.
@@ -272,6 +305,15 @@ export function createAnnotationDocument(
       publish()
     },
   }
+}
+
+/**
+ * The object with a finished change to its outline. Someone has looked at
+ * it now, so Outline all images' doubt goes.
+ */
+function edited(object: AnnotationObject, points: Point[], updatedAt: string): AnnotationObject {
+  const { doubtful: _checked, ...rest } = object
+  return { ...rest, points, updatedAt }
 }
 
 function samePoints(a: readonly Point[], b: readonly Point[]): boolean {

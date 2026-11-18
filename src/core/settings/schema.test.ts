@@ -73,6 +73,18 @@ describe('cross-field validation', () => {
     expect(errors({ ...labGen5, segmentation: { ...labGen5.segmentation, overlap: 'block' } }).length).toBeGreaterThan(0)
   })
 
+  it('migrates version 7 settings, which had no Outline all images choices, to the defaults', () => {
+    const v7 = { ...labGen5, version: 7 }
+    expect(loadSettings(v7)).toEqual(loadSettings(labGen5))
+    expect(loadSettings(v7).segmentation.find).toEqual({ objects: 'all', minArea: 5000, compare: null })
+    const largest = { ...labGen5, segmentation: { ...labGen5.segmentation, find: { objects: 'largest' } } }
+    expect(loadSettings(largest).segmentation.find).toEqual({ objects: 'largest', minArea: 5000, compare: null })
+    const tiny = { ...labGen5, segmentation: { ...labGen5.segmentation, find: { minArea: 0 } } }
+    expect(errors(tiny).length).toBeGreaterThan(0)
+    const unknown = { ...labGen5, segmentation: { ...labGen5.segmentation, find: { compare: 'Hoechst' } } }
+    expect(errors(unknown)).toEqual(['Unknown channel "Hoechst"'])
+  })
+
   it('migrates version 4 filters, a single regex each, to lists of rules', () => {
     const v4 = { ...labGen5, version: 4, inputs: { ...labGen5.inputs, include: 'ZProj' } }
     expect(loadSettings(v4).inputs).toMatchObject({ include: ['ZProj'], exclude: [] })

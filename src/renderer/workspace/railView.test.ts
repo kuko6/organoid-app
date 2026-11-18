@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GroupedImage } from '../../core/grouping/groupFiles'
 import { groupImages } from './imageGroups'
-import { emptyRailMessage, groupHeading, railGroups, railProgress } from './railView'
+import { emptyRailMessage, groupHeading, needsCheck, railGroups, railProgress } from './railView'
 
 const image = (name: string, patient: string, sample: string): GroupedImage => ({
   id: name,
@@ -58,6 +58,13 @@ describe('railProgress', () => {
   it('counts done images', () => {
     expect(railProgress(images, statuses)).toEqual({ text: '1 of 3 done', percent: 33 })
     expect(railProgress([], {})).toEqual({ text: '0 of 0 done', percent: 0 })
+  })
+})
+
+describe('needsCheck', () => {
+  it('marks an image with an unsure outline until it is done', () => {
+    const doubtful = new Set(['A1ROI1', 'B1ROI1'])
+    expect(images.map((each) => needsCheck(doubtful, statuses, each))).toEqual([false, false, true])
   })
 })
 

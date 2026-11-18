@@ -71,7 +71,7 @@ src/core/          Node side; everything except process/ is pure or plain fs
   grouping/        groupFiles (pure) and scanFolder (fs)
   images/          TIFF decoding (readTiff), plane layout (OME/ImageJ), pixel helpers, loadImage
   annotations/     object type, polygon geometry, clipping and brush reshaping, file names, per-image GeoJSON files (if-analysis/QuPath shape)
-  segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
+  segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline, finding objects without clicks
   measurement/     conversions, per-object histograms, metrics, export tables, measurements/ working files
   util/            shared helpers (PromiseCache, SerialTasks, file names), Node-free
   io/              writeFileAtomic (temp file, fsync, rename), for every folder that saves
@@ -234,6 +234,67 @@ imported first) so it never tries `new Function`.
   the stored ones, pixel x at [x, x + 1), which QuPath and if-analysis both
   read (if-analysis shifts by −0.5 for `skimage.draw.polygon`). Problems if-analysis
   would refuse (no pixels, shared pixels) and missing thresholds are reported.
+
+### Outline all images
+
+- "Outline all images", at the top of the image list
+  (`workspace/OutlineAllControl.tsx`, with the run's progress and summary;
+  the top bar had no room), outlines every image that isn't done and has no
+  objects (`outlineTargets`), so people only check and correct (Brush, N). It
+  shows in every project that can outline, greyed out with the reason when no
+  image is left, so people find it. Made for
+  compact spheroids like the reference project `#26B0551282` (one dark
+  spheroid per image in BF, often cut by the image edge); halo/migration
+  spheroids and organoids are not tuned for.
+- Per image (core `findObjects`, `segmentation/findObjects.ts`): locate on the
+  model's first input (`objectCandidates.ts`: stretch like the SAM input,
+  ~256 px grid, blur, the image border's side is background, pieces
+  holes-filled, under `find.minArea` or touching 3+ edges dropped). Dark
+  objects on a bright background (bright field) are split off with Otsu, as
+  their uneven light leaks into a lower threshold (H2's corner), and miss the
+  paler rim, so the outline they expect is the piece grown by `RIM_CELLS` (2
+  cells); bright ones on a dark background (a stain) are cut a quarter of the
+  way up from the background (`EDGE_SHARE`), where Otsu would keep only the
+  bright core (DAPI pieces vs hand outlines: 0.958, Otsu 0.879). The model
+  gets the piece's box padded by 12.5% plus a + point at its deepest cell,
+  and the point alone; of all its masks the one agreeing best on average
+  with the expected shapes wins (`overlapOrder`, `outlineCandidate`, through
+  the usual `maskToOutline`). Then up to three correction clicks, as a person
+  adds them (`correctionClick`): a + in the deepest part every expected shape
+  has and the outline misses, or a − in the deepest part none has and it
+  takes in, at least `CORRECTION_DEPTH` (6) cells deep, each kept only if
+  the outline then agrees better (they fixed G5, B1 and C3; a click that
+  makes things worse, as on E5's lobe, is undone). The expected shapes are the piece's own and,
+  with `find.compare` (a channel where the whole object shows, e.g. DAPI;
+  "Outline all images also looks at" in the Channels step), that channel's
+  piece of the same object (`expectedShapes`, IoU ≥ 0.5). An outline agreeing
+  under `DOUBTFUL_BELOW` (0.9) is "doubtful":
+  saved with it (`AnnotationObject.doubtful`, a GeoJSON property the export
+  leaves out), named in the run's summary and marked "!" in the image list
+  (`needsCheck`) until the outline is changed (`commitPoints` drops it) or
+  the image is marked done. Projects open with those images listed
+  (`AnnotationFiles.tally`); saves keep the list current
+  (`useAnnotationSessions`). `find.objects` keeps the largest or every
+  piece. The core decodes only the input and compared channels and caches
+  neither the image nor the embedding, so the image being worked on stays
+  cached. The model sees only its own input: on DAPI, or bright field and
+  DAPI as RGB, its outlines were worse (0.92, 0.95).
+- The renderer drives it one image at a time (`annotations/outlineAll.ts`,
+  `useOutlineAll.ts`): results go into the image's document as one undo step
+  (`addObjects`, source `auto`, with their prompts) only while it has no
+  objects, draft or clicks, then save like any edit. Stop drops the answer on
+  its way; leaving the workspace stops the run.
+- Evaluation against a project's own outlines (~70 s for 40 images):
+  `ORGANOID_EVAL_PROJECT=<project folder> npx vitest run
+  src/core/segmentation/findObjects.test.ts -t "real project" --silent=false`
+  (vitest hides the table without `--silent=false`;
+  `ORGANOID_EVAL_COMPARE=<channel>|none` overrides `find.compare`). It prints
+  IoU and area ratio per image for the located piece, Outline all images and
+  the prompts it is made of. On the reference project (2026-11-18): Outline
+  all images with DAPI 0.974 mean, 0.978 median, 0.922 worst, area ×1.000 ±
+  0.017; bright field alone 0.972, 0.975, 0.934, ×0.994 ± 0.015; two people
+  0.976 mean, 0.952 worst, ×1.006 ± 0.015. `RIM_CELLS`, `EDGE_SHARE`,
+  `CORRECTION_DEPTH` and `DOUBTFUL_BELOW` were set on these same 40 images.
 
 ### Editing outlines
 

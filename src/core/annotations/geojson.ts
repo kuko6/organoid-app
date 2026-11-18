@@ -49,6 +49,7 @@ type AnnotationFeature = {
     index: number
     source: AnnotationObject['source']
     prompts?: Prompts
+    doubtful?: true
     createdAt: string
     updatedAt: string
   }
@@ -71,6 +72,7 @@ export function toFeatureCollection(image: string, objects: readonly AnnotationO
           index: object.index,
           source: object.source,
           ...(object.prompts ? { prompts: roundPrompts(object.prompts) } : {}),
+          ...(object.doubtful ? { doubtful: true } : {}),
           createdAt: object.createdAt,
           updatedAt: object.updatedAt,
         },
@@ -114,6 +116,7 @@ export function fromFeatureCollection(json: unknown, defaultClass: string): Anno
       source: properties.source ?? 'polygon',
       // Prompts are provenance: keep them when valid, never fail a file over them.
       prompts: PromptsSchema.safeParse(properties.prompts).data,
+      ...(properties.doubtful === true ? { doubtful: true } : {}),
       // Drop the closing point and any z values.
       points: exterior.slice(0, -1).map(([x, y]) => [x, y]),
       createdAt: typeof properties.createdAt === 'string' ? properties.createdAt : now,

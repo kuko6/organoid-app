@@ -59,7 +59,7 @@ The artifact is where design happens; `design/system/` is a snapshot of it. Neve
 | Design system | App today |
 |---|---|
 | Topbar | `workspace/Topbar.tsx` |
-| ImageRail | `workspace/ImageRail.tsx` |
+| ImageRail | `workspace/ImageRail.tsx`, `workspace/OutlineAllControl.tsx` (not designed yet: Outline all images and the "!" mark) |
 | Dock | `workspace/Dock.tsx` (`dockState.ts`), `workspace/ModelInputPicker.tsx`; its menus are `lib/Menu.tsx` |
 | StageHint | `workspace/StageHint.tsx` (texts in `dockState.ts`) |
 | ChannelList | `workspace/ChannelList.tsx`, `lib/ColourField.tsx`, `workspace/ContrastPlot.tsx` (`contrastWindow.ts`) |

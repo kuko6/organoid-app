@@ -17,6 +17,8 @@ export type OpenedProject = {
   grouping: GroupingResult | null
   /** Committed object count per image name, for images that have an annotation file. */
   annotationCounts: Record<string, number>
+  /** Names of the images with an outline Outline all images wasn't sure of. */
+  doubtfulImages: string[]
 }
 
 type OpenProject = OpenedProject & {
@@ -50,7 +52,7 @@ export class ProjectStore {
       }
     }
     // A shared file's count would show on every image that shares it.
-    const annotationCounts = await this.files(dir).counts(
+    const { counts: annotationCounts, doubtful: doubtfulImages } = await this.files(dir).tally(
       (grouping?.images ?? []).filter((image) => !clashes.has(image.id)).map((image) => image.name),
       defaultClass(file.settings),
     )
@@ -60,10 +62,11 @@ export class ProjectStore {
       file,
       grouping,
       annotationCounts,
+      doubtfulImages,
       images: new Map((grouping?.images ?? []).map((image) => [image.id, image])),
       clashes,
     })
-    return { projectDir: dir, dataRoot, file, grouping, annotationCounts }
+    return { projectDir: dir, dataRoot, file, grouping, annotationCounts, doubtfulImages }
   }
 
   /** The files and settings needed to decode one image of an open project. */

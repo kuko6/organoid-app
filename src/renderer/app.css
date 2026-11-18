@@ -1541,6 +1541,34 @@ button.switch[aria-checked='true']::after {
   background: var(--accent);
 }
 
+/* Outline all images: under the progress it adds to, above the filter. */
+.rail-outline-all {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 var(--space-1);
+}
+
+.rail-outline-all > button {
+  justify-content: center;
+  height: var(--control-md);
+  padding-block: 0;
+  font-weight: 500;
+}
+
+/* One sentence per line; the rail is narrow, so they wrap rather than cut. */
+.rail-outline-status {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.rail-outline-status > .warning {
+  color: var(--warning);
+}
+
 .search {
   position: relative;
   display: block;
@@ -1675,6 +1703,14 @@ button.switch[aria-checked='true']::after {
 
 .rail-item.incomplete .rail-name {
   color: var(--text-muted);
+}
+
+/* An outline Outline all images wasn't sure of: to check, not an error. */
+.rail-check {
+  flex: none;
+  color: var(--warning);
+  font: var(--type-label);
+  font-weight: 700;
 }
 
 .rail-item .count {

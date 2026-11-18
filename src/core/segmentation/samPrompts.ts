@@ -1,5 +1,6 @@
 import { distance, nearestEdge, pointInPolygon } from '../annotations/geometry'
 import type { Point } from '../annotations/types'
+import type { CoarseMask } from './objectCandidates'
 import type { PromptPoint, Prompts } from './prompts'
 
 // SAM's prompt handling, as SamPredictor and if-analysis' sam_prompt_worker
@@ -75,6 +76,43 @@ export function candidateOrder(
 ): number[] {
   const byScore = [...tokens.multimask].sort((a, b) => scores[b] - scores[a])
   return decoderPointCount > 2 ? [tokens.single, ...byScore] : [...byScore, tokens.single]
+}
+
+/**
+ * Every token, the mask agreeing best with `references` first (their mean
+ * IoU; ties keep the given order). For prompts made without clicks (Outline
+ * all images) the located shapes say which of SAM's readings is meant: the
+ * dark core, the whole spheroid or more. IoU on each reference's grid, each
+ * cell judged by the mask at its centre pixel.
+ */
+export function overlapOrder(
+  masks: Float32Array,
+  tokens: readonly number[],
+  options: { threshold: number; width: number; height: number; references: readonly CoarseMask[] },
+): number[] {
+  const { threshold, width, height, references } = options
+  const plane = width * height
+  const overlap = (token: number, reference: CoarseMask) => {
+    let both = 0
+    let either = 0
+    for (let gy = 0; gy < reference.height; gy++) {
+      const y = Math.min(height - 1, Math.floor((gy + 0.5) * reference.scale))
+      for (let gx = 0; gx < reference.width; gx++) {
+        const x = Math.min(width - 1, Math.floor((gx + 0.5) * reference.scale))
+        const inside = masks[token * plane + y * width + x] > threshold
+        const expected = reference.data[gy * reference.width + gx] === 1
+        if (inside && expected) both += 1
+        if (inside || expected) either += 1
+      }
+    }
+    return either === 0 ? 0 : both / either
+  }
+  const agreement = (token: number) =>
+    references.reduce((sum, reference) => sum + overlap(token, reference), 0) / Math.max(1, references.length)
+  return tokens
+    .map((token) => ({ token, agreement: agreement(token) }))
+    .sort((a, b) => b.agreement - a.agreement)
+    .map(({ token }) => token)
 }
 
 /**

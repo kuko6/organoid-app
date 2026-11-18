@@ -8,8 +8,8 @@ export type AnnotationIo = {
 }
 
 export type SaveEvents = {
-  /** An image's objects reached its file: how many it has now. */
-  onSaved(imageId: string, count: number): void
+  /** An image's objects reached its file: these are its objects now. */
+  onSaved(imageId: string, objects: readonly AnnotationObject[]): void
   /** The images whose latest objects aren't saved, by id, with the reason; called whenever that changes. */
   onUnsaved(images: ReadonlyMap<string, string>): void
 }
@@ -72,6 +72,6 @@ export class AnnotationSessions {
     if (!document) return
     const { objects } = document.getSnapshot()
     await this.io.save(imageId, objects)
-    this.events.onSaved(imageId, objects.length)
+    this.events.onSaved(imageId, objects)
   }
 }

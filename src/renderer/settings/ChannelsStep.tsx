@@ -10,7 +10,9 @@ import {
 import { patternGroupNames, type ChannelSettings, type Settings } from '../../core/settings/schema'
 import { count } from '../lib/words'
 import { ColourField } from '../lib/ColourField'
+import { NumberField } from '../lib/NumberField'
 import { channelFileCounts, seenChannelTexts } from './channelsView'
+import { compareChoices, COMPARE_HINT, FIND_OBJECTS, minAreaHint, minAreaValue } from './findOptions'
 import { smoothingOptions } from './outlineSmoothing'
 import type { Grouping } from './useGrouping'
 import { Select } from '../lib/Select'
@@ -40,6 +42,9 @@ export function ChannelsStep(props: {
 }) {
   const { settings } = props
   const modelSlots = segmentationSlots(settings)
+  const { find } = settings.segmentation
+  const setFind = (patch: Partial<typeof find>) =>
+    props.onChange({ ...settings, segmentation: { ...settings.segmentation, find: { ...find, ...patch } } })
 
   const [colourMenu, setColourMenu] = useState<number | null>(null)
 
@@ -246,6 +251,55 @@ export function ChannelsStep(props: {
                 strength follows the image size, so one choice suits small and large images. Outlines you already kept
                 stay as they are.
               </span>
+            </div>
+            <div className="field">
+              <span className="field-label">Outline all images finds</span>
+              <Select
+                label="Outline all images finds"
+                value={find.objects}
+                options={FIND_OBJECTS.map((option) => ({ value: option.value, label: option.name }))}
+                onChange={(objects) => setFind({ objects })}
+              />
+              <span className="field-hint">
+                {FIND_OBJECTS.find((option) => option.value === find.objects)?.hint} Outline all images, at the top of the
+                image list, does this for every image that has no outlines yet.
+              </span>
+            </div>
+            <div className="field">
+              <span className="field-label">Ignore objects smaller than</span>
+              <span className="row">
+                <NumberField
+                  value={find.minArea}
+                  title="Area in pixels, as the area column counts it"
+                  onCommit={(value) => {
+                    const minArea = minAreaValue(value)
+                    if (minArea === null) return false
+                    setFind({ minArea })
+                    return true
+                  }}
+                />
+                pixels
+              </span>
+              <span className="field-hint">{minAreaHint(find.minArea)}</span>
+            </div>
+            <div className="field">
+              <span className="field-label">Outline all images also looks at</span>
+              <Select
+                label="Outline all images also looks at"
+                value={find.compare ?? ''}
+                options={compareChoices(
+                  settings.channels.map((channel) => channel.label),
+                  Object.values(settings.segmentation.inputs),
+                ).map((choice) => {
+                  const channel = settings.channels.find((candidate) => candidate.label === choice.value)
+                  return {
+                    ...choice,
+                    lead: channel && <span className="swatch square" style={{ background: channel.color }} />,
+                  }
+                })}
+                onChange={(compare) => setFind({ compare: compare || null })}
+              />
+              <span className="field-hint">{COMPARE_HINT}</span>
             </div>
           </div>
         </section>

@@ -7,6 +7,7 @@ import { cachedLoader } from '../../core/util/promiseCache'
 import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
 import { useAnnotationTools, type AnnotationTool } from '../annotations/useAnnotationTools'
 import { useImageAnnotations } from '../annotations/useImageAnnotations'
+import { useOutlineAll } from '../annotations/useOutlineAll'
 import { usePromptSegmentation } from '../annotations/usePromptSegmentation'
 import { hexToRgb, rgbToCss } from '../lib/color'
 import { useKeyboardCommands } from '../lib/commands'
@@ -20,6 +21,7 @@ import { stageHint, type DockSituation, type HintPart } from './dockState'
 import { StageHint } from './StageHint'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
+import { OutlineAllControl } from './OutlineAllControl'
 import { saveProblem } from './saveProblem'
 import { MeasurementsPanel } from '../measurement/MeasurementsPanel'
 import { ThresholdPanel } from '../measurement/ThresholdPanel'
@@ -115,11 +117,15 @@ export function Workspace(props: {
   // --- annotations ----------------------------------------------------------
 
   const projectExport = useProjectExport(projectDir, dataRoot)
-  const { sessions, counts, unsaved: unsavedOutlines } = useAnnotationSessions(
-    projectDir,
-    images,
-    props.project.annotationCounts,
-  )
+  const {
+    sessions,
+    counts,
+    doubtful,
+    unsaved: unsavedOutlines,
+  } = useAnnotationSessions(projectDir, images, {
+    counts: props.project.annotationCounts,
+    doubtful: props.project.doubtfulImages,
+  })
   const annotations = useImageAnnotations(sessions, dataRoot ? selectedId : null)
   // Tools act only once the shown image and its annotations are the same
   // image (either can arrive first after switching).
@@ -173,6 +179,18 @@ export function Workspace(props: {
     draft: ready?.state?.draft ?? null,
     segmentOn: file.settings.segmentation.segmentOn,
     onResult: tools.showPromptResult,
+  })
+
+  // Outline all images: the images not done and without objects, in rail order.
+  const outlineAll = useOutlineAll({
+    projectDir,
+    sessions,
+    images: order,
+    statuses: file.statuses,
+    counts,
+    className: objectClass,
+    inputs: modelInputs,
+    available: dataRoot !== null && images.length > 0,
   })
 
   const measurements = useMeasurementPanel({
@@ -279,10 +297,13 @@ export function Workspace(props: {
         filterRef={imageFilter}
         statuses={file.statuses}
         counts={counts}
+        doubtful={doubtful}
         selectedId={selectedId}
         onSelect={select}
         onSetDone={setImageDone}
-      />
+      >
+        <OutlineAllControl outlineAll={outlineAll} />
+      </ImageRail>
 
       <section className="stage">
         <ImageViewer ref={viewer} image={image} channels={layers} overlay={overlay} />

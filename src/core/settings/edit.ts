@@ -7,9 +7,10 @@ import { METRICS, patternGroupNames, type Metric, type Settings } from './schema
 // metrics and fields in a stable order). Pure.
 
 /**
- * Rename a channel label everywhere it is referenced (model inputs, threshold
- * channels), so editing a label in the wizard never leaves dangling references
- * that would fail validation.
+ * Rename a channel label everywhere it is referenced (model inputs, the
+ * channel Outline all images compares with, threshold channels), so editing a
+ * label in the wizard never leaves dangling references that would fail
+ * validation.
  */
 export function renameChannel(settings: Settings, from: string, to: string): Settings {
   if (from === to) return settings
@@ -24,6 +25,7 @@ export function renameChannel(settings: Settings, from: string, to: string): Set
       inputs: Object.fromEntries(
         Object.entries(settings.segmentation.inputs).map(([slot, label]) => [slot, swap(label)]),
       ),
+      find: { ...settings.segmentation.find, compare: settings.segmentation.find.compare && swap(settings.segmentation.find.compare) },
     },
     measurement: {
       ...settings.measurement,
@@ -45,6 +47,10 @@ export function removeChannel(settings: Settings, label: string): Settings {
       inputs: Object.fromEntries(
         Object.entries(settings.segmentation.inputs).filter(([, value]) => value !== label),
       ),
+      find: {
+        ...settings.segmentation.find,
+        compare: settings.segmentation.find.compare === label ? null : settings.segmentation.find.compare,
+      },
     },
     measurement: {
       ...settings.measurement,

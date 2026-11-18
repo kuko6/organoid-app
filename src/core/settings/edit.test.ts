@@ -36,6 +36,11 @@ import { BUILT_IN_TEMPLATES } from './templates'
 
 const [lab] = BUILT_IN_TEMPLATES
 
+const withCompare = (compare: string) => ({
+  ...lab,
+  segmentation: { ...lab.segmentation, find: { ...lab.segmentation.find, compare } },
+})
+
 describe('channel edits keep settings valid', () => {
   it('renames a channel and its model and threshold references', () => {
     const renamed = renameChannel(lab, 'GFP', 'Green')
@@ -45,6 +50,10 @@ describe('channel edits keep settings valid', () => {
     const nuclei = renameChannel(lab, 'DAPI', 'Nuclei')
     expect(nuclei.segmentation.inputs).toEqual({ image: 'Nuclei' })
     expect(SettingsSchema.safeParse(nuclei).success).toBe(true)
+
+    const compared = withCompare('DAPI')
+    expect(renameChannel(compared, 'DAPI', 'Nuclei').segmentation.find.compare).toBe('Nuclei')
+    expect(renameChannel(compared, 'GFP', 'Green').segmentation.find.compare).toBe('DAPI')
   })
 
   it('removes a channel and its references', () => {
@@ -52,6 +61,9 @@ describe('channel edits keep settings valid', () => {
     expect(removed.channels.map((channel) => channel.label)).toEqual(['BF', 'DAPI', 'GFP'])
     expect(removed.measurement.thresholds.channels).toEqual(['GFP'])
     expect(SettingsSchema.safeParse(removed).success).toBe(true)
+
+    expect(removeChannel(withCompare('TRITC'), 'TRITC').segmentation.find.compare).toBeNull()
+    expect(removeChannel(withCompare('DAPI'), 'TRITC').segmentation.find.compare).toBe('DAPI')
   })
 })
 

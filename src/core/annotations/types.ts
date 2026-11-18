@@ -9,7 +9,8 @@ export type Point = [number, number]
 
 export const PointSchema = z.tuple([z.number().finite(), z.number().finite()])
 
-export const ANNOTATION_SOURCES = ['freehand', 'polygon', 'prompt'] as const
+/** Drawn by hand, outlined by the model from clicks, or found by Outline all images ("auto"). */
+export const ANNOTATION_SOURCES = ['freehand', 'polygon', 'prompt', 'auto'] as const
 
 export const AnnotationObjectSchema = z.object({
   /** Stable identity (UUID), kept across edits and exports. */
@@ -24,6 +25,12 @@ export const AnnotationObjectSchema = z.object({
   points: z.array(PointSchema).min(3),
   /** The prompts a model outline came from (kept for training data). */
   prompts: PromptsSchema.optional(),
+  /**
+   * Outline all images wasn't sure of this outline (it disagrees with where
+   * the object seemed to be): the image list marks the image until the
+   * outline is changed or the image is marked done.
+   */
+  doubtful: z.literal(true).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

@@ -26,6 +26,23 @@ export type Handlers = {
   [M in keyof CoreMethods]: (params: CoreMethods[M]['params']) => Promise<CoreMethods[M]['result']>
 }
 
+/** A decoded image as a model sees it: its planes for the model's slots, through `inputs` (slot → channel label). */
+function modelImage(key: string, image: LoadedImage, inputs: Record<string, string>): SegmentationImage {
+  return {
+    key,
+    width: image.width,
+    height: image.height,
+    planes: (slots) =>
+      slots.map((slot) => {
+        const label = inputs[slot]
+        if (!label) throw new Error(`No channel is chosen for the model input "${slot}".`)
+        const channel = image.channels.find((candidate) => candidate.label === label)
+        if (!channel) throw new Error(`The model input channel "${label}" isn't in this image.`)
+        return channel.data
+      }),
+  }
+}
+
 /** One handler per protocol method. Transport lives in coreProcess.ts. */
 export function createHandlers(deps: {
   access: FolderAccess
@@ -51,20 +68,7 @@ export function createHandlers(deps: {
   async function segmentationImage(projectDir: string, imageId: string, inputs: Record<string, string>) {
     const { model, smoothing, overlap } = projects.image(projectDir, imageId).settings.segmentation
     const { key, image } = await decode(projectDir, imageId)
-    const request: SegmentationImage = {
-      key: `${key}\n${JSON.stringify(inputs)}`,
-      width: image.width,
-      height: image.height,
-      planes: (slots) =>
-        slots.map((slot) => {
-          const label = inputs[slot]
-          if (!label) throw new Error(`No channel is chosen for the model input "${slot}".`)
-          const channel = image.channels.find((candidate) => candidate.label === label)
-          if (!channel) throw new Error(`The model input channel "${label}" isn't in this image.`)
-          return channel.data
-        }),
-    }
-    return { model, smoothing, overlap, request }
+    return { model, smoothing, overlap, request: modelImage(`${key}\n${JSON.stringify(inputs)}`, image, inputs) }
   }
 
   async function openProject(projectDir: string) {
@@ -136,6 +140,25 @@ export function createHandlers(deps: {
       // Only "clip" shapes the outline; "allow" keeps the model's outline.
       const avoid = overlap === 'clip' ? objects : []
       return segmenter.segment(model, request, prompts, { smoothing, avoid })
+    },
+    async findObjects({ projectDir, imageId, inputs, objects }) {
+      const { dataRoot, image, settings } = projects.image(projectDir, imageId)
+      const { model, smoothing, overlap, find } = settings.segmentation
+      // Only the files of the channels the model sees (Outline all images'
+      // own, settings.segmentation.find.inputs) and the one to compare with,
+      // and not through the image cache: Outline all images goes through
+      // every image, which would push out the one being worked on.
+      const seen = new Set(Object.values(inputs))
+      const files = image.files.filter((file) => file.channel === null || seen.has(file.channel))
+      if (files.length === 0) throw new Error(`The model input channel "${[...seen].join('", "')}" isn't in this image.`)
+      const compareFiles = image.files.filter(
+        (file) => file.channel !== null && file.channel === find.compare && !seen.has(file.channel),
+      )
+      const loaded = await loadImage(dataRoot, { ...image, files: [...files, ...compareFiles] }, settings.channels)
+      const request = modelImage(`${imageId}\n${JSON.stringify(inputs)}`, loaded, inputs)
+      // An image without the compared channel is outlined from the model's channel alone.
+      const compare = find.compare === null ? null : (loaded.channels.find((channel) => channel.label === find.compare)?.data ?? null)
+      return { objects: await segmenter.findObjects(model, request, compare, { find, smoothing, overlap, objects }) }
     },
     async loadAnnotations({ projectDir, imageId }) {
       return projects.readAnnotations(projectDir, imageId)

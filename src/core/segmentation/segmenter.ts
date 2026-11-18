@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { PixelArray } from '../images/types'
 import { PromiseCache } from '../util/promiseCache'
+import { findObjects, type FindOptions, type FoundObject } from './findObjects'
 import type { Prompts } from './prompts'
 import { SamModel, type Embedding, type SegmentOptions, type SegmentResult } from './samModel'
 
@@ -42,6 +43,25 @@ export class Segmenter {
   ): Promise<SegmentResult> {
     const model = await this.model(modelName)
     return model.segment(await this.embedding(model, modelName, image), prompts, options)
+  }
+
+  /**
+   * Finds and outlines the image's objects without clicks (findObjects.ts),
+   * located on the model's first input and compared with `compare` (a plane
+   * of another channel, or null). The embedding is not cached: Outline all
+   * images goes through every image, which would push out the ones people
+   * are clicking on.
+   */
+  async findObjects(
+    modelName: string,
+    image: SegmentationImage,
+    compare: PixelArray | null,
+    options: FindOptions,
+  ): Promise<FoundObject[]> {
+    const model = await this.model(modelName)
+    const planes = image.planes(model.slots)
+    const embedding = await model.embed(planes, { width: image.width, height: image.height })
+    return findObjects(model, embedding, { locate: planes[0], compare }, options)
   }
 
   private model(name: string): Promise<SamModel> {

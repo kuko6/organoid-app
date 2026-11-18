@@ -5,6 +5,7 @@ import type { Point } from '../annotations/types'
 import type { PixelArray } from '../images/types'
 import { maskToOutline } from './maskOutline'
 import { loadModelPackage, type ModelManifest } from './modelPackage'
+import { expectedAgreement, type CoarseMask } from './objectCandidates'
 import type { Prompts } from './prompts'
 import { prepareSamInput } from './samPreprocess'
 import {
@@ -14,6 +15,7 @@ import {
   decoderPoints,
   LOW_RES_SIDE,
   maskCell,
+  overlapOrder,
   unmetPoints,
   validatePrompts,
   type UnmetPoints,
@@ -48,6 +50,13 @@ export type SegmentOptions = {
   smoothing: number
   /** Outlines the result must stay out of (empty to allow overlap). */
   avoid: readonly Point[][]
+  /**
+   * Where the object's outline is expected (objectCandidates.ts `expected`,
+   * from one channel or more), for prompts made without clicks: of the masks
+   * agreeing with the points, the one agreeing best with these on average is
+   * taken instead of the one SAM ranks first.
+   */
+  expected?: readonly CoarseMask[]
 }
 
 export type SegmentResult = {
@@ -55,6 +64,8 @@ export type SegmentResult = {
   score: number
   /** Clicks the outline doesn't honour (none when it agrees with every one). */
   unmetPoints: UnmetPoints
+  /** The outline's mean IoU with the `expected` shapes on their grid; null without any. */
+  agreement: number | null
 }
 
 type DecoderPoints = ReturnType<typeof decoderPoints>
@@ -115,12 +126,14 @@ export class SamModel {
     const { width, height } = embedding.original
     const points = decoderPoints(prompts, embedding.original, embedding.input)
     const { maskThreshold, multimaskTokens, singleMaskToken } = this.manifest.output
-    const choose = ({ masks, scores }: Decoded) =>
-      chooseMask(
-        masks,
-        candidateOrder(points.count, scores, { multimask: multimaskTokens, single: singleMaskToken }),
-        { threshold: maskThreshold, width, height, points: prompts.points },
-      )
+    const expected = options.expected?.length ? options.expected : null
+    const tokens = [...new Set([singleMaskToken, ...multimaskTokens])]
+    const order = ({ masks, scores }: Decoded) =>
+      expected
+        ? overlapOrder(masks, tokens, { threshold: maskThreshold, width, height, references: expected })
+        : candidateOrder(points.count, scores, { multimask: multimaskTokens, single: singleMaskToken })
+    const choose = (decoded: Decoded) =>
+      chooseMask(decoded.masks, order(decoded), { threshold: maskThreshold, width, height, points: prompts.points })
 
     let decoded = await this.decode(embedding, points, null)
     let chosen = choose(decoded)
@@ -140,7 +153,12 @@ export class SamModel {
       avoid: options.avoid,
     })
     if (!outline) throw new Error('The model found nothing there.')
-    return { points: outline, score: scores[token], unmetPoints: unmetPoints(prompts.points, outline) }
+    return {
+      points: outline,
+      score: scores[token],
+      unmetPoints: unmetPoints(prompts.points, outline),
+      agreement: expected ? expectedAgreement(outline, expected) : null,
+    }
   }
 
   /** One decoder run; `maskInput` is a low-resolution mask from an earlier run to correct, or null. */

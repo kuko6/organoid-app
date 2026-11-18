@@ -4,9 +4,11 @@ import { hasPrompts } from '../../core/segmentation/prompts'
 import { patternFields } from '../../core/settings/columns'
 import { segmentationSlots, setGroupBy, setSegmentationInput } from '../../core/settings/edit'
 import { cachedLoader } from '../../core/util/promiseCache'
+import { stepBrushSize, type BrushSize } from '../annotations/brushSize'
 import { useAnnotationSessions } from '../annotations/useAnnotationSessions'
 import { useAnnotationTools, type AnnotationTool } from '../annotations/useAnnotationTools'
 import { useImageAnnotations } from '../annotations/useImageAnnotations'
+import { useOutlineAll } from '../annotations/useOutlineAll'
 import { usePromptSegmentation } from '../annotations/usePromptSegmentation'
 import { hexToRgb, rgbToCss } from '../lib/color'
 import { useKeyboardCommands } from '../lib/commands'
@@ -20,6 +22,7 @@ import { stageHint, type DockSituation, type HintPart } from './dockState'
 import { StageHint } from './StageHint'
 import { groupImages, neighbour, nextUnfinished, setDone } from './imageGroups'
 import { ImageRail } from './ImageRail'
+import { OutlineAllControl } from './OutlineAllControl'
 import { saveProblem } from './saveProblem'
 import { MeasurementsPanel } from '../measurement/MeasurementsPanel'
 import { ThresholdPanel } from '../measurement/ThresholdPanel'
@@ -115,11 +118,15 @@ export function Workspace(props: {
   // --- annotations ----------------------------------------------------------
 
   const projectExport = useProjectExport(projectDir, dataRoot)
-  const { sessions, counts, unsaved: unsavedOutlines } = useAnnotationSessions(
-    projectDir,
-    images,
-    props.project.annotationCounts,
-  )
+  const {
+    sessions,
+    counts,
+    doubtful,
+    unsaved: unsavedOutlines,
+  } = useAnnotationSessions(projectDir, images, {
+    counts: props.project.annotationCounts,
+    doubtful: props.project.doubtfulImages,
+  })
   const annotations = useImageAnnotations(sessions, dataRoot ? selectedId : null)
   // Tools act only once the shown image and its annotations are the same
   // image (either can arrive first after switching).
@@ -138,6 +145,8 @@ export function Workspace(props: {
   const [outlinesHidden, setOutlinesHidden] = useState(false)
   const shownColours = useMemo(() => layers.filter((layer) => layer.visible).map((layer) => layer.color), [layers])
   const outlineLook = useOutlineLook(shownColours, outlinesHidden)
+  const { hints, brushSize, update: updatePreferences } = usePreferences()
+  const setBrushSize = (size: BrushSize) => updatePreferences({ brushSize: size })
   const tools = useAnnotationTools({
     document: annotationDocument,
     state: ready?.state ?? null,
@@ -147,6 +156,7 @@ export function Workspace(props: {
     objectClass,
     overlap: file.settings.segmentation.overlap,
     look: outlineLook,
+    brushSize,
   })
 
   // The model sees the channels the settings map to its inputs; the dock
@@ -158,6 +168,8 @@ export function Workspace(props: {
     .map(({ label, color }) => ({ label, color }))
   const setModelInput = (slot: string, label: string) =>
     update((current) => ({ settings: setSegmentationInput(current.settings, slot, label) }))
+  // Outline all images has its own channels: switching the dock's, even mid-run, leaves them alone.
+  const findInputs = file.settings.segmentation.find.inputs
 
   const segmentation = usePromptSegmentation({
     projectDir,
@@ -173,6 +185,18 @@ export function Workspace(props: {
     draft: ready?.state?.draft ?? null,
     segmentOn: file.settings.segmentation.segmentOn,
     onResult: tools.showPromptResult,
+  })
+
+  // Outline all images: the images not done and without objects, in rail order.
+  const outlineAll = useOutlineAll({
+    projectDir,
+    sessions,
+    images: order,
+    statuses: file.statuses,
+    counts,
+    className: objectClass,
+    inputs: findInputs,
+    available: dataRoot !== null && images.length > 0 && segmentationSlots(file.settings).every((slot) => findInputs[slot]),
   })
 
   const measurements = useMeasurementPanel({
@@ -224,7 +248,6 @@ export function Workspace(props: {
 
   // The settings dialog is modal: shortcuts wait until it closes.
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { hints } = usePreferences()
 
   const commands = workspaceCommands({
     previousImage: () => step(-1),
@@ -233,6 +256,11 @@ export function Workspace(props: {
     toggleChannel,
     soloChannel: soloChannelAt,
     setTool,
+    resizeBrush: (step) => {
+      if (tool !== 'brush') return false
+      setBrushSize(stepBrushSize(brushSize, step))
+      return true
+    },
     segment: segmentation.segment,
     commit: tools.commitDraft,
     doneAndNext,
@@ -279,10 +307,13 @@ export function Workspace(props: {
         filterRef={imageFilter}
         statuses={file.statuses}
         counts={counts}
+        doubtful={doubtful}
         selectedId={selectedId}
         onSelect={select}
         onSetDone={setImageDone}
-      />
+      >
+        <OutlineAllControl outlineAll={outlineAll} />
+      </ImageRail>
 
       <section className="stage">
         <ImageViewer ref={viewer} image={image} channels={layers} overlay={overlay} />
@@ -358,6 +389,8 @@ export function Workspace(props: {
               options: modelInputOptions,
               onChange: setModelInput,
             }}
+            brushSize={brushSize}
+            onBrushSizeChange={setBrushSize}
           />
         )}
       </section>

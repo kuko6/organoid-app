@@ -20,6 +20,14 @@ export function isDone(statuses: Statuses, image: GroupedImage): boolean {
   return statuses[image.name] === 'done'
 }
 
+/**
+ * The image has an outline Outline all images wasn't sure of and isn't done:
+ * the rail marks it "!". Marking it done says it was checked.
+ */
+export function needsCheck(doubtful: ReadonlySet<string>, statuses: Statuses, image: GroupedImage): boolean {
+  return doubtful.has(image.name) && !isDone(statuses, image)
+}
+
 function matches(image: GroupedImage, query: string): boolean {
   const needle = query.trim().toLowerCase()
   if (!needle) return true

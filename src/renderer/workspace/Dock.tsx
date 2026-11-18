@@ -1,6 +1,7 @@
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
+  IconBrush,
   IconCheck,
   IconChevronUp,
   IconChevronsRight,
@@ -12,6 +13,7 @@ import {
   type IconProps,
 } from '@tabler/icons-react'
 import { useState, type ComponentType } from 'react'
+import type { BrushSize } from '../annotations/brushSize'
 import { TOOLS, type ToolDefinition } from '../annotations/tools'
 import type { AnnotationTool } from '../annotations/useAnnotationTools'
 import type { DrawingTool } from '../annotations/useDrawing'
@@ -28,6 +30,7 @@ import {
   type DockSituation,
   type DockStep,
 } from './dockState'
+import { BrushSizePicker } from './BrushSizePicker'
 import { ModelInputPicker, type ModelInputOption } from './ModelInputPicker'
 import { KEYS } from './workspaceCommands'
 
@@ -38,6 +41,7 @@ const TOOL_ICONS: Record<AnnotationTool, Icon> = {
   prompt: IconClick,
   freehand: IconSketching,
   polygon: IconPolygon,
+  brush: IconBrush,
 }
 
 const tool = (id: AnnotationTool): ToolDefinition => TOOLS.find((each) => each.id === id)!
@@ -48,7 +52,8 @@ function DockIcon({ icon: Icon }: { icon: Icon }) {
 
 /**
  * The tool bar floating at the bottom of the image: Select, Auto-outline
- * (with the channel it looks at), the drawing tool, then Outline and Keep,
+ * (with the channel it looks at), the drawing tool, the Brush that corrects
+ * what they made (with its size), then Outline and Keep,
  * then Done with undo and redo above it. One action at a time is marked as
  * the suggested next step.
  */
@@ -69,10 +74,13 @@ export function Dock(props: {
     options: ModelInputOption[]
     onChange: (slot: string, label: string) => void
   }
+  brushSize: BrushSize
+  onBrushSizeChange: (size: BrushSize) => void
 }) {
   const { situation } = props
   const next = suggestedStep(situation)
   const autoOutline = props.tool === 'prompt'
+  const brushing = props.tool === 'brush'
 
   const action = (step: DockStep, icon: Icon, label: string, binding: KeyBinding, title: string, onClick: () => void) => {
     const reason = disabledReason(step, situation)
@@ -99,6 +107,10 @@ export function Dock(props: {
         {autoOutline && <ModelInputPicker {...props.modelInputs} />}
       </span>
       <DrawButton current={props.tool} ready={situation.ready} onSelect={props.onToolChange} />
+      <span className={`dock-split${brushing ? ' active' : ''}`}>
+        <ToolButton tool={tool('brush')} current={props.tool} ready={situation.ready} onSelect={props.onToolChange} />
+        {brushing && <BrushSizePicker size={props.brushSize} onChange={props.onBrushSizeChange} />}
+      </span>
 
       <span className="dock-separator" aria-hidden="true" />
       {showsOutline(situation) &&

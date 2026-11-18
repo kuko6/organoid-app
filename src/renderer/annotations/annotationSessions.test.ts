@@ -24,7 +24,7 @@ function setup() {
   const unsaved: Record<string, string>[] = []
   const sessions = new AnnotationSessions(
     io,
-    { onSaved: (imageId, count) => saved.push([imageId, count]), onUnsaved: (images) => unsaved.push(Object.fromEntries(images)) },
+    { onSaved: (imageId, objects) => saved.push([imageId, objects.length]), onUnsaved: (images) => unsaved.push(Object.fromEntries(images)) },
     5000,
   )
   const outline = async (imageId: string) => {

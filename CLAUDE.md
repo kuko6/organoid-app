@@ -70,8 +70,8 @@ src/core/          Node side; everything except process/ is pure or plain fs
   settings/        schema, validation, channel rules, built-in templates
   grouping/        groupFiles (pure) and scanFolder (fs)
   images/          TIFF decoding (readTiff), plane layout (OME/ImageJ), pixel helpers, loadImage
-  annotations/     object type, polygon geometry, file names, per-image GeoJSON files (if-analysis/QuPath shape)
-  segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline
+  annotations/     object type, polygon geometry, clipping and brush reshaping, file names, per-image GeoJSON files (if-analysis/QuPath shape)
+  segmentation/    model packages, SAM preprocessing (bit-exact with if-analysis), ONNX Runtime, mask → outline, finding objects without clicks
   measurement/     conversions, per-object histograms, metrics, export tables, measurements/ working files
   util/            shared helpers (PromiseCache, SerialTasks, file names), Node-free
   io/              writeFileAtomic (temp file, fsync, rename), for every folder that saves
@@ -171,7 +171,8 @@ imported first) so it never tries `new Function`.
   references in `fixtures/`). Set `ORGANOID_SAM_FIXTURE` to a
   `check_sam_onnx --fixture` folder to also test a full real image.
 - `settings.segmentation.inputs` maps model slots to channels; the dock's
-  picker switches them. Requests carry the mapping (not read from the saved
+  picker switches them. Outline all images has its own mapping
+  (`find.inputs`, below), which the dock never changes. Requests carry the mapping (not read from the saved
   file), and workspace settings patches may not change grouping or channels
   (only `reconfigureProject` does, see the settings dialog below).
 - Prompts follow SAM (`samPrompts.ts`, `samModel.ts`): one click picks the
@@ -234,6 +235,108 @@ imported first) so it never tries `new Function`.
   the stored ones, pixel x at [x, x + 1), which QuPath and if-analysis both
   read (if-analysis shifts by −0.5 for `skimage.draw.polygon`). Problems if-analysis
   would refuse (no pixels, shared pixels) and missing thresholds are reported.
+
+### Outline all images
+
+- "Outline all images", at the top of the image list
+  (`workspace/OutlineAllControl.tsx`, with the run's progress and summary;
+  the top bar had no room), outlines every image that isn't done and has no
+  objects (`outlineTargets`), so people only check and correct (Brush, N). It
+  shows in every project that can outline, greyed out with the reason when no
+  image is left, so people find it. Made for
+  compact spheroids like the reference project `#26B0551282` (one dark
+  spheroid per image in BF, often cut by the image edge); halo/migration
+  spheroids and organoids are not tuned for. Its choices are their own
+  section of the Channels step, after Auto-outline's, and its channels
+  (`find.inputs`) are its own: one image is best clicked on BF, another on
+  DAPI, and switching the dock for that mustn't change a run (settings
+  without them, from version 8 or a template, start from Auto-outline's,
+  `withFindInputs` in `schema.ts`; `setFindInput` drops a compared channel
+  that becomes the input).
+- Per image (core `findObjects`, `segmentation/findObjects.ts`): locate on the
+  first of its channels (`objectCandidates.ts`: stretch like the SAM input,
+  ~256 px grid, blur, the image border's side is background, pieces
+  holes-filled, under `find.minArea` or touching 3+ edges dropped). Dark
+  objects on a bright background (bright field) are split off with Otsu, as
+  their uneven light leaks into a lower threshold (H2's corner), and miss the
+  paler rim, so the outline they expect is the piece grown by `RIM_CELLS` (2
+  cells); bright ones on a dark background (a stain) are cut a quarter of the
+  way up from the background (`EDGE_SHARE`), where Otsu would keep only the
+  bright core (DAPI pieces vs hand outlines: 0.958, Otsu 0.879). The model
+  gets a box plus a + point at the piece's deepest cell, and the point alone;
+  of all its masks the one agreeing best on average with the expected shapes
+  wins (`overlapOrder`, `outlineCandidate`, through the usual
+  `maskToOutline`). The expected shapes are the piece's own and, with
+  `find.compare` (a channel where the whole object shows, e.g. DAPI; "Also
+  compares with" in its section), that channel's piece of
+  the same object (`expectedShapes`, IoU ≥ 0.5). With such a piece the box is
+  drawn around both shapes, `BOX_MARGIN` (4) cells wider (`expectedBox`), so
+  the outline has less background to spill into (A1's loose cells); if the
+  outline then runs along a side of it (`boxContact`, `BOX_CONTACT` cells) the
+  box cut the object off, and the piece's box padded by 12.5% (`paddedBox`) is
+  used instead, as it always is without one (a bright-field piece misses the
+  rim, and a box drawn from it made 8 outlines worse). Then up to three
+  correction clicks, as a person adds them (`correctionClick`): a + in the
+  deepest part every expected shape has and the outline misses, or a − in the
+  deepest part none has and it takes in, at least `CORRECTION_DEPTH` (6) cells
+  deep, each kept only if the outline then agrees at least `CORRECTION_GAIN`
+  (0.005) better (they fixed G5, B1 and C3; a click that makes things worse,
+  as on E5's lobe, is undone, and one gaining less, as A1's at the top, can
+  still move the whole outline). An outline agreeing
+  under `DOUBTFUL_BELOW` (0.9) is "doubtful":
+  saved with it (`AnnotationObject.doubtful`, a GeoJSON property the export
+  leaves out), named in the run's summary and marked "!" in the image list
+  (`needsCheck`) until the outline is changed (`commitPoints` drops it) or
+  the image is marked done. Projects open with those images listed
+  (`AnnotationFiles.tally`); saves keep the list current
+  (`useAnnotationSessions`). `find.objects` keeps the largest or every
+  piece. The core decodes only the input and compared channels and caches
+  neither the image nor the embedding, so the image being worked on stays
+  cached. The model sees only its own input: on DAPI, or bright field and
+  DAPI as RGB, its outlines were worse (0.92, 0.95).
+- The renderer drives it one image at a time (`annotations/outlineAll.ts`,
+  `useOutlineAll.ts`): results go into the image's document as one undo step
+  (`addObjects`, source `auto`, with their prompts) only while it has no
+  objects, draft or clicks, then save like any edit. Stop drops the answer on
+  its way; leaving the workspace stops the run.
+- Evaluation against a project's own outlines (~70 s for 40 images):
+  `ORGANOID_EVAL_PROJECT=<project folder> npx vitest run
+  src/core/segmentation/findObjects.test.ts -t "real project" --silent=false`
+  (vitest hides the table without `--silent=false`;
+  `ORGANOID_EVAL_COMPARE=<channel>|none` overrides `find.compare`). It prints
+  IoU and area ratio per image for the located piece, Outline all images and
+  the prompts it is made of. On the reference project (2026-11-18): Outline
+  all images with DAPI 0.976 mean, 0.979 median, 0.930 worst, area ×0.999 ±
+  0.016; bright field alone 0.973, 0.975, 0.934, ×0.994 ± 0.015; two people
+  0.976 mean, 0.952 worst, ×1.006 ± 0.015. `RIM_CELLS`, `EDGE_SHARE`,
+  `CORRECTION_DEPTH`, `CORRECTION_GAIN`, `BOX_MARGIN` and `DOUBTFUL_BELOW`
+  were set on these same 40 images.
+
+### Editing outlines
+
+- The Brush tool (B; `core/annotations/brush.ts`, `useBrushEditing.ts`)
+  is the main way to correct an outline, kept or draft, as QuPath's brush
+  is: a drag that starts inside an outline adds what the disc sweeps to it,
+  one that starts outside takes it away from the outline whose edge is
+  nearest (`brushTarget`; polygon union and difference, so untouched
+  stretches keep their vertices). The stroke's outline becomes the
+  selection; nothing has to be selected first. The result is always one
+  ring: holes are dropped, of several pieces the largest stays, and the
+  brush never erases an outline. A stroke is one undo step, fitted like any
+  edit (overlap rule, image border), then simplified to within 3% of the
+  brush radius (0.25 to 1 px). It only reshapes: it does not start outlines.
+- The brush's size is its width in image px, so a stroke does the same at
+  any zoom (a size on screen surprised: zooming changed what it did). It is
+  one of a few widths (`annotations/brushSize.ts`), picked beside the Brush
+  button while it is the tool (`workspace/BrushSizePicker.tsx`, like
+  Auto-outline's channel) or with ⇧[ / ⇧] ([ and ] step through images),
+  and kept with the person's preferences, not the project. Its ring is
+  dashed where a drag would take away. Like the drawing tools it keeps
+  drags for itself; Space pans. It was tried inside the Select tool first
+  (brush near the selected outline, pan elsewhere, Cmd-drag to move) and
+  was confusing there.
+- The Select tool (`useShapeEditing.ts`) stays for selecting, moving an
+  outline (drag inside it) and its vertices.
 
 ### Measurement
 

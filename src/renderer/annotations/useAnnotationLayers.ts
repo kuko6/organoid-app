@@ -2,11 +2,13 @@ import { COORDINATE_SYSTEM, type Layer } from '@deck.gl/core'
 import { PathStyleExtension, type PathStyleExtensionProps } from '@deck.gl/extensions'
 import { IconLayer, PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers'
 import { useMemo } from 'react'
+import { sweptDisc } from '../../core/annotations/brush'
 import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { PromptPoint } from '../../core/segmentation/prompts'
 import { usePreferences } from '../preferences/usePreferences'
 import { overlayLayerId, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 import type { Draft } from './annotationDocument'
+import type { BrushCursor } from './useBrushEditing'
 import type { OutlineLook } from './useOutlineLook'
 import type { InsertionHandle, VertexHandle } from './useShapeEditing'
 
@@ -27,6 +29,10 @@ const DRAFT: Rgba = [255, 214, 10, 255]
 const HANDLE_FILL: Rgba = [250, 250, 250, 250]
 const HANDLE_OUTLINE: Rgba = [20, 158, 255, 255]
 const TRANSPARENT: Rgba = [0, 0, 0, 0]
+// The brush's ring: light on a dark casing, so it shows on any image. It is
+// dashed while the brush takes away, so the two don't differ by colour alone.
+const BRUSH_RING: Rgba = [250, 250, 250, 255]
+const BRUSH_CASING: Rgba = [10, 10, 12, 200]
 const PROMPT_POSITIVE: Rgba = [61, 220, 132, 255]
 const PROMPT_NEGATIVE: Rgba = [255, 90, 90, 255]
 // Colour-blind mode (the tokens' Colour-blind safe prompt colours): white and
@@ -114,6 +120,8 @@ export function useAnnotationLayers(args: {
     hovered: number | null
     handlers: PromptPointHandlers | null
   }
+  /** Where the Brush tool would reshape an outline, else null. */
+  brush: BrushCursor | null
   /** Present while the selected outline is editable (Edit tool). */
   editing: {
     shape: { id: string; points: Point[] }
@@ -122,7 +130,7 @@ export function useAnnotationLayers(args: {
     handlers: EditLayerHandlers
   } | null
 }): Layer[] {
-  const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts, look } = args
+  const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts, look, brush } = args
   const { colourBlind } = usePreferences()
   const { colour: outline, filled, hidden } = look
 
@@ -360,8 +368,31 @@ export function useAnnotationLayers(args: {
     return layers
   }, [promptPoints, promptBox, liveBox, hoveredPrompt, promptHandlers, colourBlind, outline])
 
+  const brushRing = useMemo(() => {
+    if (!brush) return []
+    const ring = closed(sweptDisc(brush.position, brush.position, brush.radius))
+    type Ring = Path & { width: number }
+    return [
+      new PathLayer<Ring, PathStyleExtensionProps<Ring>>({
+        ...OVERLAY_LAYER_PROPS,
+        id: overlayLayerId('annotation-brush'),
+        data: [
+          { path: ring, color: BRUSH_CASING, width: 3.5 },
+          { path: ring, color: BRUSH_RING, width: 1.5 },
+        ],
+        getPath: (datum) => datum.path,
+        getColor: (datum) => datum.color,
+        getWidth: (datum) => datum.width,
+        widthUnits: 'pixels',
+        // [0, 0] draws a solid line.
+        getDashArray: brush.mode === 'remove' ? [3, 2] : [0, 0],
+        extensions: dashed,
+      }),
+    ]
+  }, [brush])
+
   return useMemo(
-    () => [...outlines, ...edit, ...drawing, ...promptLayers],
-    [outlines, edit, drawing, promptLayers],
+    () => [...outlines, ...edit, ...drawing, ...promptLayers, ...brushRing],
+    [outlines, edit, drawing, promptLayers, brushRing],
   )
 }

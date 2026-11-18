@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { AnnotationObjectSchema, PointSchema, type AnnotationObject, type Point } from './annotations/types'
 import type { LoadedImage } from './images/types'
 import type { ImageMeasurement } from './measurement/measure'
+import type { FoundObject } from './segmentation/findObjects'
 import { PromptsSchema } from './segmentation/prompts'
 import type { UnmetPoints } from './segmentation/samPrompts'
 import type { ProjectFile } from './project/projectFile'
@@ -12,7 +13,7 @@ import type { ListedProject } from './project/recents'
 import type { Settings } from './settings/schema'
 import type { SavedTemplates } from './settings/templateLibrary'
 
-export type { ImageMeasurement, ListedProject, OpenedProject, ProjectExport, ProjectPatch, SavedTemplates }
+export type { FoundObject, ImageMeasurement, ListedProject, OpenedProject, ProjectExport, ProjectPatch, SavedTemplates }
 export type { ReconfigurePatch } from './project/projectParts'
 
 // Request/response contract between the renderer and the core utility process,
@@ -72,6 +73,19 @@ export const CoreParams = {
     prompts: PromptsSchema,
     objects: z.array(z.array(PointSchema)),
   }),
+  /**
+   * Outline all images, for one image: finds its objects on the model's
+   * input channel and outlines each with the model, as
+   * settings.segmentation.find says (segmentation/findObjects.ts). `inputs`
+   * are Outline all images' own (find.inputs), not Auto-outline's. `objects`
+   * are the image's outlines: pieces under them are left alone and, with the
+   * overlap rule "clip", new outlines stay out of them. Saves nothing.
+   */
+  findObjects: z.object({
+    ...InImage,
+    inputs: SegmentationInputsSchema,
+    objects: z.array(z.array(PointSchema)),
+  }),
   /** The image's committed objects (none when it has no annotation file yet). */
   loadAnnotations: z.object(InImage),
   /** Replaces the image's annotation file with these objects. */
@@ -123,6 +137,7 @@ type CoreResults = {
     /** Clicks the outline doesn't honour (the closest outline is returned). */
     unmetPoints: UnmetPoints
   }
+  findObjects: { objects: FoundObject[] }
   loadAnnotations: AnnotationObject[]
   saveAnnotations: null
   measureObjects: ImageMeasurement

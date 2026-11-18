@@ -173,4 +173,53 @@ describe('annotation document', () => {
     document.commitPrompts(before)
     expect(document.getSnapshot().canRedo).toBe(true)
   })
+
+  it('adds outlines found elsewhere as objects in one step', () => {
+    const document = setup([existing])
+    const box = clicks(5)
+    const added = document.addObjects(
+      [
+        { points: square, source: 'auto', prompts: box },
+        { points: moved, source: 'auto' },
+      ],
+      'Spheroid',
+    )
+    expect(added.map(({ id, index, source, class: name }) => ({ id, index, source, name }))).toEqual([
+      { id: 'new-1', index: 5, source: 'auto', name: 'Spheroid' },
+      { id: 'new-2', index: 6, source: 'auto', name: 'Spheroid' },
+    ])
+    expect(added[0].prompts).toBe(box)
+    expect(added[1]).not.toHaveProperty('prompts')
+    expect(document.getSnapshot()).toMatchObject({ revision: 1, canUndo: true })
+    expect(document.getSnapshot().objects).toHaveLength(3)
+
+    document.undo()
+    expect(document.getSnapshot().objects).toEqual([existing])
+    expect(document.addObjects([], 'Spheroid')).toEqual([])
+    expect(document.getSnapshot().canRedo).toBe(true)
+  })
+
+  it('keeps the doubt about an auto outline until the outline is changed', () => {
+    const document = setup()
+    const [unsure, sure] = document.addObjects(
+      [
+        { points: square, source: 'auto', doubtful: true },
+        { points: moved, source: 'auto', doubtful: false },
+      ],
+      'Spheroid',
+    )
+    expect(unsure.doubtful).toBe(true)
+    expect(sure).not.toHaveProperty('doubtful')
+
+    // Dragging (a preview) leaves it; the finished change drops it.
+    document.previewPoints(unsure.id, moved)
+    expect(document.getSnapshot().objects[0].doubtful).toBe(true)
+    document.commitPoints(unsure.id, square)
+    expect(document.getSnapshot().objects[0]).not.toHaveProperty('doubtful')
+    expect(document.getSnapshot().objects[0].updatedAt).toBe('now')
+
+    // Undo brings the outline back as it was, doubt and all.
+    document.undo()
+    expect(document.getSnapshot().objects[0].doubtful).toBe(true)
+  })
 })

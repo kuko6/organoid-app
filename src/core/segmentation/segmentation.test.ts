@@ -3,7 +3,17 @@ import { pointInPolygon, polygonArea } from '../annotations/geometry'
 import { rasterise as rasteriseRings } from '../annotations/raster'
 import type { Point } from '../annotations/types'
 import { fillHoles, gaussianBlur, maskToOutline, selectComponent, traceIsolines, type BinaryMask } from './maskOutline'
-import { candidateOrder, chooseMask, decoderPoints, maskCell, roundHalfEven, unmetPoints, validatePrompts } from './samPrompts'
+import { growMask } from './objectCandidates'
+import {
+  candidateOrder,
+  chooseMask,
+  decoderPoints,
+  maskCell,
+  overlapOrder,
+  roundHalfEven,
+  unmetPoints,
+  validatePrompts,
+} from './samPrompts'
 
 function mask(rows: string[]): BinaryMask {
   const height = rows.length
@@ -60,6 +70,41 @@ describe('SAM prompts', () => {
     const tokens = { multimask: [1, 2, 3], single: 0 }
     expect(candidateOrder(2, scores, tokens)).toEqual([3, 2, 1, 0]) // one click + padding
     expect(candidateOrder(3, scores, tokens)).toEqual([0, 3, 2, 1]) // two clicks + padding, or click + box
+  })
+
+  it('orders masks by how well they cover a located piece, for prompts made without clicks', () => {
+    // Four 4×4 masks: the centre 2×2 (a core), the centre plus one row (the
+    // whole object), everything, and nothing.
+    const plane = (rows: string[]) => [...rows.join('')].map((cell) => (cell === '#' ? 1 : -1))
+    const masks = Float32Array.from([
+      ...plane(['....', '.##.', '.##.', '....']),
+      ...plane(['....', '.##.', '.##.', '.##.']),
+      ...plane(['####', '####', '####', '####']),
+      ...plane(['....', '....', '....', '....']),
+    ])
+    // The located piece on a 2×2 grid of 2 px cells, sampled at pixels (1, 1),
+    // (3, 1), (1, 3) and (3, 3): the object covers the left column of cells.
+    const reference = { data: Uint8Array.from([1, 0, 1, 0]), width: 2, height: 2, scale: 2 }
+    const options = { threshold: 0, width: 4, height: 4 }
+    expect(overlapOrder(masks, [0, 1, 2, 3], { ...options, references: [reference] })).toEqual([1, 0, 2, 3])
+    // Shapes from several channels count by their mean; one shape twice is that shape.
+    expect(overlapOrder(masks, [0, 1, 2, 3], { ...options, references: [reference, reference] })).toEqual([1, 0, 2, 3])
+  })
+
+  it('takes the mask with the rim a located piece misses once the piece is grown by it, not a spill', () => {
+    // An 8 × 8 image of 1 px cells: the piece is the middle 2 × 2, the object
+    // (with its rim) the middle 4 × 4. Token 0 hugs the piece, token 1 is the
+    // object, token 2 spills to the middle 6 × 6.
+    const square = (from: number, to: number) =>
+      Array.from({ length: 64 }, (_, index) => {
+        const [x, y] = [index % 8, Math.floor(index / 8)]
+        return x >= from && x < to && y >= from && y < to ? 1 : -1
+      })
+    const masks = Float32Array.from([...square(3, 5), ...square(2, 6), ...square(1, 7)])
+    const piece = { data: Uint8Array.from(square(3, 5).map((value) => (value > 0 ? 1 : 0))), width: 8, height: 8, scale: 1 }
+    const options = { threshold: 0, width: 8, height: 8 }
+    expect(overlapOrder(masks, [0, 1, 2], { ...options, references: [piece] })[0]).toBe(0)
+    expect(overlapOrder(masks, [0, 1, 2], { ...options, references: [growMask(piece, 1)] })[0]).toBe(1)
   })
 
   it('takes the first candidate agreeing with every point, else the closest', () => {

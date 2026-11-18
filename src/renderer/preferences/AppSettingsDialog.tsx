@@ -170,7 +170,6 @@ export function AppSettingsDialog(props: { onClose: () => void }) {
         {/*     <div className="field-hint"> */}
         {/*       Clicks on the image use white and orange with + and − marks instead of green and red. */}
         {/*     </div> */}
-        {/*     <ClickSample /> */}
         {/*   </div> */}
         {/*   <button */}
         {/*     type="button" */}
@@ -190,32 +189,5 @@ export function AppSettingsDialog(props: { onClose: () => void }) {
         </button>
       </footer>
     </dialog>
-  )
-}
-
-/** The include and exclude clicks as they look with the setting off and on, on the dark stage. */
-function ClickSample() {
-  return (
-    <div className="click-compare" aria-hidden="true">
-      <span className="click-sample off">
-        <Click kind="include" />
-        <Click kind="exclude" />
-        Off
-      </span>
-      <span className="click-sample on">
-        <Click kind="include" mark />
-        <Click kind="exclude" mark />
-        On
-      </span>
-    </div>
-  )
-}
-
-function Click(props: { kind: 'include' | 'exclude'; mark?: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" className={props.kind}>
-      <circle cx="8" cy="8" r="6" />
-      {props.mark && <path d={props.kind === 'include' ? 'M5 8H11M8 5V11' : 'M5 8H11'} />}
-    </svg>
   )
 }

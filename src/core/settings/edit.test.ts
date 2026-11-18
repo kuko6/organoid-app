@@ -24,6 +24,7 @@ import {
   renameChannel,
   segmentationSlots,
   setPattern,
+  setFindInput,
   setSegmentationInput,
   setThresholdScope,
   toggleMetric,
@@ -49,6 +50,7 @@ describe('channel edits keep settings valid', () => {
 
     const nuclei = renameChannel(lab, 'DAPI', 'Nuclei')
     expect(nuclei.segmentation.inputs).toEqual({ image: 'Nuclei' })
+    expect(nuclei.segmentation.find.inputs).toEqual({ image: 'Nuclei' })
     expect(SettingsSchema.safeParse(nuclei).success).toBe(true)
 
     const compared = withCompare('DAPI')
@@ -64,6 +66,7 @@ describe('channel edits keep settings valid', () => {
 
     expect(removeChannel(withCompare('TRITC'), 'TRITC').segmentation.find.compare).toBeNull()
     expect(removeChannel(withCompare('DAPI'), 'TRITC').segmentation.find.compare).toBe('DAPI')
+    expect(removeChannel(lab, 'DAPI').segmentation.find.inputs).toEqual({})
   })
 })
 
@@ -73,6 +76,18 @@ describe('segmentation inputs', () => {
     expect(brightfield.segmentation.inputs).toEqual({ image: 'BF' })
     expect(SettingsSchema.safeParse(brightfield).success).toBe(true)
     expect(SettingsSchema.safeParse(setSegmentationInput(lab, 'image', 'Nope')).success).toBe(false)
+  })
+
+  it("points Outline all images' slot at another channel without changing Auto-outline's", () => {
+    const brightfield = setFindInput(withCompare('BF'), 'image', 'BF')
+    expect(brightfield.segmentation.find.inputs).toEqual({ image: 'BF' })
+    expect(brightfield.segmentation.inputs).toEqual({ image: 'DAPI' })
+    // It would only compare BF with itself.
+    expect(brightfield.segmentation.find.compare).toBeNull()
+    expect(setFindInput(withCompare('DAPI'), 'image', 'BF').segmentation.find.compare).toBe('DAPI')
+    expect(SettingsSchema.safeParse(setFindInput(lab, 'image', 'Nope')).success).toBe(false)
+    // And the dock's switch leaves Outline all images alone.
+    expect(setSegmentationInput(brightfield, 'image', 'GFP').segmentation.find.inputs).toEqual({ image: 'BF' })
   })
 
   it('assumes a single "image" slot when the settings name none', () => {

@@ -9,13 +9,18 @@ import { scanFolder } from '../grouping/scanFolder'
 import { loadImage } from '../images/loadImage'
 import { readProject } from '../project/projectFile'
 import {
-  candidatePrompts,
+  BOX_MARGIN,
+  boxContact,
+  centrePoint,
   correctionClick,
   CORRECTION_DEPTH,
+  CORRECTION_GAIN,
   DOUBTFUL_BELOW,
+  expectedBox,
   expectedShapes,
   findObjects,
   outlineCandidate,
+  paddedBox,
   type FindOptions,
   type PromptOutliner,
 } from './findObjects'
@@ -67,13 +72,13 @@ function stubModel(answer: (call: number, prompts: Prompts) => Partial<SegmentRe
 }
 
 const options = (overrides: Partial<FindOptions> = {}): FindOptions => ({
-  find: { objects: 'all', minArea: 500, compare: null },
+  find: { inputs: { image: 'BF' }, objects: 'all', minArea: 500, compare: null },
   smoothing: 1,
   overlap: 'clip',
   objects: [],
   ...overrides,
 })
-const largest = { objects: 'largest', minArea: 500, compare: null } as const
+const largest = { inputs: { image: 'BF' }, objects: 'largest', minArea: 500, compare: null } as const
 
 const big = { x: 120, y: 150, radius: 60 }
 const small = { x: 320, y: 150, radius: 30 }
@@ -106,7 +111,35 @@ describe('findObjects', () => {
 
   it('keeps the box on the image for a piece cut by its edge', () => {
     const [candidate] = objectCandidates(plane([{ x: 10, y: 150, radius: 70 }]), WIDTH, HEIGHT, { minArea: 500 })
-    expect(candidatePrompts(candidate, { width: WIDTH, height: HEIGHT }).box![0]).toBe(0.5)
+    expect(paddedBox(candidate, { width: WIDTH, height: HEIGHT })[0]).toBe(0.5)
+  })
+
+  it('with a compared channel, draws the box around both expected shapes instead', async () => {
+    const channels = { locate: plane([big]), compare: stain([big]) }
+    const { model, calls } = stubModel()
+    await findObjects(model, embedding, channels, options())
+    const [candidate] = objectCandidates(channels.locate, WIDTH, HEIGHT, { minArea: 500 })
+    const shapes = expectedShapes(candidate, objectCandidates(channels.compare, WIDTH, HEIGHT, { minArea: 500 }))
+    const size = { width: WIDTH, height: HEIGHT }
+    expect(calls[0].prompts.box).toEqual(expectedBox(shapes, size, BOX_MARGIN))
+    expect(calls[0].prompts.box![0]).toBeGreaterThan(paddedBox(candidate, size)[0])
+    expect(calls[1].prompts.box).toBeNull()
+  })
+
+  it('uses the padded box instead when the outline runs along the box drawn around the expected shapes', async () => {
+    // The first answer fills its box's right half: its right side runs along the box.
+    const { model, calls } = stubModel((call, prompts) => {
+      if (call !== 0) return {}
+      const [x0, y0, x1, y1] = prompts.box!
+      const middle = (x0 + x1) / 2
+      return { points: [[middle, y0 + 10], [x1, y0 + 10], [x1, y1 - 10], [middle, y1 - 10]] }
+    })
+    const channels = { locate: plane([big]), compare: stain([big]) }
+    const [found] = await findObjects(model, embedding, channels, options())
+    const [candidate] = objectCandidates(channels.locate, WIDTH, HEIGHT, { minArea: 500 })
+    const padded = paddedBox(candidate, { width: WIDTH, height: HEIGHT })
+    expect(calls[1].prompts.box).toEqual(padded)
+    expect(found.prompts.box).toEqual(padded)
   })
 
   it('keeps the largest object, or every one with later outlines kept out of earlier ones', async () => {
@@ -179,6 +212,12 @@ describe('findObjects', () => {
     expect(elsewhere.calls[0].options.expected).toHaveLength(1)
   })
 
+  it(`keeps a correction click only when the outline agrees at least ${CORRECTION_GAIN} better`, async () => {
+    const slightly = stubModel((_call, prompts) => ({ agreement: 0.9 + prompts.points.length / 1000 }))
+    const [kept] = await findObjects(slightly.model, embedding, located([big]), options())
+    expect(kept.prompts.points).toHaveLength(1)
+  })
+
   it('adds correction clicks while each makes the outline agree better, up to three', async () => {
     // The stub outlines a 20 px square around the first point: far smaller
     // than the 120 px disc located, so a + click is due each time.
@@ -238,6 +277,30 @@ describe('correctionClick', () => {
     const narrower = grid((x, y) => x >= 12 && x < 36 && y >= 12 && y < 52)
     expect(correctionClick(rect(12, 12, 36, 52), [shape, narrower], size)).toBeNull()
   })
+
+  it(`draws the box around every expected shape, ${BOX_MARGIN} cells wider and kept on the image`, () => {
+    const other = grid((x, y) => x >= 20 && x < 56 && y >= 8 && y < 40)
+    // Cells 12..56 × 8..52, then 4 cells (16 px) on each side.
+    expect(expectedBox([shape, other], size, 4)).toEqual([32, 16, 240, 224])
+    const atEdge = grid((x, y) => x < 20 && y >= 12 && y < 52)
+    expect(expectedBox([atEdge], size, 4)[0]).toBe(0.5)
+  })
+
+  it("measures how far an outline runs along the box's sides, but not along the image border", () => {
+    const box: [number, number, number, number] = [40, 40, 200, 200]
+    // Along the right side for 100 px (and 2 px off it), clear of the others.
+    const along: Point[] = [
+      [100, 60],
+      [198, 60],
+      [198, 160],
+      [100, 160],
+    ]
+    expect(boxContact(along, box, size, 4)).toBe(100)
+    expect(boxContact(along, box, size, 1)).toBe(0)
+    // The same where that side is the image border.
+    const atBorder = along.map(([x, y]): Point => [x === 198 ? 253.5 : x, y])
+    expect(boxContact(atBorder, [40, 40, 255.5, 200], size, 4)).toBe(0)
+  })
 })
 
 // --- evaluation on a real project ---------------------------------------------------
@@ -246,7 +309,8 @@ describe('correctionClick', () => {
 //
 //   ORGANOID_EVAL_PROJECT=<project folder> npx vitest run src/core/segmentation/findObjects.test.ts
 //
-// The model is models/<settings.segmentation.model> in this repo. The channel
+// The model is models/<settings.segmentation.model> in this repo, looking at
+// Outline all images' channels (settings.segmentation.find.inputs). The channel
 // to compare with is the project's (settings.segmentation.find.compare), or
 // ORGANOID_EVAL_COMPARE (a channel name, or "none"). Besides what Outline all
 // images does it tries the prompts it is made of, so one run says which to keep. Two
@@ -257,9 +321,14 @@ describe('correctionClick', () => {
 const evalProject = process.env.ORGANOID_EVAL_PROJECT
 const MODELS_DIR = fileURLToPath(new URL('../../../models/', import.meta.url))
 
-/** What Outline all images does (outlineCandidate), then the prompts it is made of, one at a time. */
-type Variant = 'outline all' | 'box+point' | 'SAM choice' | 'box' | 'point'
-const VARIANTS: Variant[] = ['outline all', 'box+point', 'SAM choice', 'box', 'point']
+/**
+ * What Outline all images does (outlineCandidate), then the prompts it is
+ * made of, one at a time: the + point with the box drawn around the expected
+ * shapes, with the piece's padded box (also as SAM itself would choose,
+ * without expected shapes), and alone.
+ */
+type Variant = 'outline all' | 'expected box' | 'padded box' | 'SAM choice' | 'point'
+const VARIANTS: Variant[] = ['outline all', 'expected box', 'padded box', 'SAM choice', 'point']
 /** IoU and area ratio against the hand outline, agreement with the located piece, and whether the box was dropped. */
 type Score = { iou: number; area: number; agreement: number; clickOnly: boolean }
 const MISSED: Score = { iou: 0, area: 0, agreement: 0, clickOnly: false }
@@ -270,7 +339,8 @@ describe.runIf(evalProject)('Outline all images on a real project (ORGANOID_EVAL
     const { file, dataRoot } = await readProject(projectDir)
     if (!dataRoot) throw new Error("The project's data folder can't be found.")
     const { settings } = file
-    const { inputs, smoothing, find, classes } = settings.segmentation
+    const { smoothing, find, classes } = settings.segmentation
+    const { inputs } = find
     const override = process.env.ORGANOID_EVAL_COMPARE
     const compareLabel = override === undefined ? find.compare : override === 'none' ? null : override
     const model = await SamModel.load(path.join(MODELS_DIR, settings.segmentation.model))
@@ -377,7 +447,7 @@ async function outlineScore(
   expected: Uint8Array,
   smoothing: number,
 ): Promise<Score> {
-  const prompts = candidatePrompts(candidate, embedding.original)
+  const points = [centrePoint(candidate)]
   try {
     let result: SegmentResult
     let clickOnly = false
@@ -386,8 +456,13 @@ async function outlineScore(
       result = outlined.result
       clickOnly = outlined.prompts.box === null
     } else {
-      const varied: Prompts =
-        variant === 'box' ? { points: [], box: prompts.box } : variant === 'point' ? { points: prompts.points, box: null } : prompts
+      const box =
+        variant === 'point'
+          ? null
+          : variant === 'expected box'
+            ? expectedBox(shapes, embedding.original, BOX_MARGIN)
+            : paddedBox(candidate, embedding.original)
+      const varied: Prompts = { points, box }
       result = await model.segment(embedding, varied, {
         smoothing,
         avoid: [],

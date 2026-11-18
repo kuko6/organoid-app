@@ -168,6 +168,8 @@ export function Workspace(props: {
     .map(({ label, color }) => ({ label, color }))
   const setModelInput = (slot: string, label: string) =>
     update((current) => ({ settings: setSegmentationInput(current.settings, slot, label) }))
+  // Outline all images has its own channels: switching the dock's, even mid-run, leaves them alone.
+  const findInputs = file.settings.segmentation.find.inputs
 
   const segmentation = usePromptSegmentation({
     projectDir,
@@ -193,8 +195,8 @@ export function Workspace(props: {
     statuses: file.statuses,
     counts,
     className: objectClass,
-    inputs: modelInputs,
-    available: dataRoot !== null && images.length > 0,
+    inputs: findInputs,
+    available: dataRoot !== null && images.length > 0 && segmentationSlots(file.settings).every((slot) => findInputs[slot]),
   })
 
   const measurements = useMeasurementPanel({

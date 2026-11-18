@@ -144,9 +144,10 @@ export function createHandlers(deps: {
     async findObjects({ projectDir, imageId, inputs, objects }) {
       const { dataRoot, image, settings } = projects.image(projectDir, imageId)
       const { model, smoothing, overlap, find } = settings.segmentation
-      // Only the files of the channels the model sees and the one to compare
-      // with, and not through the image cache: Outline all images goes
-      // through every image, which would push out the one being worked on.
+      // Only the files of the channels the model sees (Outline all images'
+      // own, settings.segmentation.find.inputs) and the one to compare with,
+      // and not through the image cache: Outline all images goes through
+      // every image, which would push out the one being worked on.
       const seen = new Set(Object.values(inputs))
       const files = image.files.filter((file) => file.channel === null || seen.has(file.channel))
       if (files.length === 0) throw new Error(`The model input channel "${[...seen].join('", "')}" isn't in this image.`)

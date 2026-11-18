@@ -7,7 +7,7 @@ import type { AnnotationSessions } from './annotationSessions'
 import { OutlineAllRun, outlineTargets, type OutlineAllProgress } from './outlineAll'
 
 export type OutlineAll = {
-  /** False when the project can't outline (no data folder, no model input). */
+  /** False when the project can't outline (no data folder, no channel chosen for it). */
   available: boolean
   /** Images a run would go through now: not done, no objects. */
   remaining: number
@@ -23,8 +23,10 @@ export type OutlineAll = {
  * Outline all images for the open project: a run (outlineAll.ts) over the
  * images in rail order that aren't marked done and have no objects, with
  * results added through the project's annotation sessions, so they save,
- * count in the rail and undo like any outline. The model sees the channels
- * the dock has chosen at each request. Leaving the workspace stops the run.
+ * count in the rail and undo like any outline. The model sees Outline all
+ * images' own channels (settings.segmentation.find.inputs) as they are at each
+ * request, never the ones the dock picks for Auto-outline. Leaving the
+ * workspace stops the run.
  */
 export function useOutlineAll(args: {
   projectDir: string
@@ -35,6 +37,7 @@ export function useOutlineAll(args: {
   /** Committed objects per image name. */
   counts: Readonly<Record<string, number>>
   className: string
+  /** Outline all images' channels: settings.segmentation.find.inputs. */
   inputs: SegmentationInputs
   available: boolean
 }): OutlineAll {

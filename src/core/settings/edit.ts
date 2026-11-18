@@ -7,14 +7,17 @@ import { METRICS, patternGroupNames, type Metric, type Settings } from './schema
 // metrics and fields in a stable order). Pure.
 
 /**
- * Rename a channel label everywhere it is referenced (model inputs, the
- * channel Outline all images compares with, threshold channels), so editing a
- * label in the wizard never leaves dangling references that would fail
- * validation.
+ * Rename a channel label everywhere it is referenced (Auto-outline's and
+ * Outline all images' model inputs, the channel Outline all images compares
+ * with, threshold channels), so editing a label in the wizard never leaves
+ * dangling references that would fail validation.
  */
 export function renameChannel(settings: Settings, from: string, to: string): Settings {
   if (from === to) return settings
   const swap = (label: string) => (label === from ? to : label)
+  const swapAll = (inputs: Record<string, string>) =>
+    Object.fromEntries(Object.entries(inputs).map(([slot, label]) => [slot, swap(label)]))
+  const { find } = settings.segmentation
   return {
     ...settings,
     channels: settings.channels.map((channel) =>
@@ -22,10 +25,8 @@ export function renameChannel(settings: Settings, from: string, to: string): Set
     ),
     segmentation: {
       ...settings.segmentation,
-      inputs: Object.fromEntries(
-        Object.entries(settings.segmentation.inputs).map(([slot, label]) => [slot, swap(label)]),
-      ),
-      find: { ...settings.segmentation.find, compare: settings.segmentation.find.compare && swap(settings.segmentation.find.compare) },
+      inputs: swapAll(settings.segmentation.inputs),
+      find: { ...find, inputs: swapAll(find.inputs), compare: find.compare && swap(find.compare) },
     },
     measurement: {
       ...settings.measurement,
@@ -39,18 +40,16 @@ export function renameChannel(settings: Settings, from: string, to: string): Set
 
 /** Remove a channel and every reference to it. */
 export function removeChannel(settings: Settings, label: string): Settings {
+  const without = (inputs: Record<string, string>) =>
+    Object.fromEntries(Object.entries(inputs).filter(([, value]) => value !== label))
+  const { find } = settings.segmentation
   return {
     ...settings,
     channels: settings.channels.filter((channel) => channel.label !== label),
     segmentation: {
       ...settings.segmentation,
-      inputs: Object.fromEntries(
-        Object.entries(settings.segmentation.inputs).filter(([, value]) => value !== label),
-      ),
-      find: {
-        ...settings.segmentation.find,
-        compare: settings.segmentation.find.compare === label ? null : settings.segmentation.find.compare,
-      },
+      inputs: without(settings.segmentation.inputs),
+      find: { ...find, inputs: without(find.inputs), compare: find.compare === label ? null : find.compare },
     },
     measurement: {
       ...settings.measurement,
@@ -133,6 +132,21 @@ export function setSegmentationInput(settings: Settings, slot: string, label: st
   return {
     ...settings,
     segmentation: { ...settings.segmentation, inputs: { ...settings.segmentation.inputs, [slot]: label } },
+  }
+}
+
+/**
+ * Point one of Outline all images' model input slots at another channel. It
+ * no longer compares with that channel: it would only agree with itself.
+ */
+export function setFindInput(settings: Settings, slot: string, label: string): Settings {
+  const { find } = settings.segmentation
+  return {
+    ...settings,
+    segmentation: {
+      ...settings.segmentation,
+      find: { ...find, inputs: { ...find.inputs, [slot]: label }, compare: find.compare === label ? null : find.compare },
+    },
   }
 }
 

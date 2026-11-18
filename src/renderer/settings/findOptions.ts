@@ -30,14 +30,22 @@ export function minAreaHint(minArea: number): string {
   return `Smaller objects are left alone. ${minArea.toLocaleString('en-US')} pixels is a disc about ${across} px across.`
 }
 
+/** What Outline all images does, above its choices. */
+export const OUTLINE_ALL_INTRO =
+  'Outlines every image that has no outlines yet in one go, from the button at the top of the image list, so you only check and correct them. Its choices are its own: Auto-outline\'s channel in the dock doesn\'t change them.'
+
+/** What the channel Outline all images looks at is for. */
+export const FIND_INPUT_HINT =
+  'The channel objects are found in and outlined on, in every image. Pick the one where they stand out most clearly from the background.'
+
 /** What comparing with a second channel does, for the Channels step. */
 export const COMPARE_HINT =
   'A channel where the whole object shows, like a nuclear stain. Outlines are picked to agree with it as well, and ! marks the ones that don\'t. Debris that is bright in it can pull an outline towards it.'
 
-/** The channels to compare with: none, or any channel but the one the model sees. */
-export function compareChoices(channels: readonly string[], modelInputs: readonly string[]): { value: string; label: string }[] {
+/** The channels to compare with: none, or any channel but the ones Outline all images looks at. */
+export function compareChoices(channels: readonly string[], findInputs: readonly string[]): { value: string; label: string }[] {
   return [
-    { value: '', label: 'Nothing else' },
-    ...channels.filter((label) => !modelInputs.includes(label)).map((label) => ({ value: label, label })),
+    { value: '', label: 'Nothing' },
+    ...channels.filter((label) => !findInputs.includes(label)).map((label) => ({ value: label, label })),
   ]
 }

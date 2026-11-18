@@ -188,9 +188,12 @@ h3 {
   overflow: auto;
 }
 
+/* Where the workspace's top bar has its gear (centred in the bar above its
+   1 px bottom border, its padding from the right), so the gear stays put
+   when a project opens. */
 .start-settings {
   position: absolute;
-  top: var(--space-3);
+  top: calc((var(--topbar-height) - 1px - var(--control-md)) / 2);
   right: var(--space-3);
   display: grid;
   height: var(--control-md);
@@ -1437,7 +1440,31 @@ button.switch[aria-checked='true']::after {
   color: var(--text-muted);
   font: var(--type-label);
   font-weight: 400;
+  white-space: nowrap;
+}
+
+/* Text in a flex row only ends in an ellipsis inside an element of its own. */
+.topbar-status-text {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* What was exported gives way first, so the warnings stay readable. */
+.topbar-status > .topbar-status-text {
+  flex-shrink: 4;
+}
+
+.topbar-status-warning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--warning);
+}
+
+.topbar-status svg {
+  flex: none;
 }
 
 .topbar-status.error {

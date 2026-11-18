@@ -76,7 +76,8 @@ export const CoreParams = {
   /**
    * Outline all images, for one image: finds its objects on the model's
    * input channel and outlines each with the model, as
-   * settings.segmentation.find says (segmentation/findObjects.ts). `objects`
+   * settings.segmentation.find says (segmentation/findObjects.ts). `inputs`
+   * are Outline all images' own (find.inputs), not Auto-outline's. `objects`
    * are the image's outlines: pieces under them are left alone and, with the
    * overlap rule "clip", new outlines stay out of them. Saves nothing.
    */

@@ -33,11 +33,18 @@ import type { Embedding, SegmentOptions, SegmentResult } from './samModel'
 //
 // Then, as a person would, up to three correction clicks where the outline
 // is far off every expected shape (correctionClick), each kept only if the
-// outline agrees better with them. They fixed the worst outlines (G5 0.918 →
-// 0.963, B1 +0.014 to +0.029, C3 +0.022 without DAPI): 0.972 without DAPI
-// (0.934 at worst, D4 0.012 worse), 0.974 with it (0.922 at worst, none more
-// than 0.005 worse). E5's lobe and notch they don't fix: a click there makes
-// the model's outline worse, so it is undone.
+// outline agrees clearly better with them. They fixed the worst outlines (G5
+// 0.918 → 0.963, B1 +0.014 to +0.029, C3 +0.022 without DAPI): 0.972 without
+// DAPI (0.934 at worst, D4 0.012 worse), 0.974 with it (0.922 at worst, none
+// more than 0.005 worse). E5's lobe and notch they don't fix: a click there
+// makes the model's outline worse, so it is undone.
+//
+// With DAPI the box is drawn around both expected shapes rather than padded
+// around the piece, so the outline has less background (loose cells, A1's
+// bottom) to spill into: 0.976 (0.930 at worst, D5 0.006 worse), A1 0.955 →
+// 0.968, G5 → 0.979. Bright field alone keeps the padded box: 0.973 (0.934 at
+// worst), the minimum gain for a click adding 0.001 with no image worse by
+// more than 0.005.
 
 /**
  * Padding of the box around a located piece, as a share of its size
@@ -45,6 +52,27 @@ import type { Embedding, SegmentOptions, SegmentResult } from './samModel'
  * on the reference spheroids this much contained every hand outline.
  */
 export const BOX_PADDING = 0.125
+/**
+ * Margin (grid cells, about 31 px on a 1960 px image) of the box drawn around
+ * the expected shapes when a compared channel shows the whole object. A fixed
+ * margin rather than a share, so a small object's box isn't tighter than its
+ * rim. On the reference spheroids with DAPI 4 did best; 2 cut outlines off,
+ * 6 let them spill again.
+ */
+export const BOX_MARGIN = 4
+/**
+ * How long (grid cells) an outline may run along a side of the box that isn't
+ * the image border before the box counts as having cut the object off, and
+ * the padded box is used instead.
+ */
+const BOX_CONTACT = 3
+/**
+ * How much better (mean IoU with the expected shapes) a correction click must
+ * make the outline to be kept. A smaller gain is noise, and the click can
+ * still move the whole outline: A1's at the top gained 0.001 and let its
+ * bottom spill further.
+ */
+export const CORRECTION_GAIN = 0.005
 /**
  * Mean IoU with the expected shapes below which an outline is doubtful,
  * worth a closer look ("!" in the image list). The reference spheroids'
@@ -100,21 +128,76 @@ export type PromptOutliner = {
   segment(embedding: Embedding, prompts: Prompts, options: SegmentOptions): Promise<SegmentResult>
 }
 
-/**
- * The prompts for a located piece: its box padded by `BOX_PADDING` and kept
- * on the image, and a + point at its deepest pixel.
- */
-export function candidatePrompts(candidate: Candidate, size: { width: number; height: number }): Prompts {
+type Size = { width: number; height: number }
+type Box = [number, number, number, number]
+
+/** The + point at a located piece's deepest pixel. */
+export function centrePoint(candidate: Candidate): PromptPoint {
+  return { x: candidate.centre[0], y: candidate.centre[1], positive: true }
+}
+
+/** A located piece's bounds padded by `BOX_PADDING`, kept on the image. */
+export function paddedBox(candidate: Candidate, size: Size): Box {
   const [x0, y0, x1, y1] = candidate.bounds
   const padX = (x1 - x0) * BOX_PADDING
   const padY = (y1 - y0) * BOX_PADDING
-  // Pixel centres, as SAM's own clamp to [0, size - 1] (prompts are in viewer coordinates).
+  return onImage([x0 - padX, y0 - padY, x1 + padX, y1 + padY], size)
+}
+
+/**
+ * The box around every expected shape (the rim a dark piece misses
+ * included), `margin` grid cells wider on each side, kept on the image.
+ */
+export function expectedBox(expected: readonly CoarseMask[], size: Size, margin: number): Box {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const shape of expected) {
+    for (let y = 0; y < shape.height; y++) {
+      for (let x = 0; x < shape.width; x++) {
+        if (!shape.data[y * shape.width + x]) continue
+        left = Math.min(left, x)
+        right = Math.max(right, x + 1)
+        top = Math.min(top, y)
+        bottom = Math.max(bottom, y + 1)
+      }
+    }
+  }
+  const scale = expected[0].scale
+  return onImage([(left - margin) * scale, (top - margin) * scale, (right + margin) * scale, (bottom + margin) * scale], size)
+}
+
+/** Pixel centres, as SAM's own clamp to [0, size - 1] (prompts are in viewer coordinates). */
+function onImage([x0, y0, x1, y1]: Box, size: Size): Box {
   const clampX = (x: number) => Math.min(Math.max(x, 0.5), size.width - 0.5)
   const clampY = (y: number) => Math.min(Math.max(y, 0.5), size.height - 0.5)
-  return {
-    points: [{ x: candidate.centre[0], y: candidate.centre[1], positive: true }],
-    box: [clampX(x0 - padX), clampY(y0 - padY), clampX(x1 + padX), clampY(y1 + padY)],
+  return [clampX(x0), clampY(y0), clampX(x1), clampY(y1)]
+}
+
+/**
+ * How far (image px) the outline runs along a side of `box` that isn't the
+ * image border, within `reach` px of it: where the box cut the object off,
+ * the model's mask stops at the box and the outline follows its side.
+ */
+export function boxContact(outline: readonly Point[], box: Box, size: Size, reach: number): number {
+  const [x0, y0, x1, y1] = box
+  const sides = [
+    { vertical: true, at: x0, border: x0 <= 1 },
+    { vertical: true, at: x1, border: x1 >= size.width - 1 },
+    { vertical: false, at: y0, border: y0 <= 1 },
+    { vertical: false, at: y1, border: y1 >= size.height - 1 },
+  ].filter((side) => !side.border)
+  let run = 0
+  for (let index = 0; index < outline.length; index++) {
+    const a = outline[index]
+    const b = outline[(index + 1) % outline.length]
+    for (const side of sides) {
+      const axis = side.vertical ? 0 : 1
+      if (Math.abs(a[axis] - side.at) <= reach && Math.abs(b[axis] - side.at) <= reach) {
+        run += Math.hypot(b[0] - a[0], b[1] - a[1])
+        break
+      }
+    }
   }
+  return run
 }
 
 /**
@@ -173,8 +256,17 @@ export function correctionClick(
  * The outline of one located piece, with the prompts it came from: the box
  * and the click, or the click alone, whichever agrees better with `expected`
  * (the box on a tie), then corrected (`correctionClick`) while each click
- * makes it agree better. The box usually holds the outline to the object;
- * where it lets it spill into the background, the click alone is right.
+ * makes it agree clearly better (`CORRECTION_GAIN`). The box usually holds
+ * the outline to the object; where it lets it spill into the background, the
+ * click alone is right.
+ *
+ * `expected` is the piece's own shape, then the compared channel's piece of
+ * the same object, if any (`expectedShapes`). With one, the box is drawn
+ * around both (`expectedBox`), leaving the model less background to spill
+ * into, unless the outline then runs along the box (`boxContact`): the box
+ * cut the object off, and the piece's padded box is used instead, as it is
+ * without one. A bright-field piece alone misses the paler rim, even grown,
+ * and a box drawn from it made 8 of the 40 reference outlines worse.
  * Throws when the model finds nothing there either way.
  */
 export async function outlineCandidate(
@@ -184,30 +276,39 @@ export async function outlineCandidate(
   expected: readonly CoarseMask[],
   options: Pick<SegmentOptions, 'smoothing' | 'avoid'>,
 ): Promise<{ result: SegmentResult; prompts: Prompts }> {
-  const boxed = candidatePrompts(candidate, embedding.original)
-  let best: { result: SegmentResult; prompts: Prompts } | null = null
+  type Outlined = { result: SegmentResult; prompts: Prompts }
+  const size = embedding.original
+  const cell = expected[0]?.scale ?? 1
+  const point = centrePoint(candidate)
   let failure: unknown = null
-  for (const prompts of [boxed, { points: boxed.points, box: null }]) {
+  const attempt = async (prompts: Prompts): Promise<Outlined | null> => {
     try {
-      const result = await model.segment(embedding, prompts, { ...options, expected })
-      if (!best || (result.agreement ?? 0) > (best.result.agreement ?? 0)) best = { result, prompts }
+      return { result: await model.segment(embedding, prompts, { ...options, expected }), prompts }
     } catch (error) {
       failure = error
+      return null
     }
   }
+  const agreement = (outlined: Outlined) => outlined.result.agreement ?? 0
+  const cutOff = (outlined: Outlined) =>
+    outlined.prompts.box !== null &&
+    boxContact(outlined.result.points, outlined.prompts.box, size, cell) >= BOX_CONTACT * cell
+
+  let boxed: Outlined | null = null
+  if (expected.length > 1) boxed = await attempt({ points: [point], box: expectedBox(expected, size, BOX_MARGIN) })
+  if (!boxed || cutOff(boxed)) boxed = await attempt({ points: [point], box: paddedBox(candidate, size) })
+  const alone = await attempt({ points: [point], box: null })
+  let best = boxed && alone ? (agreement(alone) > agreement(boxed) ? alone : boxed) : (boxed ?? alone)
   if (!best) throw failure
+
   for (let round = 0; round < MAX_CORRECTIONS; round++) {
-    const click = correctionClick(best.result.points, expected, embedding.original)
+    const click = correctionClick(best.result.points, expected, size)
     if (!click) break
-    const prompts: Prompts = { points: [...best.prompts.points, click], box: best.prompts.box }
-    let result: SegmentResult
-    try {
-      result = await model.segment(embedding, prompts, { ...options, expected })
-    } catch {
-      break // e.g. a + click inside another object
-    }
-    if ((result.agreement ?? 0) <= (best.result.agreement ?? 0)) break
-    best = { result, prompts }
+    const corrected = await attempt({ points: [...best.prompts.points, click], box: best.prompts.box })
+    // e.g. a + click inside another object, a gain too small to trust, or the click ran the outline into the box.
+    if (!corrected || agreement(corrected) < agreement(best) + CORRECTION_GAIN) break
+    if (cutOff(corrected) && !cutOff(best)) break
+    best = corrected
   }
   return best
 }

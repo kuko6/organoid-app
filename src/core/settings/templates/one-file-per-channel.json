@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "name": "One file per channel",
   "description": "Files named <image>_<channel>.tif, e.g. well3_DAPI.tif and well3_GFP.tif.",
   "inputs": {

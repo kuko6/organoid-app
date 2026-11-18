@@ -16,7 +16,11 @@ describe('Outline all images options', () => {
     expect(minAreaHint(5000)).toBe('Smaller objects are left alone. 5,000 pixels is a disc about 80 px across.')
   })
 
-  it('offers every channel but the model\'s own to compare with, or nothing', () => {
-    expect(compareChoices(['BF', 'DAPI', 'GFP'], ['BF']).map((choice) => choice.value)).toEqual(['', 'DAPI', 'GFP'])
+  it('offers every channel but the one Outline all images looks at to compare with, or nothing', () => {
+    expect(compareChoices(['BF', 'DAPI', 'GFP'], ['BF'])).toEqual([
+      { value: '', label: 'Nothing' },
+      { value: 'DAPI', label: 'DAPI' },
+      { value: 'GFP', label: 'GFP' },
+    ])
   })
 })

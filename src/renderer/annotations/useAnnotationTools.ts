@@ -6,6 +6,7 @@ import { NO_PROMPTS, type Prompts } from '../../core/segmentation/prompts'
 import type { Settings } from '../../core/settings/schema'
 import { pointOf, type InteractionEvent, type PointerInfo, type ViewerOverlay } from '../viewer/overlay'
 import type { AnnotationDocument, AnnotationDocumentState } from './annotationDocument'
+import type { BrushSize } from './brushSize'
 import { useAnnotationLayers } from './useAnnotationLayers'
 import { useBrushEditing } from './useBrushEditing'
 import { useDrawing, type DrawingTool } from './useDrawing'
@@ -49,6 +50,8 @@ export function useAnnotationTools(args: {
   overlap: Settings['segmentation']['overlap']
   /** How kept outlines are drawn, and whether they are hidden. */
   look: OutlineLook
+  /** The Brush tool's width on screen. */
+  brushSize: BrushSize
 }) {
   const { document, state, tool, imageKey, image, objectClass, overlap } = args
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -140,6 +143,7 @@ export function useAnnotationTools(args: {
   )
   const brush = useBrushEditing({
     enabled: document !== null && tool === 'brush' && !panning,
+    size: args.brushSize,
     image,
     shapes: brushable,
     onSelect: setSelectedId,

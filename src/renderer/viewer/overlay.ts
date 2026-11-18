@@ -13,8 +13,6 @@ export type PointerInfo<T = unknown> = {
   x?: number
   y?: number
   object?: T | null
-  /** The view under the pointer; turns screen positions into image ones. */
-  viewport?: { unproject: (position: number[]) => number[] } | null
 }
 
 export type InteractionEvent = { srcEvent?: Event }
@@ -57,17 +55,6 @@ export function screenPointOf(info: PointerInfo, event: InteractionEvent): Point
   const source = event.srcEvent as { clientX?: number; clientY?: number } | undefined
   if (Number.isFinite(source?.clientX) && Number.isFinite(source?.clientY)) return [source!.clientX!, source!.clientY!]
   return null
-}
-
-/**
- * How many image pixels one CSS pixel covers under the pointer (below 1
- * when zoomed in); null when deck.gl gave no view.
- */
-export function imagePixelsPerScreenPixel(info: PointerInfo): number | null {
-  const { viewport, x, y } = info
-  if (!viewport || !Number.isFinite(x) || !Number.isFinite(y)) return null
-  const size = Math.abs(viewport.unproject([x! + 1, y!])[0] - viewport.unproject([x!, y!])[0])
-  return Number.isFinite(size) && size > 0 ? size : null
 }
 
 export function isSecondaryButton(event: InteractionEvent): boolean {

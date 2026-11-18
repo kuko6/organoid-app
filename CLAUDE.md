@@ -248,8 +248,12 @@ imported first) so it never tries `new Function`.
   brush never erases an outline. A stroke is one undo step, fitted like any
   edit (overlap rule, image border), then simplified to within 3% of the
   brush radius (0.25 to 1 px). It only reshapes: it does not start outlines.
-- The brush has a fixed radius on screen, so zooming sets how fine it is
-  (`PointerInfo.viewport` gives the image px per screen px). Its ring is
+- The brush's size is its width in image px, so a stroke does the same at
+  any zoom (a size on screen surprised: zooming changed what it did). It is
+  one of a few widths (`annotations/brushSize.ts`), picked beside the Brush
+  button while it is the tool (`workspace/BrushSizePicker.tsx`, like
+  Auto-outline's channel) or with ⇧[ / ⇧] ([ and ] step through images),
+  and kept with the person's preferences, not the project. Its ring is
   dashed where a drag would take away. Like the drawing tools it keeps
   drags for itself; Space pans. It was tried inside the Select tool first
   (brush near the selected outline, pan elsewhere, Cmd-drag to move) and

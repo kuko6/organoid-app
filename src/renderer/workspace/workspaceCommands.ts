@@ -19,6 +19,9 @@ export const KEYS = {
   doneAndNext: { code: 'KeyN' },
   undo: { code: 'KeyZ', mod: true },
   redo: { code: 'KeyZ', mod: true, shift: true },
+  // Painting apps size their brush with [ and ]; here those step through images.
+  brushSmaller: { code: 'BracketLeft', shift: true },
+  brushLarger: { code: 'BracketRight', shift: true },
 } satisfies Record<string, KeyBinding>
 
 /** What the workspace's keyboard commands do. Actions returning false had nothing to do. */
@@ -29,6 +32,8 @@ export type WorkspaceActions = {
   toggleChannel: (index: number) => void
   soloChannel: (index: number) => void
   setTool: (tool: AnnotationTool) => void
+  /** Only while the Brush tool is in use. */
+  resizeBrush: (step: -1 | 1) => boolean
   segment: () => boolean
   commit: () => boolean
   doneAndNext: () => void
@@ -60,6 +65,8 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
     ...TOOLS.filter((tool) => !tool.unavailable).map(
       (tool): Command => ({ id: `tool.${tool.id}`, label: tool.label, keys: [tool.key], run: () => actions.setTool(tool.id) }),
     ),
+    { id: 'brush.smaller', label: 'Smaller brush', keys: [KEYS.brushSmaller], run: () => actions.resizeBrush(-1) },
+    { id: 'brush.larger', label: 'Larger brush', keys: [KEYS.brushLarger], run: () => actions.resizeBrush(1) },
     { id: 'edit.cancel', label: 'Cancel drawing, discard draft or deselect', keys: [{ code: 'Escape' }], run: actions.cancel },
     {
       id: 'edit.delete',

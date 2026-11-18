@@ -2,21 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { brushStep, brushTarget, finishBrushed, type BrushMode } from '../../core/annotations/brush'
 import { distance, type ImageSize } from '../../core/annotations/geometry'
 import type { Point } from '../../core/annotations/types'
-import {
-  claim,
-  imagePixelsPerScreenPixel,
-  isSecondaryButton,
-  pointOf,
-  type InteractionEvent,
-  type PointerInfo,
-} from '../viewer/overlay'
+import { claim, isSecondaryButton, pointOf, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
+import type { BrushSize } from './brushSize'
 import type { EditableShape } from './useShapeEditing'
 
-/**
- * The brush's radius on screen (CSS px). Fixed there, so zooming in makes it
- * finer on the image and zooming out makes it sweep more.
- */
-const BRUSH_SCREEN_RADIUS = 14
 /** The pointer must move this share of the radius before the outline is recomputed. */
 const MIN_STEP = 0.15
 
@@ -47,6 +36,11 @@ type Stroke = {
  */
 export function useBrushEditing(args: {
   enabled: boolean
+  /**
+   * The brush's width in image px, so a stroke does the same at any zoom
+   * (its ring looks larger zoomed in). A stroke keeps the size it started with.
+   */
+  size: BrushSize
   /** The open image's size: outlines stay on it. */
   image: ImageSize | null
   /** The outlines the brush may reshape, the draft first. */
@@ -56,10 +50,12 @@ export function useBrushEditing(args: {
   onCommit: (id: string, before: Point[]) => void
   onRestore: (id: string, before: Point[]) => void
 }) {
-  const { enabled, image, shapes, onSelect, onPreview, onCommit, onRestore } = args
+  const { enabled, size, image, shapes, onSelect, onPreview, onCommit, onRestore } = args
   const stroke = useRef<Stroke | null>(null)
   const [cursor, setCursor] = useState<BrushCursor | null>(null)
   const [stroking, setStroking] = useState(false)
+  /** Where the pointer last hovered, so a new size shows on the ring before it moves. */
+  const hovered = useRef<PointerInfo | null>(null)
 
   const finish = useCallback(
     (commit: boolean) => {
@@ -99,11 +95,16 @@ export function useBrushEditing(args: {
   /** The brush at this pointer position and the outline a drag from here would reshape. */
   const brushAt = (info: PointerInfo) => {
     const position = pointOf(info)
-    const scale = imagePixelsPerScreenPixel(info)
     const target = enabled && position ? brushTarget(position, shapes) : null
-    if (!position || !scale || !target) return null
-    return { shape: target.shape, cursor: { position, radius: BRUSH_SCREEN_RADIUS * scale, mode: target.mode } }
+    if (!position || !target) return null
+    return { shape: target.shape, cursor: { position, radius: size / 2, mode: target.mode } }
   }
+
+  // Resized from the keyboard or the dock: redraw the ring where it is. Only
+  // the size is watched; the pointer's next move picks up anything else.
+  useEffect(() => {
+    if (!stroke.current && hovered.current) setCursor(brushAt(hovered.current)?.cursor ?? null)
+  }, [size])
 
   /** Brushes from the last position to `point`. */
   const moveTo = (point: Point, force: boolean) => {
@@ -120,6 +121,7 @@ export function useBrushEditing(args: {
   }
 
   const onHover = (info: PointerInfo) => {
+    hovered.current = info
     if (!stroke.current) setCursor(brushAt(info)?.cursor ?? null)
   }
 

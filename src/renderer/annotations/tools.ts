@@ -40,6 +40,6 @@ export const TOOLS: ToolDefinition[] = [
     id: 'brush',
     label: 'Brush',
     key: { code: 'KeyB' },
-    hint: 'Reshape an outline: drag from inside it to push its edge out, from outside to push it in. Zoom in for a finer brush; hold Space to pan',
+    hint: 'Reshape an outline: drag from inside it to push its edge out, from outside to push it in. Its size is beside the button (⇧[ and ⇧]); hold Space to pan',
   },
 ]

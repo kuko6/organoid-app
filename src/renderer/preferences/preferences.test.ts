@@ -3,13 +3,14 @@ import { DEFAULT_PREFERENCES, parsePreferences, resolveTheme } from './preferenc
 
 describe('parsePreferences', () => {
   it('reads stored preferences', () => {
-    expect(parsePreferences('{"theme":"light","colourBlind":true,"hints":false,"accent":"#B9A2FF","outline":"#ffffff","outlineStyle":"filled"}')).toEqual({
+    expect(parsePreferences('{"theme":"light","colourBlind":true,"hints":false,"accent":"#B9A2FF","outline":"#ffffff","outlineStyle":"filled","brushSize":64}')).toEqual({
       theme: 'light',
       colourBlind: true,
       hints: false,
       accent: '#b9a2ff',
       outline: '#ffffff',
       outlineStyle: 'filled',
+      brushSize: 64,
     })
     expect(parsePreferences('{"outline":"auto"}').outline).toBe('auto')
   })
@@ -21,13 +22,14 @@ describe('parsePreferences', () => {
   })
 
   it('keeps the valid fields of a partly broken entry', () => {
-    expect(parsePreferences('{"theme":"sepia","colourBlind":true,"accent":"teal","outline":3,"outlineStyle":"dotted"}')).toEqual({
+    expect(parsePreferences('{"theme":"sepia","colourBlind":true,"accent":"teal","outline":3,"outlineStyle":"dotted","brushSize":13}')).toEqual({
       theme: 'dark',
       colourBlind: true,
       hints: true,
       accent: null,
       outline: null,
       outlineStyle: 'line',
+      brushSize: 32,
     })
   })
 })

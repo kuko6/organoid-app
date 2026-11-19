@@ -1,13 +1,13 @@
-Organoid is a desktop tool for biologists who outline organoids, spheroids and other objects in multichannel microscopy images and measure them. People use it for hours at a time, image after image, and most of them are not software people. Every rule below serves three goals: **the image comes first**, **the next step is always obvious**, and **nothing is surprising to someone who has used Fiji, QuPath, napari or ZEN on a Mac**.
+Outliner (formerly Organoid; this design system keeps the name) is a desktop tool for biologists who outline organoids, spheroids and other objects in multichannel microscopy images and measure them. People use it for hours at a time, image after image, and most of them are not software people. Every rule below serves three goals: **the image comes first**, **the next step is always obvious**, and **nothing is surprising to someone who has used Fiji, QuPath, napari or ZEN on a Mac**.
 
 ## Principles
 
 1. **Image first.** The stage (`stage`) is black in every theme and fills everything the chrome does not need. Chrome is neutral grey; the only saturated colours on screen belong to the image: channels and outlines.
-2. **One accent means "here".** `accent` marks the current tool, step, tab, selected chip and the focus ring, and fills the one primary button per screen. Never use it for decoration.
+2. **One accent means "here".** `accent` marks the current tool, step, tab, selected chip and the focus ring, fills the one primary button per screen, and shows progress (progress bars, the done dot of an image). Never use it for decoration. People may pick their own accent hue in Settings: each theme lightens or darkens it until it meets the contrast the tokens are designed to, and it replaces the `accent` tokens; the default leaves them as designed.
 3. **Words, not just icons.** Every dock button and every action carries a label. Icon-only buttons are allowed only for previous/next, close, show/hide and undo/redo, and each has a tooltip.
 4. **Show the shortcut where the action is.** This is repetitive work; shortcuts are how people get fast. Put a `Kbd` beside each dock and channel label, and end every tooltip with the key in parentheses: "Next image (])".
 5. **Say the next step.** One dock button at a time may be the suggested next step (`.next`, filled with `float-accent`), and a `StageHint` says in a sentence what to do. A first-time user should be able to finish an image by reading the screen.
-6. **Familiar layout.** Image list on the left like Finder's sidebar, tools in a dock along the bottom of the image like Preview's markup bar, channels on the right like napari's layer list and ZEN's channel panel, settings in a dialog with steps.
+6. **Familiar layout.** Image list on the left like Finder's sidebar (with the actions on the whole list, such as Outline all images, at its top), tools in a dock along the bottom of the image like Preview's markup bar, channels on the right like napari's layer list and ZEN's channel panel, settings in a dialog with steps.
 
 ## Voice and copy
 
@@ -28,10 +28,12 @@ Organoid is a desktop tool for biologists who outline organoids, spheroids and o
 - Whatever shows image values inside a panel (the threshold histogram, the contrast plot) stays as black as the image in every theme: draw on it with `on-stage`, `on-stage-muted` and `stage-hairline`, which never change with the theme.
 - Layering in the chrome: `window` → `surface` (rail, top bar, cards) → `surface-raised` (dialogs, menus). Fields sink into `surface-sunken`.
 - Text: `text` for anything someone must read, `text-muted` for paths, counts and hints, `text-disabled` only on disabled controls. All three read at 4.5:1 on every chrome ground in both themes (disabled excepted).
-- Status uses `success` (done), `warning` (missing channel, missing threshold) and `danger` (not saved, invalid). Each comes with a shape, an icon or a word: the filled dot of a done image, a triangle, "Not saved".
+- Status uses `warning` (missing channel, missing threshold, an outline to check, an export that left something out) and `danger` (not saved, invalid). Each comes with a shape, an icon or a word: a triangle, the rail's "!", "Not saved". Done is progress, not a warning: the filled dot of a done image and every progress bar are in `accent`. `success` stays for steps and notices that are finished (a wizard step's tick, a success `Notice`).
 - **Channel colours** (`channel-nuclei`, `channel-green`, `channel-red`, `channel-far-red`, `channel-brightfield`) are the defaults for new channels and appear only where a channel is meant: its swatch, its histogram, its pixels. Never reuse them for UI state.
 - **Annotation colours** on the image: kept outlines in `outline`, the outline being made in `draft` (dashed), handles `handle` with a `handle-ring`. Clicks for the automatic outline are plain dots, `prompt-include` inside the object and `prompt-exclude` outside it, both ringed with `prompt-ring`.
-- **Colour-blind mode** (Settings → Colour-blind friendly colours) is the **Colour-blind safe** theme: it combines with Dark or Light and changes only the image area. Include clicks turn white with a + mark, exclude clicks deep orange with a − mark (3.6:1 apart in lightness). Channel colours stay as they are for now: colour-blind channel defaults are still to be designed.
+- The outline colour is the person's (Settings): Same as accent (the default, in its Dark shade since the stage is black in every theme), Automatic (per image, the palette colour that stands out most from the channels on show), or a colour of its palette. It also draws the Auto-outline box and the selected object's number. The outline style is Line or Filled (a light tint inside, for small or faint objects); the outline being made is always dashed.
+- Hiding the outlines (H, the Outlines row under the channels) is a look at the image under them: the draft, the clicks and the selected object still show.
+- **Colour-blind mode** is the **Colour-blind safe** theme (its Settings switch is hidden in the app for now, until colour-blind channel colours are designed): it combines with Dark or Light and changes only the image area. Include clicks turn white with a + mark, exclude clicks deep orange with a − mark (3.6:1 apart in lightness). Channel colours stay as they are for now: colour-blind channel defaults are still to be designed.
 
 ## Type
 
@@ -59,12 +61,12 @@ Floating panels rise 4 px and fade in over 120 ms; hover colours change over 110
 ## Iconography
 
 - Tabler Icons, outline style, the set the app already uses (`@tabler/icons-react`). 18-19 px in the dock at stroke 1.6, 14 px inline at stroke 1.8, always `currentColor`.
-- The icons the app ships are in the Icons group. For new places use Tabler too, never a second set: `alert-triangle` for a problem, `folder-plus` and `folder-open` on the start screen, `x` to close.
+- The icons the app ships are in the Icons group. For new places use Tabler too, never a second set: `alert-triangle` for a problem, `folder-plus` and `folder-open` on the start screen, `x` to close (or to forget a row), `trash` to move something to the Trash, `settings` for the app's Settings.
 - An icon never stands alone as the only carrier of meaning: pair it with a label, a word or a tooltip.
 
 ## Accessibility
 
 - Focus ring: 2 px solid `accent`, offset 2 px (inset on fields). It reads at 3:1 or more on every surface in both themes.
 - Control edges use `border-control` (3:1); `hairline` is only for dividers.
-- Done and not done in the rail differ by shape (filled dot, hollow ring), not only colour. Include and exclude clicks differ by colour alone (green, red) by default; colour-blind mode switches them to white + and orange −. Elsewhere, red and green channel defaults are never the only way to tell two things apart.
+- Done and not done in the rail differ by shape (filled dot, hollow ring), not only colour; an outline to check adds a "!". Include and exclude clicks differ by colour alone (green, red) by default; colour-blind mode switches them to white + and orange −. The brush's ring is dashed while it takes away, solid while it adds, so the two never differ by colour alone. Elsewhere, red and green channel defaults are never the only way to tell two things apart.
 - Every action is reachable from the keyboard, and shortcuts are bound by physical key so they work on any layout.

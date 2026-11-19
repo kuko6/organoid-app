@@ -314,6 +314,15 @@ imported first) so it never tries `new Function`.
 
 ### Editing outlines
 
+- Freehand (F; `useDrawing.ts`, `freehandStrokes.ts`) may take several
+  strokes: letting go within 12 screen px of the start closes the outline
+  (as one stroke always did), letting go elsewhere pauses it, and the next
+  drag or click draws on from its end, joined by a straight line. A dashed
+  line shows the closing edge; Enter, a double-click or the start point
+  closes it (as the draft), C closes and keeps it, Backspace takes back a
+  stroke. Tools don't see the zoom, so the
+  screen distance uses the scale measured from the stroke's own samples.
+  Space pans between strokes and between polygon points, not mid-drag.
 - The Brush tool (B; `core/annotations/brush.ts`, `useBrushEditing.ts`)
   is the main way to correct an outline, kept or draft, as QuPath's brush
   is: a drag that starts inside an outline adds what the disc sweeps to it,

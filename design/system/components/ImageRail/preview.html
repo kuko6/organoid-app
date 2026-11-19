@@ -1,4 +1,4 @@
-<!-- @dsCard group="Navigation" height=400 -->
+<!-- @dsCard group="Navigation" height=520 -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -15,8 +15,13 @@
   <div class="og-rail-head">
     <div class="og-row" style="justify-content: space-between"><strong>5 of 12 done</strong><span class="og-muted">42%</span></div>
     <div class="og-progress"><span style="width: 42%"></span></div>
+    <div class="og-rail-outline-all">
+      <button class="og-button" title="Outlines the objects in the 7 images with no outlines that aren't marked done, as the project settings say (Channels, Auto-outline). Check and correct each one, then press N for the next unfinished image."><svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21l15 -15l-3 -3l-15 15l3 3" /> <path d="M15 6l3 3" /> <path d="M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2" /> <path d="M19 13a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2" /></svg>Outline all images</button>
+      <p class="og-rail-outline-status" role="status"><span>Outlined 3 of 4 images</span><span class="warning">Marked ! to check: B1ROI3</span><span class="warning">Nothing found in A1ROI4</span></p>
+    </div>
     <label class="og-search"><svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M21 21l-6 -6" /></svg><input class="og-input" type="search" placeholder="Filter images" aria-label="Filter images"></label>
     <label class="og-row og-muted"><input type="checkbox"> Unfinished only</label>
+    <div class="og-rail-group-by og-muted">Group by <button class="og-select" aria-haspopup="listbox" aria-expanded="false" aria-label="Group by"><span class="og-select-value">patient</span><svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg></button></div>
   </div>
   <div class="og-rail-group"><span>Patient 1</span><span>3/4</span></div>
   <ul class="og-rail-list">
@@ -29,7 +34,7 @@
   <ul class="og-rail-list">
     <li class="og-rail-item"><button class="og-rail-status done" aria-pressed="true" title="Done: click to mark as not done"></button><span>B1ROI1</span><span class="og-rail-count">5</span></li>
     <li class="og-rail-item"><button class="og-rail-status done" aria-pressed="true" title="Done: click to mark as not done"></button><span>B1ROI2</span><span class="og-rail-count">2</span></li>
-    <li class="og-rail-item"><button class="og-rail-status" aria-pressed="false" title="Not done: click to mark as done"></button><span>B1ROI3</span><span class="og-rail-count">1</span></li>
+    <li class="og-rail-item"><button class="og-rail-status" aria-pressed="false" title="Not done: click to mark as done"></button><span>B1ROI3</span><span class="og-rail-check" role="img" aria-label="Outline to check" title="Outline all images wasn't sure of an outline here. Changing the outline or marking the image done clears this.">!</span><span class="og-rail-count">1</span></li>
     <li class="og-rail-item"><button class="og-rail-status" aria-pressed="false" title="Not done: click to mark as done"></button><span>B1ROI4</span></li>
   </ul>
 </nav>

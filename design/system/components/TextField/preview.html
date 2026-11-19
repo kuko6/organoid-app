@@ -1,4 +1,4 @@
-<!-- @dsCard group="Forms" height=200 -->
+<!-- @dsCard group="Forms" height=230 -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -14,16 +14,20 @@
   <label class="og-field"><span class="og-field-label">Project name</span>
     <input class="og-input" value="Kami organoids, October">
   </label>
-  <label class="og-field"><span class="og-field-label">Threshold applies to</span>
-    <select class="og-input"><option>Each patient</option><option>The whole project</option></select>
-  </label>
+  <div class="og-field" style="position: relative"><span class="og-field-label">Threshold applies to</span>
+    <button class="og-select" aria-haspopup="listbox" aria-expanded="true"><span class="og-select-value">Each patient</span><svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg></button>
+    <div class="og-menu" role="listbox" style="position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 1">
+      <button class="og-menu-item" role="option" aria-checked="true">Each patient<svg class="og-icon sm og-menu-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5l10 -10" /></svg></button>
+      <button class="og-menu-item" role="option" aria-checked="false">The whole project</button>
+    </div>
+  </div>
   <label class="og-field"><span class="og-field-label">File name pattern</span>
     <input class="og-input mono invalid" value="(?&lt;patient&gt;P\d+)_(?&lt;roi">
     <span class="og-field-error">The pattern is not finished: a bracket is still open.</span>
   </label>
-  <label class="og-field"><span class="og-field-label">Smoothing</span>
-    <input class="og-input" value="1.5">
-    <span class="og-field-hint">In pixels. 0 keeps the outline exactly on the mask.</span>
+  <label class="og-field"><span class="og-field-label">Ignore objects smaller than</span>
+    <span class="og-row"><input class="og-input" value="2000" style="width: 96px"> pixels</span>
+    <span class="og-field-hint">Smaller objects are left alone. 2,000 pixels is a disc about 50 px across.</span>
   </label>
 </div>
 </body>

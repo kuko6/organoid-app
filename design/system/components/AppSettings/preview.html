@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=500 -->
+<!-- @dsCard group="Overlays" height=560 -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -7,30 +7,37 @@
 <style>
   html, body { margin: 0; }
   body { padding: 16px; }
+  .og-settings-row > .og-select { flex: none; width: auto; min-width: 148px; }
+  .auto-swatch { background: conic-gradient(#8ee2fa 0 25%, #ff9ad5 25% 50%, #ff4de1 50% 75%, #b8f23c 75% 100%); }
 </style>
 </head>
 <body class="og-app">
-<section class="og-dialog" role="dialog" aria-labelledby="s" style="max-width: 520px">
+<section class="og-dialog" role="dialog" aria-labelledby="s" style="max-width: 560px">
   <header class="og-dialog-header"><h2 class="og-dialog-title" id="s">Settings</h2></header>
   <div class="og-dialog-body">
     <div class="og-settings-row">
       <div><div class="og-field-label">Theme</div><div class="og-field-hint">The image area stays dark in every theme.</div></div>
       <div class="og-segmented" role="radiogroup" aria-label="Theme">
-        <button role="radio" aria-checked="true" class="selected">System</button><button role="radio" aria-checked="false">Dark</button><button role="radio" aria-checked="false">Light</button>
+        <button role="radio" aria-checked="true" class="selected" title="Follow macOS: light or dark as the system is">System</button><button role="radio" aria-checked="false">Dark</button><button role="radio" aria-checked="false">Light</button>
+      </div>
+    </div>
+    <div class="og-settings-row">
+      <div><div class="og-field-label">Accent colour</div><div class="og-field-hint">Marks the selected image, the current step and the main button. Each theme makes it as light or dark as it needs to stay readable.</div></div>
+      <button class="og-select" aria-haspopup="menu" aria-expanded="false" title="Accent colour"><span class="og-swatch" style="background: var(--accent)"></span><span class="og-select-value">Cyan</span><svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg></button>
+    </div>
+    <div class="og-settings-row">
+      <div><div class="og-field-label">Outline colour</div><div class="og-field-hint">Kept outlines on the image, the Auto-outline box and the selected object's number. Automatic picks, for each image, the colour that stands out most from the channels you are showing.</div></div>
+      <button class="og-select" aria-haspopup="menu" aria-expanded="false" title="Outline colour"><span class="og-swatch auto-swatch"></span><span class="og-select-value">Automatic</span><svg class="og-icon sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6" /></svg></button>
+    </div>
+    <div class="og-settings-row">
+      <div><div class="og-field-label">Outline style</div><div class="og-field-hint">Filled also tints the inside of each object, which makes small or faint outlines easier to find. The outline you are making is always a dashed line.</div></div>
+      <div class="og-segmented" role="radiogroup" aria-label="Outline style">
+        <button role="radio" aria-checked="true" class="selected" title="Only the edge of each object is drawn">Line</button><button role="radio" aria-checked="false" title="The inside of each object is tinted too, so small or faint ones are easier to find">Filled</button>
       </div>
     </div>
     <div class="og-settings-row">
       <div><div class="og-field-label">Hints on the image</div><div class="og-field-hint">While you outline, a line at the top of the image says what to do next.</div></div>
       <button class="og-switch" role="switch" aria-checked="true" aria-label="Hints on the image"></button>
-    </div>
-    <div class="og-settings-row">
-      <div><div class="og-field-label">Colour-blind friendly colours</div>
-        <div class="og-field-hint">Clicks on the image use white and orange with + and − marks instead of green and red.</div>
-        <div class="og-click-compare">
-          <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" style="fill: #3ddc84; stroke: var(--prompt-ring); stroke-width: 2"/></svg><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" style="fill: #ff5a5a; stroke: var(--prompt-ring); stroke-width: 2"/></svg> Off</span>
-          <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" style="fill: #ffffff; stroke: var(--prompt-ring); stroke-width: 2"/><path d="M5 8 H11 M8 5 V11" style="stroke: var(--prompt-ring); stroke-width: 2; stroke-linecap: round"/></svg><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" style="fill: #e65c00; stroke: var(--prompt-ring); stroke-width: 2"/><path d="M5 8 H11" style="stroke: var(--prompt-ring); stroke-width: 2; stroke-linecap: round"/></svg> On</span>
-        </div></div>
-      <button class="og-switch" role="switch" aria-checked="true" aria-label="Colour-blind friendly colours"></button>
     </div>
   </div>
   <footer class="og-dialog-footer"><span class="og-muted" style="font-size: 12px">Changes apply right away.</span><span class="og-spacer"></span><button class="og-button primary">Done</button></footer>

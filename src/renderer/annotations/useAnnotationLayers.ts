@@ -108,7 +108,8 @@ export function useAnnotationLayers(args: {
   look: OutlineLook
   /** The outline being drawn, and the polygon's next-edge preview point. */
   live: { tool: 'freehand' | 'polygon' | null; points: Point[]; hover: Point | null }
-  onPolygonVertexClick: (info: PointerInfo<{ index: number }>, event: InteractionEvent) => boolean
+  /** A click on the drawing's first point (true when it closed the outline). */
+  onStartPointClick: (info: PointerInfo<{ index: number }>, event: InteractionEvent) => boolean
   /**
    * Click-tool prompts, the box being dragged, and (while the tool is
    * active) the hovered point and handlers that make points editable.
@@ -130,7 +131,7 @@ export function useAnnotationLayers(args: {
     handlers: EditLayerHandlers
   } | null
 }): Layer[] {
-  const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts, look, brush } = args
+  const { objects, draft, selectedId, live, editing, onStartPointClick, prompts, look, brush } = args
   const { colourBlind } = usePreferences()
   const { colour: outline, filled, hidden } = look
 
@@ -200,15 +201,35 @@ export function useAnnotationLayers(args: {
         widthUnits: 'pixels',
       }),
     ]
-    if (tool === 'polygon') {
+    // A freehand outline closes with a straight line back to its start:
+    // dashed, it shows where Enter would close it.
+    if (tool === 'freehand' && points.length >= 2) {
+      layers.push(
+        new PathLayer<{ path: Point[] }, PathStyleExtensionProps<{ path: Point[] }>>({
+          ...OVERLAY_LAYER_PROPS,
+          id: overlayLayerId('annotation-drawing-closing'),
+          data: [{ path: [points[points.length - 1], points[0]] }],
+          getPath: (datum) => datum.path,
+          getColor: DRAFT,
+          getWidth: 1.5,
+          widthUnits: 'pixels',
+          getDashArray: [5, 3],
+          extensions: dashed,
+        }),
+      )
+    }
+    if (tool !== null) {
+      // Every polygon point; of a freehand outline only its start, which
+      // closes it when clicked.
+      const handles = (tool === 'polygon' ? points : points.slice(0, 1)).map((position, index) => ({ index, position }))
       layers.push(
         new ScatterplotLayer<{ index: number; position: Point }>({
           ...OVERLAY_LAYER_PROPS,
-          id: overlayLayerId('annotation-polygon-points'),
-          data: points.map((position, index) => ({ index, position })),
+          id: overlayLayerId('annotation-drawing-points'),
+          data: handles,
           pickable: true,
           getPosition: (datum) => datum.position,
-          // The first point grows once clicking it would close the polygon.
+          // The first point grows once clicking it would close the outline.
           getRadius: (datum) => (datum.index === 0 && points.length >= 3 ? 5 : 3),
           radiusUnits: 'pixels',
           stroked: true,
@@ -216,13 +237,13 @@ export function useAnnotationLayers(args: {
           getLineColor: DRAFT,
           lineWidthUnits: 'pixels',
           getLineWidth: 1.5,
-          onClick: onPolygonVertexClick,
+          onClick: onStartPointClick,
           updateTriggers: { getRadius: points.length },
         }),
       )
     }
     return layers
-  }, [live, onPolygonVertexClick])
+  }, [live, onStartPointClick])
 
   const edit = useMemo(() => {
     if (!editing) return []

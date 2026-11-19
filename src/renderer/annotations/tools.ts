@@ -28,7 +28,7 @@ export const TOOLS: ToolDefinition[] = [
     id: 'freehand',
     label: 'Freehand',
     key: { code: 'KeyF' },
-    hint: 'Draw around the object; hold Space to pan',
+    hint: 'Draw around the object and let go where you started. Let go anywhere else to pause: hold Space to pan, then draw on. Enter or a double-click closes the outline, C closes and keeps it, Backspace takes back the last stroke',
   },
   {
     id: 'polygon',

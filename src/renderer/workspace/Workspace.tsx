@@ -269,7 +269,7 @@ export function Workspace(props: {
     },
     cancel: tools.cancel,
     removeLast: tools.removeLast,
-    finishPolygon: tools.finishPolygon,
+    finishOutline: tools.finishOutline,
     undo,
     redo,
     togglePanel: (panel) => measurements.toggles[panel].toggle(),

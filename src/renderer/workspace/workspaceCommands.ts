@@ -14,7 +14,7 @@ export const KEYS = {
   outlines: { code: 'KeyH' },
   outline: { code: 'KeyS' },
   keep: { code: 'KeyC' },
-  finishPolygon: { code: 'Enter' },
+  finishOutline: { code: 'Enter' },
   delete: { code: 'Backspace' },
   doneAndNext: { code: 'KeyN' },
   undo: { code: 'KeyZ', mod: true },
@@ -40,7 +40,7 @@ export type WorkspaceActions = {
   toggleDone: () => void
   cancel: () => boolean
   removeLast: () => boolean
-  finishPolygon: () => boolean
+  finishOutline: () => boolean
   undo: () => boolean
   redo: () => boolean
   togglePanel: (panel: StagePanel) => void
@@ -70,13 +70,13 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
     { id: 'edit.cancel', label: 'Cancel drawing, discard draft or deselect', keys: [{ code: 'Escape' }], run: actions.cancel },
     {
       id: 'edit.delete',
-      label: 'Remove the last point or delete the selection',
+      label: 'Remove the last point or stroke, or delete the selection',
       keys: [KEYS.delete, { code: 'Delete' }],
       run: actions.removeLast,
     },
     { id: 'prompt.segment', label: 'Outline the object from the clicks', keys: [KEYS.outline], run: actions.segment },
-    // Enter finishes a polygon in progress; otherwise it falls through to commit.
-    { id: 'polygon.finish', label: 'Finish polygon', keys: [KEYS.finishPolygon, { code: 'NumpadEnter' }], run: actions.finishPolygon },
+    // Enter closes an outline being drawn; otherwise it falls through to commit.
+    { id: 'drawing.finish', label: 'Close the outline being drawn', keys: [KEYS.finishOutline, { code: 'NumpadEnter' }], run: actions.finishOutline },
     {
       id: 'draft.commit',
       label: 'Keep the outline',

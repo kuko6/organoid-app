@@ -151,7 +151,7 @@ export function useAnnotationTools(args: {
     onCommit,
     onRestore,
   })
-  gestureActive.current = () => drawing.isActive() || editing.dragging || brush.stroking
+  gestureActive.current = () => drawing.isStroking() || editing.dragging || brush.stroking
 
   const layers = useAnnotationLayers({
     objects: objects ?? [],
@@ -160,7 +160,7 @@ export function useAnnotationTools(args: {
     look: args.look,
     brush: brush.cursor,
     live: { tool: drawingTool, points: drawing.livePoints, hover: drawing.hoverPoint },
-    onPolygonVertexClick: drawing.onPolygonVertexClick,
+    onStartPointClick: drawing.onStartPointClick,
     prompts: {
       points: prompts.points,
       box: prompts.box,
@@ -238,7 +238,7 @@ export function useAnnotationTools(args: {
     select: setSelectedId,
     /** Auto-outline's current clicks (prompts). */
     prompts,
-    /** Points of the freehand stroke or polygon being drawn; 0 when nothing is in progress. */
+    /** Points of the freehand strokes or polygon being drawn; 0 when nothing is in progress. */
     drawingPoints: drawing.livePoints.length,
     /** Counts moves, deletes and flips of existing prompt points. */
     promptEdits: promptInput.edits,
@@ -253,8 +253,18 @@ export function useAnnotationTools(args: {
         setSelectedId(document.setPromptDraft(fitted, prompts))
       }
     },
-    /** C/Enter: commits the draft; its prompts go with it. */
-    commitDraft: (): boolean => commit() !== null,
+    /**
+     * C/Enter: commits the draft; its prompts go with it. C on an outline
+     * being drawn closes it and keeps it in one go (Enter only closes it,
+     * see workspaceCommands).
+     */
+    commitDraft: (): boolean => {
+      if (drawing.finishOutline()) {
+        commit()
+        return true
+      }
+      return commit() !== null
+    },
     /**
      * Esc: drop the outline being drawn, else the prompts (and the outline
      * they produced), else the draft, else the selection.
@@ -271,19 +281,20 @@ export function useAnnotationTools(args: {
       return true
     },
     /**
-     * Backspace/Delete: remove the last polygon point or (Click tool) take
+     * Backspace/Delete: remove the last polygon point or freehand stroke or (Click tool) take
      * back the last change to the prompts, as Undo would, else delete the
      * selected object or draft. The model's draft takes its prompts with it.
      */
     removeLast(): boolean {
-      if (drawing.removeLastPoint()) return true
+      if (drawing.removeLast()) return true
       if (tool === 'prompt' && document?.undoPrompts()) return true
       if (!document || selectedId === null) return false
       document.deleteObject(selectedId)
       setSelectedId(null)
       return true
     },
-    finishPolygon: drawing.finishPolygon,
+    /** Enter: closes the outline being drawn. */
+    finishOutline: drawing.finishOutline,
   }
 }
 

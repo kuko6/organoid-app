@@ -16,3 +16,8 @@ The editor, top to bottom:
 - Number keys toggle channels; Shift+number shows only that one.
 - Auto fits the window to this image; Reset shows the whole range of the pixel type.
 - Rows carry only the name, key and colour: no roles or other labels.
+
+The outlines' row:
+- Under the channels, after an `og-channel-sep` hairline, one more row shows or hides the outlines (H): they are drawn over the image like another layer, so they are switched off in the same place. A selected object, the outline being made and the clicks always show.
+- Its square (`og-outline-sample`, on the stage's black) shows how outlines are drawn: a small square outline in the outline colour, tinted inside when the style is Filled. It opens nothing: the colour and style are the person's, in Settings (⌘,).
+- Hiding outlines is never saved; reopening a project shows them.

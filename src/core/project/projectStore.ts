@@ -6,7 +6,7 @@ import { scanFolder } from '../grouping/scanFolder'
 import { changesGrouping } from '../settings/edit'
 import type { Settings } from '../settings/schema'
 import { SerialTasks } from '../util/serialTasks'
-import { ProjectFileSchema, readProject, saveProject, type ProjectFile } from './projectFile'
+import { dataFolderOf, ProjectFileSchema, readProject, saveProject, type ProjectFile } from './projectFile'
 import type { ProjectPatch, ReconfigurePatch } from './projectParts'
 
 export type OpenedProject = {
@@ -126,15 +126,17 @@ export class ProjectStore {
   /**
    * Saves settings that may group the files differently (the project
    * settings dialog), with the thresholds and display carried over to
-   * renamed channels. Open the project again afterwards: its image list is
-   * the old grouping's.
+   * renamed channels, and, when the images have moved, their new folder
+   * (`dataRoot`, already checked by the caller: it is granted on opening).
+   * Open the project again afterwards: its image list is the old grouping's.
    */
-  async reconfigure(projectDir: string, patch: ReconfigurePatch): Promise<void> {
-    await this.save(this.get(projectDir), patch)
+  async reconfigure(projectDir: string, patch: ReconfigurePatch, dataRoot?: string): Promise<void> {
+    const project = this.get(projectDir)
+    await this.save(project, dataRoot === undefined ? patch : { ...patch, dataFolder: dataFolderOf(project.projectDir, dataRoot) })
   }
 
   /** Applies a patch, validates the result and saves it atomically, after the saves before it. */
-  private async save(project: OpenProject, patch: ProjectPatch | ReconfigurePatch): Promise<ProjectFile> {
+  private async save(project: OpenProject, patch: ProjectPatch | Partial<ProjectFile>): Promise<ProjectFile> {
     const next = ProjectFileSchema.parse({ ...project.file, ...patch })
     project.file = next
     await this.saves.run(project.projectDir, () => saveProject(project.projectDir, next))

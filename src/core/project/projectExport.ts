@@ -70,7 +70,8 @@ export async function exportProject(
     const done = statuses[image.name] === 'done'
     if (!imageIds && objects.length === 0 && !done) continue
     const collection = toExportCollection(objects, {
-      fields: image.fields,
+      // Under the export's column names, as measurements.csv names them (Gen5's well is "sample").
+      fields: Object.fromEntries(Object.entries(image.fields).map(([id, value]) => [columnName(settings, id), value])),
       objectProperty: columnName(settings, 'object'),
     })
     await writeFileAtomic(path.join(annotations, annotationFileName(image.name)), `${JSON.stringify(collection)}\n`)

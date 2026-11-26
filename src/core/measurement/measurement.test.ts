@@ -89,7 +89,7 @@ describe('tables', () => {
       })),
     }
     const [, treatment, patient] = /^([A-Z]+)(\d+)$/.exec(sample)!
-    return { name: `${sample}${roi}`, fields: { sample, treatment, patient, roi }, measurement }
+    return { name: `${sample}${roi}`, fields: { well: sample, treatment, patient, roi }, measurement }
   }
   const images = [
     image('B1', 'ROI1', { GFP: [100], TRITC: [10] }),
@@ -169,6 +169,18 @@ describe('tables', () => {
     expect(sample.rows[0]).toEqual(['A1', '1', 'A', 110 / 4, 11 / 4, 2, 4])
     expect(roiWeighted.name).toBe('Sample summary ROI-weighted')
     expect(roiWeighted.rows[0]).toEqual(['A1', '1', 'A', (80 / 3 + 30) / 2, (2 + 5) / 2, 2, 4])
+  })
+
+  it('keeps measured left-out images out of summary sheets unless they count', () => {
+    const leaveOut = { at: ['A1'], measure: true, inSummaries: false }
+    const marked = images.map((each) => ({ ...each, fields: { ...each.fields, left_out: each.fields.well === 'A1' ? 'yes' : 'no' } }))
+    const settings = { ...lab, samples: { ...lab.samples, leaveOut } }
+    const [measurements, roi] = measurementTables(marked, settings, thresholds).tables
+    expect(measurements.columns.map((column) => column.name)).toContain('left_out')
+    expect(measurements.rows).toHaveLength(10)
+    expect(roi.rows.map((row) => row[0])).toEqual(['B1'])
+    const counted = { ...lab, samples: { ...lab.samples, leaveOut: { ...leaveOut, inSummaries: true } } }
+    expect(measurementTables(marked, counted, thresholds).tables[1].rows).toHaveLength(3)
   })
 })
 

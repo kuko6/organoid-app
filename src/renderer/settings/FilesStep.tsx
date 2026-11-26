@@ -8,7 +8,7 @@ import { count, listText } from '../lib/words'
 import { Notice } from '../lib/Notice'
 import { Fold } from './Fold'
 import { FileRules } from './FileRules'
-import { absentChannels, groupingNotice, imageNameExample } from './filesView'
+import { absentChannels, groupingNotice, imageNameExample, needsPattern, readingSummary } from './filesView'
 import type { Grouping } from './useGrouping'
 import { Select } from '../lib/Select'
 
@@ -22,6 +22,7 @@ const IGNORED_REASONS: Record<IgnoredFile['reason'], string> = {
   extension: 'not one of the file types',
   'not-included': 'matches no "Only files matching" rule',
   excluded: 'matches a "Skip files matching" rule',
+  'left-out': 'left out in the Samples step',
 }
 
 const ISSUE_TITLES: Record<GroupingIssue['kind'], string> = {
@@ -66,7 +67,7 @@ function aiPrompt(paths: string[], matchOn: Settings['inputs']['matchOn']): stri
     '',
     'Write one JavaScript regular expression with named capture groups that matches each of them.',
     'Use a group named "channel" for the part that tells the channels of one image apart.',
-    'Add a named group for every other piece of metadata (for example well, sample, roi, z, patient, treatment).',
+    'Add a named group for every other part that tells images apart (for example well, roi, z, time).',
     'Files of the same image must differ only in the channel part.',
     'Reply with only the regular expression, without slashes or flags.',
   ].join('\n')
@@ -81,6 +82,8 @@ export function FilesStep(props: {
   const { inputs } = props.settings
   const [copied, setCopied] = useState(false)
   const [allRows, setAllRows] = useState(false)
+  // Open when the starting point doesn't read the files; otherwise the pattern stays out of the way.
+  const [openReading] = useState(() => needsPattern(props.grouping))
   const setInputs = (patch: Partial<Settings['inputs']>) =>
     props.onChange({ ...props.settings, inputs: { ...inputs, ...patch } })
   // The fields of the last pattern that could be read, so a group's name typed
@@ -127,8 +130,7 @@ export function FilesStep(props: {
 
   return (
     <div className="files-step">
-      <section className="wizard-section">
-        <h2>How file names become images</h2>
+      <Fold title="How file names are read" text={readingSummary(props.settings)} defaultOpen={openReading}>
         <div className="form-columns">
           <div className="field">
             <span className="field-label">Match against</span>
@@ -215,7 +217,7 @@ export function FilesStep(props: {
             </div>
           </div>
         </div>
-      </section>
+      </Fold>
 
       <Fold
         title="Skip or keep files"

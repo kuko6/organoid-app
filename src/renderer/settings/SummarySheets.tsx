@@ -1,5 +1,5 @@
 import { IconPlus, IconX } from '@tabler/icons-react'
-import { defaultColumnName, patternFields, renameColumn, SUMMARY_COUNT_COLUMNS } from '../../core/settings/columns'
+import { defaultColumnName, settingsFields, renameColumn, SUMMARY_COUNT_COLUMNS } from '../../core/settings/columns'
 import { addSummary, removeSummary, toggleSummaryField, updateSummary } from '../../core/settings/edit'
 import type { Settings } from '../../core/settings/schema'
 import { COLUMN_DESCRIPTIONS } from './measurementOptions'
@@ -11,7 +11,7 @@ import { Select } from '../lib/Select'
  */
 export function SummarySheets(props: { settings: Settings; onChange: (settings: Settings) => void }) {
   const { settings, onChange } = props
-  const fields = patternFields(settings)
+  const fields = settingsFields(settings)
   const summaries = settings.export.summaries
 
   return (

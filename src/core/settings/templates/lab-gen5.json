@@ -1,42 +1,134 @@
 {
-  "version": 9,
+  "version": 10,
   "name": "Gen5",
-  "description": "BioTek Gen5 single-channel TIFFs named like A1ROI1_..._[Confocal DAPI 405,442]_001.tif. Reproduces if-analysis: ImageJ-style 8-bit conversion, thresholded mean score, per-patient GFP/TRITC thresholds.",
+  "description": "BioTek Gen5 single-channel TIFFs named after their well, with an ROI when there is one, like A1ROI1_..._[Confocal DAPI 405,442]_001.tif. Treatment is the well's row and patient its column. Reproduces if-analysis: ImageJ-style 8-bit conversion, thresholded mean score, per-patient GFP/TRITC thresholds.",
   "inputs": {
     "matchOn": "filename",
-    "extensions": [".tif", ".tiff"],
-    "pattern": "^(?<sample>(?<treatment>[A-Za-z]+)(?<patient>\\d+))(?<roi>ROI\\d+)(?<channel>.+?)(?:\\.tiff?)?$",
-    "imageKey": ["sample", "roi"],
-    "imageName": "{sample}{roi}",
+    "extensions": [
+      ".tif",
+      ".tiff"
+    ],
+    "pattern": "^(?<well>[A-Za-z]+\\d+)(?<roi>ROI\\d+)?(?<channel>.+?)(?:\\.tiff?)?$",
+    "imageKey": [
+      "well",
+      "roi"
+    ],
+    "imageName": "{well}{roi}",
     "header": "gen5"
   },
   "channels": [
-    { "match": "bright field", "label": "BF", "color": "#d9d9d9", "required": false },
-    { "match": "dapi", "label": "DAPI", "color": "#4c8dff", "roles": ["segmentation"] },
-    { "match": "gfp", "label": "GFP", "color": "#3ddc84", "roles": ["measure"] },
-    { "match": "tritc", "label": "TRITC", "color": "#ff5a5a", "roles": ["measure"] }
+    {
+      "match": "bright field",
+      "label": "BF",
+      "color": "#d9d9d9",
+      "required": false
+    },
+    {
+      "match": "dapi",
+      "label": "DAPI",
+      "color": "#4c8dff",
+      "roles": [
+        "segmentation"
+      ]
+    },
+    {
+      "match": "gfp",
+      "label": "GFP",
+      "color": "#3ddc84",
+      "roles": [
+        "measure"
+      ]
+    },
+    {
+      "match": "tritc",
+      "label": "TRITC",
+      "color": "#ff5a5a",
+      "roles": [
+        "measure"
+      ]
+    }
   ],
   "segmentation": {
     "model": "vit_t_lm",
-    "inputs": { "image": "DAPI" },
-    "classes": ["Object"],
+    "inputs": {
+      "image": "DAPI"
+    },
+    "classes": [
+      "Object"
+    ],
     "overlap": "clip",
     "segmentOn": "key"
   },
   "measurement": {
     "conversion": "imagej-8bit",
-    "metrics": ["thresholded_mean"],
-    "thresholds": { "scope": "field", "field": "patient", "channels": ["GFP", "TRITC"] },
+    "metrics": [
+      "thresholded_mean"
+    ],
+    "thresholds": {
+      "scope": "field",
+      "field": "patient",
+      "channels": [
+        "GFP",
+        "TRITC"
+      ]
+    },
     "background": "median-outside"
   },
   "export": {
-    "columns": { "thresholded_mean": "score", "n_images": "n_roi" },
-    "columnOrder": ["sample", "roi", "object", "channel", "thresholded_mean", "patient", "treatment", "threshold"],
+    "columns": {
+      "well": "sample",
+      "thresholded_mean": "score",
+      "n_images": "n_roi"
+    },
+    "columnOrder": [
+      "well",
+      "roi",
+      "object",
+      "channel",
+      "thresholded_mean",
+      "patient",
+      "treatment",
+      "threshold"
+    ],
     "summaries": [
-      { "name": "ROI summary", "by": ["sample", "roi"] },
-      { "name": "Sample summary", "by": ["sample"] },
-      { "name": "Sample summary ROI-weighted", "by": ["sample"], "weight": "image" }
+      {
+        "name": "ROI summary",
+        "by": [
+          "well",
+          "roi"
+        ]
+      },
+      {
+        "name": "Sample summary",
+        "by": [
+          "well"
+        ]
+      },
+      {
+        "name": "Sample summary ROI-weighted",
+        "by": [
+          "well"
+        ],
+        "weight": "image"
+      }
     ]
   },
-  "navigator": { "groupBy": "sample" }
+  "samples": {
+    "key": "well",
+    "fields": [
+      {
+        "name": "treatment",
+        "from": "row",
+        "values": []
+      },
+      {
+        "name": "patient",
+        "from": "column",
+        "values": []
+      }
+    ]
+  },
+  "navigator": {
+    "groupBy": "well"
+  }
 }

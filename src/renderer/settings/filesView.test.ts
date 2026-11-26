@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { groupFiles } from '../../core/grouping/groupFiles'
 import { BUILT_IN_TEMPLATES } from '../../core/settings/templates'
-import { absentChannels, groupingNotice, imageNameExample } from './filesView'
+import { absentChannels, groupingNotice, imageNameExample, needsPattern, readingSummary } from './filesView'
 
 const gen5 = BUILT_IN_TEMPLATES[0]
 const CHANNELS = ['Bright Field', 'Confocal DAPI 405,442', 'Confocal GFP 469,525', 'Confocal TRITC 556,600']
@@ -52,3 +52,14 @@ describe('groupingNotice with optional channels', () => {
     expect(notice.text).toBe('Each image has DAPI, GFP and TRITC. No files were skipped.')
   })
 })
+
+describe('the pattern fold', () => {
+  it('opens when the pattern needs a look, and says what it reads', () => {
+    expect(needsPattern({ result: groupFiles(files('A1'), gen5) })).toBe(false)
+    expect(needsPattern({ result: groupFiles([...files('A1'), 'odd.tif'], gen5) })).toBe(true)
+    expect(needsPattern({ result: groupFiles([], gen5) })).toBe(true)
+    expect(needsPattern({ error: 'Invalid regular expression' })).toBe(true)
+    expect(readingSummary(gen5)).toBe('well and roi from each file name. Open to change the pattern.')
+  })
+})
+

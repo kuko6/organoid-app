@@ -50,8 +50,9 @@ export const CoreParams = {
    * Saves settings that change file grouping or channels, with thresholds
    * and display moved to renamed channels, and opens the project again with
    * the new grouping. Its pending saves (annotations, patches) land first.
+   * `dataRoot`: the images' new folder (chosen in a dialog), when they moved.
    */
-  reconfigureProject: z.object({ projectDir: z.string(), patch: ReconfigurePatchSchema }),
+  reconfigureProject: z.object({ projectDir: z.string(), patch: ReconfigurePatchSchema, dataRoot: z.string().optional() }),
   /**
    * Decodes every channel of one image. Pixel arrays are structured-cloned
    * over the port (~8 MB per 2k×2k 16-bit channel), once per image.

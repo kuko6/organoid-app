@@ -1,5 +1,6 @@
 import { readsChannels } from '../measurement/metrics'
 import { measuredChannels } from './channelRules'
+import { sampleFieldNames } from './samples'
 import { patternGroupNames, type Settings } from './schema'
 
 // The export's columns as the settings lay them out: which ids the
@@ -25,7 +26,7 @@ export function rowsPerChannel(settings: Settings): boolean {
  * only with rows per channel); `export.columnOrder` moves listed ones first.
  */
 export function columnLayout(settings: Settings): string[] {
-  const fields = patternFields(settings)
+  const fields = settingsFields(settings)
   const key = settings.inputs.imageKey
   const perChannel = rowsPerChannel(settings)
   const defaults = [
@@ -144,8 +145,16 @@ export function duplicateColumnNames(settings: Settings): string[] {
     const names = ids.map((id) => columnName(settings, id))
     return names.filter((name, at) => names.indexOf(name) !== at)
   }
-  const summaries = [...patternFields(settings), ...SUMMARY_COUNT_COLUMNS]
+  const summaries = [...settingsFields(settings), ...SUMMARY_COUNT_COLUMNS]
   return [...new Set([...duplicates(measurementColumnIds(settings)), ...duplicates(summaries)])]
+}
+
+/**
+ * Every field an image has: the pattern's, then the sample fields. What
+ * thresholds, summary sheets, columns and the image list can follow.
+ */
+export function settingsFields(settings: Settings): string[] {
+  return [...patternFields(settings), ...sampleFieldNames(settings.samples)]
 }
 
 /** The pattern's fields (named groups except the channel); none while the pattern is invalid. */

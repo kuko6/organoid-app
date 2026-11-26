@@ -9,18 +9,22 @@ import { baseName, callCore, chooseImageFolder, errorText } from '../lib/coreCli
 import { ChannelsStep } from '../settings/ChannelsStep'
 import { FilesStep } from '../settings/FilesStep'
 import { MeasurementStep } from '../settings/MeasurementStep'
+import { SamplesStep } from '../settings/SamplesStep'
+import { samplesSummary } from '../settings/samplesView'
 import { Steps, type Step } from '../settings/Steps'
 import { useGrouping } from '../settings/useGrouping'
+import { useSampleImages } from '../settings/useSampleImages'
 import { shortPath } from '../start/recentProjects'
 import { ImageFolder } from './ImageFolder'
 import { ProjectStep } from './ProjectStep'
 import { StartingPoint } from './StartingPoint'
 import { channelsSummary, filesSummary, measurementSummary, projectSummary } from './wizardSummary'
 
-type StepId = 'files' | 'channels' | 'measurement' | 'project'
+type StepId = 'files' | 'samples' | 'channels' | 'measurement' | 'project'
 
 const STEPS: readonly Step<StepId>[] = [
   { id: 'files', label: 'Files' },
+  { id: 'samples', label: 'Samples' },
   { id: 'channels', label: 'Channels' },
   { id: 'measurement', label: 'Measurement' },
   { id: 'project', label: 'Project' },
@@ -56,6 +60,8 @@ export function NewProjectWizard(props: {
   const [error, setError] = useState<string | null>(null)
 
   const grouping = useGrouping(paths, settings)
+  const sampleImages = useSampleImages(paths, settings)
+  const samplesText = samplesSummary(settings, sampleImages.imageKeys, sampleImages.noun)
 
   const problems = useMemo(() => settingsProblems(settings), [settings])
   // The template itself can be fine while these files don't fit it.
@@ -71,12 +77,15 @@ export function NewProjectWizard(props: {
   const indexOf = (id: StepId) => STEPS.findIndex((candidate) => candidate.id === id)
 
   const result = 'result' in grouping ? grouping.result : null
-  const summary = [
-    filesSummary(result, settings),
-    channelsSummary(settings),
-    measurementSummary(settings),
-    projectSummary(result),
-  ][step]
+  const summaries: Record<StepId, string> = {
+    files: filesSummary(result, settings),
+    samples: samplesText,
+    channels: channelsSummary(settings),
+    measurement: measurementSummary(settings),
+    project: projectSummary(result),
+  }
+  const current = STEPS[step].id
+  const summary = summaries[current]
   const next = STEPS[step + 1]
 
   const pickTemplate = (template: Settings) => {
@@ -147,7 +156,7 @@ export function NewProjectWizard(props: {
       {/* Keyed by step, so each step opens scrolled to its top. */}
       <section key={step} className="wizard-body">
         <div className="wizard-column">
-          {step === 0 && (
+          {current === 'files' && (
             <>
               <ImageFolder
                 folder={folder && { path: shortPath(folder.root, props.home), root: folder.root, files: folder.paths.length }}
@@ -171,8 +180,9 @@ export function NewProjectWizard(props: {
               )}
             </>
           )}
-          {step === 1 && <ChannelsStep settings={settings} grouping={grouping} onChange={setSettings} />}
-          {step === 2 && (
+          {current === 'samples' && <SamplesStep settings={settings} images={sampleImages} onUpdate={setSettings} />}
+          {current === 'channels' && <ChannelsStep settings={settings} grouping={grouping} onChange={setSettings} />}
+          {current === 'measurement' && (
             <MeasurementStep
               settings={settings}
               image={result?.images[0]}
@@ -180,7 +190,7 @@ export function NewProjectWizard(props: {
               measuredNote="choose them in the Channels step"
             />
           )}
-          {step === 3 && (
+          {current === 'project' && (
             <ProjectStep
               settings={settings}
               result={result}
@@ -192,6 +202,7 @@ export function NewProjectWizard(props: {
               valid={problems.length === 0}
               saved={saved}
               onSavedChange={setSaved}
+              samplesText={samplesText}
               onStep={(id) => goTo(indexOf(id))}
             />
           )}

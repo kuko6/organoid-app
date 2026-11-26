@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -133,7 +133,7 @@ describe('project store', () => {
     const store = new ProjectStore()
     const { file } = await store.open(projectDir)
     const renamed = renameChannel(file.settings, 'GFP', 'Green')
-    const settings = { ...renamed, inputs: { ...renamed.inputs, imageName: '{sample}_{roi}' } }
+    const settings = { ...renamed, inputs: { ...renamed.inputs, imageName: '{well}_{roi}' } }
 
     await store.reconfigure(projectDir, { settings, thresholds: { '1': { Green: 30 } }, display: {} })
     const reopened = await store.open(projectDir)
@@ -143,5 +143,27 @@ describe('project store', () => {
     await expect(
       store.reconfigure(projectDir, { settings: { ...settings, channels: [] }, thresholds: {}, display: {} }),
     ).rejects.toThrow()
+  })
+
+  it('opens a project whose images moved, and points it at their new folder', async () => {
+    const data = path.join(root, 'plate')
+    const projectDir = path.join(root, 'project')
+    await mkdir(data)
+    for (const channel of ['DAPI', 'GFP', 'TRITC']) await writeFile(path.join(data, `A1ROI1${channel}.tif`), '')
+    await createProject({ projectDir, dataRoot: data, name: 'P', settings: BUILT_IN_TEMPLATES[0] })
+    const moved = path.join(root, 'moved', 'plate')
+    await mkdir(path.dirname(moved))
+    await rename(data, moved)
+
+    const store = new ProjectStore()
+    const lost = await store.open(projectDir)
+    expect(lost.dataRoot).toBeNull()
+    expect(lost.grouping).toBeNull()
+
+    await store.reconfigure(projectDir, { settings: lost.file.settings, thresholds: {}, display: {} }, moved)
+    const found = await store.open(projectDir)
+    expect(found.dataRoot).toBe(moved)
+    expect(found.file.dataFolder).toEqual({ relative: path.join('..', 'moved', 'plate'), absolute: moved })
+    expect(found.grouping?.images).toHaveLength(1)
   })
 })

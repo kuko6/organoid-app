@@ -1,0 +1,40 @@
+<!-- @dsCard group="Settings" height=330 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PlateLayout</title>
+<style>
+  html, body { margin: 0; }
+  body { padding: 16px; display: grid; gap: 12px; }
+</style>
+</head>
+<body class="og-app">
+<div class="og-row">
+  <button class="og-chip selected" aria-pressed="true"><span class="og-swatch" style="background: var(--value-1)"></span>A498 <span class="og-chip-value">10</span></button>
+  <button class="og-chip" aria-pressed="false"><span class="og-swatch" style="background: var(--value-2)"></span>SKRC <span class="og-chip-value">10</span></button>
+  <button class="og-chip" aria-pressed="false"><span class="og-swatch out"></span>Leave out <span class="og-chip-value">8</span></button>
+</div>
+<div class="og-plate" role="group" aria-label="Plate, 4 rows by 7 columns">
+  <div class="og-plate-row heads">
+    <button class="og-plate-head" title="Fill column 1">1</button><button class="og-plate-head" title="Fill column 2">2</button><button class="og-plate-head" title="Fill column 3">3</button><button class="og-plate-head" title="Fill column 4">4</button><button class="og-plate-head" title="Fill column 5">5</button><button class="og-plate-head" title="Fill column 6">6</button><button class="og-plate-head" title="Fill column 7">7</button>
+  </div>
+  <div class="og-plate-row">
+    <button class="og-plate-head" title="Fill row A">A</button>
+    <button class="og-well valued out" title="A1: left out (A498)">A498</button><button class="og-well valued" style="background: var(--value-1)" title="A2: A498">A498</button><button class="og-well valued" style="background: var(--value-1)" title="A3: A498">A498</button><button class="og-well valued" style="background: var(--value-1)" title="A4: A498">A498</button><button class="og-well valued out" title="A5: left out (SKRC)">SKRC</button><button class="og-well valued" style="background: var(--value-2)" title="A6: SKRC">SKRC</button><button class="og-well valued" style="background: var(--value-2)" title="A7: SKRC">SKRC</button>
+  </div>
+  <div class="og-plate-row">
+    <button class="og-plate-head" title="Fill row B">B</button>
+    <button class="og-well valued out" title="B1: left out (A498)">A498</button><button class="og-well valued" style="background: var(--value-1)" title="B2: A498">A498</button><button class="og-well valued" style="background: var(--value-1)" title="B3: A498">A498</button><button class="og-well valued" style="background: var(--value-1)" title="B4: A498">A498</button><button class="og-well valued out" title="B5: left out (SKRC)">SKRC</button><button class="og-well valued" style="background: var(--value-2)" title="B6: SKRC">SKRC</button><button class="og-well valued" style="background: var(--value-2)" title="B7: SKRC">SKRC</button>
+  </div>
+  <div class="og-plate-row">
+    <button class="og-plate-head" title="Fill row C">C</button>
+    <button class="og-well valued out" title="C1: left out (A498)">A498</button><button class="og-well valued" style="background: var(--value-1)" title="C2: A498">A498</button><button class="og-well valued" style="background: var(--value-1)" title="C3: A498">A498</button><button class="og-well" title="C4: no cell line yet"></button><button class="og-well valued out" title="C5: left out (SKRC)">SKRC</button><button class="og-well valued" style="background: var(--value-2)" title="C6: SKRC">SKRC</button><button class="og-well valued" style="background: var(--value-2)" title="C7: SKRC">SKRC</button>
+  </div>
+  <div class="og-plate-row">
+    <button class="og-plate-head" title="Fill row D">D</button>
+    <button class="og-well valued out" title="D1: left out (A498)">A498</button><button class="og-well valued" style="background: var(--value-1)" title="D2: A498">A498</button><button class="og-well valued" style="background: var(--value-1)" title="D3: A498">A498</button><button class="og-well" disabled title="D4: no image"></button><button class="og-well valued out" title="D5: left out (SKRC)">SKRC</button><button class="og-well valued" style="background: var(--value-2)" title="D6: SKRC">SKRC</button><button class="og-well valued" style="background: var(--value-2)" title="D7: SKRC">SKRC</button>
+  </div>
+</div>
+</body>
+</html>

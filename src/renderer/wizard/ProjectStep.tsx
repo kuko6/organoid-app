@@ -27,7 +27,9 @@ export function ProjectStep(props: {
   valid: boolean
   saved: SavedTemplates
   onSavedChange: (saved: SavedTemplates) => void
-  onStep: (step: 'files' | 'channels' | 'measurement') => void
+  /** What the Samples step gives the images, in a line. */
+  samplesText: string
+  onStep: (step: 'files' | 'samples' | 'channels' | 'measurement') => void
 }) {
   const { settings } = props
   const chooseLocation = async () => {
@@ -96,6 +98,15 @@ export function ProjectStep(props: {
                 <td className="num">
                   <button type="button" className="link" onClick={() => props.onStep('files')}>
                     Files
+                  </button>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Samples</th>
+                <td>{props.samplesText}</td>
+                <td className="num">
+                  <button type="button" className="link" onClick={() => props.onStep('samples')}>
+                    Samples
                   </button>
                 </td>
               </tr>

@@ -85,7 +85,7 @@ describe('project export', () => {
     const exported = JSON.parse(await readFile(path.join(annotations, 'A1ROI1.geojson'), 'utf8'))
     // Pixel edges, as stored; numbered by order as object_id.
     expect(exported.features[0].geometry.coordinates).toEqual([[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]])
-    expect(exported.features[0]).toMatchObject({ id: 1, properties: { sample: 'A1', roi: 'ROI1', object_id: 1 } })
+    expect(exported.features[0]).toMatchObject({ id: 1, properties: { sample: 'A1', roi: 'ROI1', treatment: 'A', patient: '1', object_id: 1 } })
     expect(JSON.parse(await readFile(path.join(annotations, 'A1ROI2.geojson'), 'utf8')).features).toEqual([])
 
     // GFP 0, 10 in 8 bits: (v - 0) * 256 / 71 + 0.5 -> 0 and 36; the score is their mean.
@@ -144,8 +144,8 @@ describe('project export', () => {
 describe('image names that share a file', () => {
   it('refuses to read, write or measure those images, so neither overwrites the other', async () => {
     const lab = BUILT_IN_TEMPLATES[0]
-    // "{sample}" leaves the ROI out: A1ROI1 and A1ROI2 are both "A1".
-    const { projectDir, projects, measurements, id } = await project({ ...lab, inputs: { ...lab.inputs, imageName: '{sample}' } })
+    // "{well}" leaves the ROI out: A1ROI1 and A1ROI2 are both "A1".
+    const { projectDir, projects, measurements, id } = await project({ ...lab, inputs: { ...lab.inputs, imageName: '{well}' } })
     const opened = await projects.open(projectDir)
     const [first, second] = opened.grouping!.images.filter((image) => image.name === 'A1')
     expect(second).toBeDefined()

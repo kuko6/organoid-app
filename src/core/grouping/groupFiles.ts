@@ -1,17 +1,19 @@
 import { imageFileKey } from '../annotations/fileNames'
 import { channelMatcher } from '../settings/channelRules'
+import { NO_SAMPLES, sampleFields, skipsImage } from '../settings/samples'
 import type { Settings } from '../settings/schema'
 
 // Turns a list of file paths into images, driven only by the settings. This is
 // pure (no filesystem access) so the wizard can re-run it on every keystroke
-// of the pattern editor and show the result as a live table.
+// of the pattern editor and show the result as a live table. Samples add
+// their fields to each image and drop the left-out ones that aren't measured.
 
-export type GroupingSettings = Pick<Settings, 'inputs' | 'channels'>
+export type GroupingSettings = Pick<Settings, 'inputs' | 'channels'> & Partial<Pick<Settings, 'samples'>>
 
 export type ParsedFile = {
   /** Path below the data folder, always with "/" separators. */
   path: string
-  /** Named groups except `channel`. */
+  /** Named groups except `channel` (the image's sample fields aren't here). */
   fields: Record<string, string>
   /** Channel text captured by the pattern; null for multichannel files. */
   rawChannel: string | null
@@ -30,6 +32,7 @@ export type GroupedImage = {
   id: string
   /** Display name and per-image file name stem. */
   name: string
+  /** The pattern's fields, then the sample fields. */
   fields: Record<string, string>
   /** Sorted in the settings' channel order. */
   files: ImageFile[]
@@ -46,8 +49,11 @@ export type GroupingIssue =
   /** Images whose names would share their files (annotations, measurements). */
   | { kind: 'duplicate-name'; names: string[] }
 
-/** Why a file isn't a candidate: its type, no include rule matches, or an exclude rule does. */
-export type IgnoredFile = { path: string; reason: 'extension' | 'not-included' | 'excluded' }
+/**
+ * Why a file isn't a candidate: its type, no include rule matches, an
+ * exclude rule does, or its image is left out in the samples (and not measured).
+ */
+export type IgnoredFile = { path: string; reason: 'extension' | 'not-included' | 'excluded' | 'left-out' }
 
 export type GroupingResult = {
   images: GroupedImage[]
@@ -99,6 +105,7 @@ export function fileFilter(inputs: GroupingSettings['inputs']): (path: string) =
 
 export function groupFiles(paths: readonly string[], settings: GroupingSettings): GroupingResult {
   const { inputs, channels } = settings
+  const samples = settings.samples ?? NO_SAMPLES
   const pattern = new RegExp(inputs.pattern)
   const filter = fileFilter(inputs)
   const matchChannel = channelMatcher(channels)
@@ -126,6 +133,10 @@ export function groupFiles(paths: readonly string[], settings: GroupingSettings)
     for (const [group, value] of Object.entries(match.groups ?? {})) {
       if (group === 'channel') rawChannel = value ?? ''
       else if (value !== undefined) fields[group] = value
+    }
+    if (skipsImage(samples, fields)) {
+      ignored.push({ path, reason: 'left-out' })
+      continue
     }
     let channel: string | null = null
     if (rawChannel !== null) {
@@ -195,7 +206,7 @@ export function groupFiles(paths: readonly string[], settings: GroupingSettings)
           .map((channel) => channel.label)
     if (missing.length > 0) issues.push({ kind: 'incomplete', image: name, missing })
 
-    images.push({ id, name, fields, files: imageFiles, missing })
+    images.push({ id, name, fields: { ...fields, ...sampleFields(samples, fields) }, files: imageFiles, missing })
   }
 
   images.sort((a, b) => collator.compare(a.name, b.name))

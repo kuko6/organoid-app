@@ -35,9 +35,32 @@ describe('Lab Gen5 template', () => {
     expect(result.images.map((image) => image.name)).toEqual(['A2ROI9', 'A2ROI10', 'B3ROI4'])
 
     const b3 = result.images[2]
-    expect(b3.fields).toEqual({ sample: 'B3', treatment: 'B', patient: '3', roi: 'ROI4' })
+    // Treatment and patient come from the samples: the well's row and column.
+    expect(b3.fields).toEqual({ well: 'B3', roi: 'ROI4', treatment: 'B', patient: '3' })
     expect(b3.files.map((file) => file.channel)).toEqual(['BF', 'DAPI', 'GFP', 'TRITC'])
     expect(b3.missing).toEqual([])
+  })
+
+  it('reads wells without an ROI, and leaves out wells the samples leave out', () => {
+    const spheroid = (well: string, channel: string, index: number) => `${well}_02_${index}_1_ZProj[${channel}]_001.tif`
+    const files = ['A1', 'A2', 'B2'].flatMap((well) => [
+      spheroid(well, 'Bright Field-High Contrast', 1),
+      spheroid(well, 'Confocal DAPI', 2),
+      spheroid(well, 'Confocal GFP', 3),
+      spheroid(well, 'Confocal TRITC', 4),
+    ])
+    const leaveOut = { at: ['A1:H1'], measure: false, inSummaries: false }
+    const skipped = groupFiles(files, { ...lab, samples: { ...lab.samples, leaveOut } })
+    expect(skipped.images.map((image) => image.name)).toEqual(['A2', 'B2'])
+    expect(skipped.ignored.filter((file) => file.reason === 'left-out')).toHaveLength(4)
+    expect(skipped.images[0].fields).toEqual({ well: 'A2', treatment: 'A', patient: '2' })
+
+    const measured = groupFiles(files, { ...lab, samples: { ...lab.samples, leaveOut: { ...leaveOut, measure: true } } })
+    expect(measured.images.map((image) => [image.name, image.fields.left_out])).toEqual([
+      ['A1', 'yes'],
+      ['A2', 'no'],
+      ['B2', 'no'],
+    ])
   })
 
   it('treats brightfield as optional but reports missing required channels', () => {
@@ -140,7 +163,7 @@ describe('other layouts', () => {
   })
 
   it('reports image names that collide, and refuses them', () => {
-    const settings: GroupingSettings = { ...lab, inputs: { ...lab.inputs, imageName: '{sample}' } }
+    const settings: GroupingSettings = { ...lab, inputs: { ...lab.inputs, imageName: '{well}' } }
     const result = groupFiles([...fullRoi('A1ROI1'), ...fullRoi('A1ROI2')], settings)
     expect(result.issues).toEqual([{ kind: 'duplicate-name', names: ['A1', 'A1'] }])
     expect(groupingProblems(result)).toEqual([expect.stringMatching(/^One image name is shared by several images/)])

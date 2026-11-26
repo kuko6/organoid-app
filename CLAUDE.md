@@ -22,8 +22,9 @@ The full plan lives at
 
 Nothing about one lab's protocol is hardcoded. Everything workflow-specific
 lives in **settings** (`src/core/settings/schema.ts`): file grouping (regex
-with named groups on the filename or relative path), channels and roles,
-model inputs, metrics, threshold scope, export columns. A **template** is a
+with named groups on the filename or relative path), what each well or image
+holds (samples), channels and roles, model inputs, metrics, threshold scope,
+export columns. A **template** is a
 saved Settings object; a **project** copies one at creation.
 
 - Built-in templates are plain JSON in `src/core/settings/templates/`. Never
@@ -41,6 +42,10 @@ saved Settings object; a **project** copies one at creation.
   thresholded-mean score, per-patient thresholds, and its GeoJSON format.
   Its names are the app's own (class Object, `object_id`, `n_objects`):
   if-analysis' notebooks are not a constraint, only its numbers and files.
+  Its pattern reads only the well (and an ROI when there is one);
+  treatment (the row) and patient (the column) are sample fields, and
+  `export.columns` names the well `sample`, so measurements.csv and the
+  GeoJSON properties (which use export column names) stay as they were.
 - File filters (`inputs.include` / `exclude`) are lists of regex rules on
   the path below the data folder, whatever `matchOn` is, so folders can be
   skipped. The Files step edits them (`settings/fileFilters.ts`, with per-rule
@@ -50,8 +55,9 @@ saved Settings object; a **project** copies one at creation.
 - Pattern edits go through `setPattern` (`settings/edit.ts`): a group
   renamed in place (same number of fields, compared with the last pattern
   that could be read) is renamed in every reference (image key and name,
-  threshold field, summaries, column ids, navigator); references to groups
-  that are gone are dropped (a lost threshold field becomes global).
+  threshold field, summaries, column ids, navigator, samples key); references
+  to groups that are gone are dropped (a lost threshold field becomes
+  global). References to sample fields stay.
 - Per-image files (annotations, measurements) are named after the image, so
   names must give distinct file names (`imageFileKey`: case-insensitive, as
   macOS is). `fileNameClashes` finds the ones that don't; the wizard and the
@@ -83,9 +89,9 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
   viewer/          the persistent Viv viewer, its pixel source, the overlay contract for tools
   annotations/     per-image document (draft, undo/redo), sessions/persistence, tool hooks, layers
   measurement/     the Thresholds and Measurements panels: histogram, auto thresholds, highlight, scores
-  settings/        settings editors (files, channels, measurement), shared by the wizard and the Settings dialog
+  settings/        settings editors (files, samples, channels, measurement), shared by the wizard and the Settings dialog
   workspace/       rail, dock, channel list, project/image hooks, export, and their pure helpers
-  wizard/, start/  new-project wizard (Files, Channels, Measurement, Project; image folder and starting points first) and start screen
+  wizard/, start/  new-project wizard (Files, Samples, Channels, Measurement, Project; image folder and starting points first) and start screen
   preferences/     the person's own settings (theme, hints on the image, colour-blind colours) and the Settings dialog (⌘,)
   theme/           tokens.css (generated from the design system) and its generator
 design/            the design system's repo copy (system/), mockup links, icon drafts
@@ -109,6 +115,14 @@ image id. Pixel planes cross the MessagePort once per image.
 - Internally every project is still its folder path (`projectDir`), wherever
   it is. Projects saved by older versions in `<data>/organoid-project/`
   (`LEGACY_PROJECT_FOLDER`) open as they are.
+- project.json names the image folder relative to the project and absolute
+  (`dataFolderOf`). A project whose images moved opens without images; the
+  stage offers "Find the images…", which opens the settings on the Files
+  tab, where `ImageFolderField` changes the folder (also when it is found).
+  The new folder is part of the dialog's draft and saves like a regrouping:
+  `reconfigureProject` takes it as `dataRoot`, only a folder granted by a
+  dialog, and the reopened project grants it. Outlines and statuses follow
+  image names, so they come back.
 - "New project…" opens the wizard straight away; its first question (Files
   step, `wizard/ImageFolder.tsx`) is the image folder, and the other steps
   wait for it. Choosing or changing it rescans; an unedited starting point
@@ -347,6 +361,43 @@ imported first) so it never tries `new Function`.
 - The Select tool (`useShapeEditing.ts`) stays for selecting, moving an
   outline (drag inside it) and its vertices.
 
+### Samples
+
+- What each image holds is `settings.samples` (`core/settings/samples.ts`),
+  separate from reading the file names: the pattern only says where the
+  well (or sample) is, since what row and column mean changes with every
+  experiment (a co-culture plate split its columns by cell line, which no
+  pattern can say). Samples are given per value of one pattern field
+  (`key`, usually the well). Each sample field lists its values with where
+  they apply (`at`: key values, or well ranges "A1:H6", written back as
+  rectangles by `compressKeys`), and may start from the well's row letter or
+  column number (`from`) where nothing is listed. Wells parse however they
+  are written ("B05" is B5, rows up to AF for 1536 plates).
+- `groupFiles` adds the sample fields to every image's `fields`, after the
+  pattern's, so thresholds (`thresholds.field`), summary sheets, export
+  columns and the image list follow them like any field
+  (`settingsFields` in `columns.ts` is the full list; the image key and name
+  stay pattern fields). Sample field names can't repeat a pattern field or
+  an export column of its own (`channel`, `object`, `threshold`, metrics…).
+- Left-out images (`leaveOut.at`): skipped by grouping (ignored with reason
+  `left-out`), or, with `measure`, kept and marked in a `left_out` column
+  ("yes" / "no") and kept out of summary sheets unless `inSummaries`
+  (`countsInSummaries`, applied in `tables.ts`).
+- Edits (`assignSampleValue`, `renameSampleValue`, `setLeftOut`, field
+  renames that follow every reference) work on the expanded set of key
+  values (`knownKeys`: the images', the plate's, and the wells the samples
+  name), so places for wells without an image survive.
+- The Samples step (`renderer/settings/SamplesStep.tsx`, logic in
+  `samplesView.ts`) groups the files without the samples
+  (`useSampleImages`), so left-out images can be taken back in. When the
+  key values are wells it draws the smallest standard plate that holds them
+  (`PlateLayout.tsx`, the design system's PlateLayout: one field at a time,
+  click or drag to paint, a row letter or column number fills it, ⌘V pastes
+  a plate map from Excel, values in `--value-1` … `--value-6` with their
+  names written in the well); otherwise a table, one row per key value
+  (`SampleTable.tsx`). Edits are functional updates (`onUpdate`), so a fast
+  drag loses no well.
+
 ### Measurement
 
 - Each image has a working file `measurements/<image>.json`: per object its
@@ -409,10 +460,10 @@ imported first) so it never tries `new Function`.
   and summary sheets, through `core/settings/edit.ts` and `core/settings/columns.ts`.
   Its texts (`measurementOptions.ts`) are written for biologists: what an
   option does to their numbers, not how it is computed.
-- An open project edits the wizard's Files, Channels and Measurement steps
+- An open project edits the wizard's Files, Samples, Channels and Measurement steps
   (`renderer/settings/`) in the workspace's Settings dialog (`ProjectSettingsDialog.tsx`, a draft
   saved as a whole). Measurement changes are an ordinary settings patch.
-  Grouping or channel changes (`changesGrouping`) go through
+  Grouping, sample or channel changes (`changesGrouping`) go through
   `reconfigureProject`: the workspace unmounts (its pending saves go first),
   the core saves and opens the project again with the new grouping. Before
   that the dialog says which images keep their names (annotations and

@@ -1,8 +1,9 @@
 import type { GroupedImage } from '../../core/grouping/groupFiles'
 import { readsChannels as metricsReadChannels, usesThreshold } from '../../core/measurement/metrics'
 import { measuredChannels } from '../../core/settings/channelRules'
-import { columnName, duplicateColumnNames, hiddenRowKeys, patternFields, rowsPerChannel } from '../../core/settings/columns'
+import { columnName, duplicateColumnNames, hiddenRowKeys, settingsFields, rowsPerChannel } from '../../core/settings/columns'
 import { setThresholdScope, toggleThresholdChannel } from '../../core/settings/edit'
+import { LEFT_OUT_FIELD } from '../../core/settings/samples'
 import type { Settings } from '../../core/settings/schema'
 import { Notice } from '../lib/Notice'
 import { ExportPreview } from './ExportPreview'
@@ -32,7 +33,7 @@ export function MeasurementStep(props: {
   const { settings, onChange } = props
   const { measurement } = settings
   const measured = measuredChannels(settings)
-  const fields = patternFields(settings)
+  const fields = settingsFields(settings)
   const duplicates = duplicateColumnNames(settings)
   const rowKeys = hiddenRowKeys(settings).map((id) => columnName(settings, id))
   const needsCutoff = measurement.metrics.some(usesThreshold)
@@ -97,7 +98,10 @@ export function MeasurementStep(props: {
                 value={scope === 'field' ? `field:${measurement.thresholds.field ?? ''}` : scope}
                 options={[
                   { value: 'global', label: 'All images' },
-                  ...fields.map((field) => ({ value: `field:${field}`, label: `Each ${field}` })),
+                  // The left-out mark is a column, not something cutoffs differ by.
+                  ...fields
+                    .filter((field) => field !== LEFT_OUT_FIELD)
+                    .map((field) => ({ value: `field:${field}`, label: `Each ${field}` })),
                   { value: 'image', label: 'Each image' },
                   { value: 'none', label: 'No cutoffs' },
                 ]}

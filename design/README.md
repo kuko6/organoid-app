@@ -73,7 +73,8 @@ The artifact is where design happens; `design/system/` is a snapshot of it. Neve
 | Table | `.table-scroll` in the wizard steps; `settings/ExportPreview.tsx` (column menus, drag to reorder) |
 | TextField, Chip, Button | `.field`, `.chip`, `button` styles in `app.css`, used across `wizard/` and `settings/`; the select is `lib/Select.tsx` (with `lib/Menu.tsx`, `lib/useMenuButton.ts`), never a native `<select>` |
 | Dialog | `settings/ProjectSettingsDialog.tsx` |
-| Fold | `settings/Fold.tsx` (More options, Skip or keep files, Save as a template) |
+| Fold | `settings/Fold.tsx` (How file names are read, More options, Skip or keep files, Save as a template) |
+| PlateLayout | `settings/PlateLayout.tsx` in `settings/SamplesStep.tsx` (`samplesView.ts`); `settings/SampleTable.tsx` for images that aren't wells |
 | AppSettings | `preferences/AppSettingsDialog.tsx` (`preferences.ts`, `PreferencesProvider.tsx`) |
 
 Paths are under `src/renderer/`.

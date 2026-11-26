@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CoreMethods, OpenedProject } from '../../core/protocol'
 import { hasPrompts } from '../../core/segmentation/prompts'
-import { patternFields } from '../../core/settings/columns'
+import { settingsFields } from '../../core/settings/columns'
 import { segmentationSlots, setGroupBy, setSegmentationInput } from '../../core/settings/edit'
 import { cachedLoader } from '../../core/util/promiseCache'
 import { stepBrushSize, type BrushSize } from '../annotations/brushSize'
@@ -36,7 +36,8 @@ import { useProjectFile } from './useProjectFile'
 import { Topbar } from './Topbar'
 import { workspaceCommands } from './workspaceCommands'
 
-export type ReconfigurePatch = CoreMethods['reconfigureProject']['params']['patch']
+/** What the project settings dialog saves by reopening the project: the new settings and, when the images moved, their folder. */
+export type ReconfigureRequest = Omit<CoreMethods['reconfigureProject']['params'], 'projectDir'>
 
 /** One open project: image rail, viewer, channel list and the tool dock. */
 export function Workspace(props: {
@@ -48,7 +49,7 @@ export function Workspace(props: {
    * Saves settings that group the files differently and reopens the project.
    * The workspace unmounts first, so its pending saves are sent before.
    */
-  onReconfigure: (patch: ReconfigurePatch) => void
+  onReconfigure: (request: ReconfigureRequest) => void
 }) {
   const { projectDir, dataRoot, grouping } = props.project
   const { file, update, unsaved: unsavedParts } = useProjectFile(projectDir, props.project.file)
@@ -302,7 +303,7 @@ export function Workspace(props: {
         images={images}
         groups={groups}
         groupBy={groupBy}
-        fields={patternFields(file.settings)}
+        fields={settingsFields(file.settings)}
         onGroupBy={(field) => update((current) => ({ settings: setGroupBy(current.settings, field) }))}
         filterRef={imageFilter}
         statuses={file.statuses}
@@ -320,13 +321,14 @@ export function Workspace(props: {
         <StageMessage
           error={
             !dataRoot
-              ? `The data folder can't be found (${file.dataFolder.absolute}).`
+              ? `The image folder can't be found (${file.dataFolder.absolute}).`
               : images.length === 0
                 ? "No images matched this project's settings."
                 : (imageError ?? annotations.error ?? segmentation.error)
           }
           status={loading ? 'Loading…' : segmentation.busy ? 'Outlining…' : segmentation.notice}
           hint={image && hints ? stageHint(dockSituation) : null}
+          action={dataRoot ? null : { label: 'Find the images…', onClick: () => setSettingsOpen(true) }}
         />
         {image && measurements.open && (
           // Thresholds above Measurements, in one column at the top left.
@@ -399,8 +401,25 @@ export function Workspace(props: {
 }
 
 /** The top of the stage says one thing at a time: a problem, else what is happening, else the next step. */
-function StageMessage(props: { error: string | null; status: string | null; hint: HintPart[] | null }) {
-  if (props.error) return <p className="stage-message error">{props.error}</p>
+function StageMessage(props: {
+  error: string | null
+  status: string | null
+  hint: HintPart[] | null
+  /** A way out of the error, e.g. choosing where moved images are now. */
+  action?: { label: string; onClick: () => void } | null
+}) {
+  if (props.error) {
+    return (
+      <p className="stage-message error">
+        {props.error}
+        {props.action && (
+          <button type="button" className="small" onClick={props.action.onClick}>
+            {props.action.label}
+          </button>
+        )}
+      </p>
+    )
+  }
   if (props.status) return <p className="stage-message muted">{props.status}</p>
   if (props.hint) return <StageHint parts={props.hint} />
   return null

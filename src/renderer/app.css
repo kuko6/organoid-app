@@ -367,6 +367,34 @@ h3 {
   justify-content: space-between;
 }
 
+/* The project settings' image folder, above the Files tab (ImageFolderField). */
+.image-folder {
+  margin-bottom: var(--space-4);
+}
+
+.image-folder h3 {
+  margin: 0;
+}
+
+.image-folder .error {
+  margin: var(--space-2) 0 0;
+}
+
+.image-folder-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+.image-folder-row .location-value {
+  flex: 0 1 auto;
+}
+
+.image-folder-row button {
+  flex: none;
+}
+
 .wizard-folder .location-value {
   flex: 0 1 auto;
 }
@@ -916,6 +944,222 @@ tr.incomplete td {
   display: inline-flex;
   gap: 6px;
   align-items: center;
+}
+
+/* Samples step: the fields, a field's values as chips, and the plate (the design system's PlateLayout). */
+.samples-key {
+  flex: none;
+  width: 180px;
+}
+
+.samples-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-start;
+  margin-top: var(--space-3);
+}
+
+.sample-fields {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 220px;
+  padding: var(--space-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.sample-fields > .field-label,
+.sample-fields > .muted {
+  padding: 2px var(--space-2) 4px;
+}
+
+.sample-fields > button.quiet {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+}
+
+button.sample-field {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  height: var(--control-md);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+}
+
+button.sample-field.selected {
+  color: var(--accent-text);
+  background: var(--selected);
+}
+
+.sample-field-edit {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-1) 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.sample-field-edit > button {
+  justify-self: start;
+}
+
+.sample-value-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sample-value-edit input {
+  width: 180px;
+}
+
+.samples-main {
+  display: grid;
+  flex: 999 1 560px;
+  gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
+}
+
+.samples-main .field-hint {
+  margin: 0;
+}
+
+.samples-summary {
+  display: grid;
+  gap: 2px;
+}
+
+.leave-out-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.leave-out-options label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.leave-out-options label.disabled {
+  color: var(--text-disabled);
+}
+
+.swatch.out {
+  box-sizing: border-box;
+  border: 1px solid var(--text-muted);
+  background: repeating-linear-gradient(135deg, var(--text-muted) 0 1px, transparent 1px 3px);
+}
+
+.sample-table {
+  max-height: 60vh;
+  margin-top: 0;
+}
+
+.sample-table input:not([type='checkbox']) {
+  width: 160px;
+  height: 26px;
+  padding: 0 var(--space-2);
+}
+
+.plate-scroll {
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+}
+
+.plate {
+  --well: 46px;
+  --plate-gap: 6px;
+  display: grid;
+  gap: var(--plate-gap);
+  width: max-content;
+  user-select: none;
+}
+
+/* 384- and 1536-well plates: small wells, named in their tooltips. */
+.plate.dense {
+  --well: 22px;
+  --plate-gap: 3px;
+}
+
+.plate:focus {
+  outline: none;
+}
+
+.plate-row {
+  display: flex;
+  gap: var(--plate-gap);
+  align-items: center;
+}
+
+.plate-row.heads {
+  padding-left: calc(24px + var(--plate-gap));
+}
+
+button.plate-head {
+  flex: none;
+  width: var(--well);
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  background: none;
+  font: var(--type-caption);
+  font-weight: 500;
+}
+
+.plate-row:not(.heads) > button.plate-head {
+  width: 24px;
+  height: var(--well);
+}
+
+button.plate-head:hover:not(:disabled) {
+  color: var(--text);
+}
+
+button.well {
+  flex: none;
+  width: var(--well);
+  height: var(--well);
+  box-sizing: border-box;
+  padding: 0 3px;
+  overflow: hidden;
+  border: 1px dashed var(--border-control);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  background: transparent;
+  font: var(--type-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+button.well.valued {
+  border: 1px solid transparent;
+  color: var(--text);
+}
+
+button.well.out {
+  border: 1px dashed var(--border-control);
+  color: var(--text-muted);
+  background: repeating-linear-gradient(135deg, var(--hairline) 0 2px, transparent 2px 7px);
+}
+
+button.well:disabled {
+  border-style: dotted;
+  color: var(--text-disabled);
 }
 
 /* Project step: the ready notice above a summary of the earlier steps. */
@@ -1787,13 +2031,13 @@ button.switch[aria-checked='true']::after {
   color: var(--float-muted);
 }
 
-:where(.dock, .dock-popover, .floating-panel) button {
+:where(.dock, .dock-popover, .floating-panel, .stage-message) button {
   border-color: var(--float-control);
   color: var(--float-text);
   background: transparent;
 }
 
-:where(.dock, .dock-popover, .floating-panel) button:hover:not(:disabled) {
+:where(.dock, .dock-popover, .floating-panel, .stage-message) button:hover:not(:disabled) {
   background: var(--float-hover);
 }
 
@@ -1860,6 +2104,12 @@ button.switch[aria-checked='true']::after {
   transform: translateX(-50%);
   pointer-events: none;
   animation: none;
+}
+
+/* Its one action (e.g. finding moved images); the message itself lets clicks through. */
+.stage-message button {
+  margin-left: var(--space-2);
+  pointer-events: auto;
 }
 
 .stage-message.muted {

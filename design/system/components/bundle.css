@@ -457,3 +457,17 @@
 
 /* Popover: a small panel over the page, anchored to what opened it (a table header's menu) */
 .og-popover { display: grid; gap: 10px; width: 260px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: var(--shadow-menu); }
+
+/* Plate layout: what each well holds, one field at a time (the Samples step) */
+.og-plate { display: grid; gap: 6px; width: max-content; user-select: none; }
+.og-plate-row { display: flex; align-items: center; gap: 6px; }
+.og-plate-row.heads { padding-left: 30px; }
+.og-plate-head { flex: none; width: 46px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-sm); color: var(--text-muted); background: none; font: 500 11px/14px var(--font-sans); cursor: pointer; }
+.og-plate-row > .og-plate-head:first-child { width: 24px; height: 46px; }
+.og-plate-head:hover { color: var(--text); background: var(--hover); }
+.og-well { flex: none; width: 46px; height: 46px; box-sizing: border-box; padding: 0 3px; overflow: hidden; border: 1px dashed var(--border-control); border-radius: var(--radius-full); color: var(--text-muted); background: transparent; font: 500 11px/14px var(--font-sans); white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.og-well.valued { border: 1px solid transparent; color: var(--text); }
+.og-well.out { border: 1px dashed var(--border-control); color: var(--text-muted); background: repeating-linear-gradient(135deg, var(--hairline) 0 2px, transparent 2px 7px); }
+.og-well:disabled { border-style: dotted; color: var(--text-disabled); cursor: default; }
+.og-well:focus-visible, .og-plate-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.og-swatch.out { box-sizing: border-box; border: 1px solid var(--text-muted); background: repeating-linear-gradient(135deg, var(--text-muted) 0 1px, transparent 1px 3px); }

@@ -32,7 +32,8 @@ import {
   toggleThresholdChannel,
   updateSummary,
 } from './edit'
-import { SettingsSchema } from './schema'
+import { NO_SAMPLES } from './samples'
+import { SettingsSchema, type Settings } from './schema'
 import { BUILT_IN_TEMPLATES } from './templates'
 
 const [lab] = BUILT_IN_TEMPLATES
@@ -126,16 +127,16 @@ describe('measurement edits keep settings valid', () => {
     expect(none.measurement.thresholds).toEqual({ scope: 'none', field: undefined, channels: ['GFP', 'TRITC'] })
     const global = setThresholdScope({ ...none, measurement: { ...none.measurement, thresholds: { scope: 'none', channels: [] } } }, 'global')
     expect(global.measurement.thresholds.channels).toEqual(['GFP', 'TRITC'])
-    expect(setThresholdScope(lab, 'field', 'sample').measurement.thresholds.field).toBe('sample')
+    expect(setThresholdScope(lab, 'field', 'well').measurement.thresholds.field).toBe('well')
     expect(toggleThresholdChannel(toggleThresholdChannel(lab, 'GFP'), 'GFP').measurement.thresholds.channels).toEqual(['GFP', 'TRITC'])
     valid(global)
   })
 
   it('adds, edits and removes summary sheets', () => {
     const added = addSummary(lab)
-    expect(added.export.summaries.at(-1)).toEqual({ name: 'Summary 4', by: ['sample'], weight: 'object' })
+    expect(added.export.summaries.at(-1)).toEqual({ name: 'Summary 4', by: ['well'], weight: 'object' })
     const grouped = toggleSummaryField(toggleSummaryField(added, 3, 'patient'), 3, 'treatment')
-    expect(grouped.export.summaries[3].by).toEqual(['sample', 'treatment', 'patient'])
+    expect(grouped.export.summaries[3].by).toEqual(['well', 'treatment', 'patient'])
     valid(grouped)
     expect(removeSummary(grouped, 3).export.summaries).toEqual(lab.export.summaries)
     expect(SettingsSchema.safeParse(updateSummary(added, 3, { name: 'ROI summary' })).success).toBe(false)
@@ -144,7 +145,7 @@ describe('measurement edits keep settings valid', () => {
 
 describe('export columns', () => {
   it('lays out, renames and reorders the measurements table', () => {
-    expect(measurementColumnIds(lab)).toEqual(['sample', 'roi', 'object', 'channel', 'thresholded_mean', 'patient', 'treatment', 'threshold'])
+    expect(measurementColumnIds(lab)).toEqual(['well', 'roi', 'object', 'channel', 'thresholded_mean', 'patient', 'treatment', 'threshold'])
     const renamed = renameColumn(lab, 'channel', 'stain')
     expect(columnName(renamed, 'channel')).toBe('stain')
     expect(renameColumn(renamed, 'channel', ' ').export.columns.channel).toBeUndefined()
@@ -153,15 +154,15 @@ describe('export columns', () => {
     expect(columnName(renameColumn(lab, 'object', 'spheroid'), 'object')).toBe('spheroid')
     expect(renameColumn(lab, 'object', 'object_id').export.columns.object).toBeUndefined()
     const moved = moveColumn(lab, 'channel', -1)
-    expect(measurementColumnIds(moved).slice(0, 4)).toEqual(['sample', 'roi', 'channel', 'object'])
-    expect(moveColumn(lab, 'sample', -1)).toBe(lab)
+    expect(measurementColumnIds(moved).slice(0, 4)).toEqual(['well', 'roi', 'channel', 'object'])
+    expect(moveColumn(lab, 'well', -1)).toBe(lab)
     // New metrics follow the stored order.
     expect(measurementColumnIds(toggleMetric(moved, 'area')).at(-1)).toBe('area')
   })
 
   it('places a dragged column before another one, or last', () => {
-    expect(measurementColumnIds(placeColumn(lab, 'threshold', 'object')).slice(0, 4)).toEqual(['sample', 'roi', 'threshold', 'object'])
-    expect(measurementColumnIds(placeColumn(lab, 'sample', null)).at(-1)).toBe('sample')
+    expect(measurementColumnIds(placeColumn(lab, 'threshold', 'object')).slice(0, 4)).toEqual(['well', 'roi', 'threshold', 'object'])
+    expect(measurementColumnIds(placeColumn(lab, 'well', null)).at(-1)).toBe('well')
     expect(placeColumn(lab, 'roi', 'object')).toBe(lab)
     expect(placeColumn(lab, 'object', 'object')).toBe(lab)
     expect(placeColumn(lab, 'nope', null)).toBe(lab)
@@ -169,7 +170,7 @@ describe('export columns', () => {
 
   it('removes any column but a metric, and shows it again where it was', () => {
     const hidden = hideColumn(lab, 'patient')
-    expect(measurementColumnIds(hidden)).toEqual(['sample', 'roi', 'object', 'channel', 'thresholded_mean', 'treatment', 'threshold'])
+    expect(measurementColumnIds(hidden)).toEqual(['well', 'roi', 'object', 'channel', 'thresholded_mean', 'treatment', 'threshold'])
     expect(hiddenColumnIds(hidden)).toEqual(['patient'])
     expect(SettingsSchema.safeParse(hidden).success).toBe(true)
     // Metrics leave through toggleMetric, so nothing measures them.
@@ -179,16 +180,16 @@ describe('export columns', () => {
     const moved = moveColumn(hidden, 'treatment', -1)
     expect(measurementColumnIds(moved).slice(4, 6)).toEqual(['treatment', 'thresholded_mean'])
     expect(measurementColumnIds(showColumn(moved, 'patient'))).toEqual([
-      'sample', 'roi', 'object', 'channel', 'treatment', 'patient', 'thresholded_mean', 'threshold',
+      'well', 'roi', 'object', 'channel', 'treatment', 'patient', 'thresholded_mean', 'threshold',
     ])
     expect(placeColumn(hidden, 'patient', null)).toBe(hidden)
-    expect(placeColumn(hidden, 'sample', 'patient')).toBe(hidden)
+    expect(placeColumn(hidden, 'well', 'patient')).toBe(hidden)
     expect(showColumn(lab, 'patient')).toBe(lab)
   })
 
   it('drops the channel and threshold columns when only the area is measured', () => {
     const area = toggleMetric(toggleMetric(lab, 'area'), 'thresholded_mean')
-    expect(measurementColumnIds(area)).toEqual(['sample', 'roi', 'object', 'patient', 'treatment', 'area'])
+    expect(measurementColumnIds(area)).toEqual(['well', 'roi', 'object', 'patient', 'treatment', 'area'])
     expect(rowsPerChannel(area)).toBe(false)
     expect(rowsPerChannel(lab)).toBe(true)
     expect(hiddenRowKeys(hideColumn(area, 'channel'))).toEqual([])
@@ -212,11 +213,28 @@ describe('export columns', () => {
 })
 
 describe('pattern edits', () => {
-  const pattern = lab.inputs.pattern
+  // Treatment and patient read from the file names, as Gen5 did before samples.
+  const pattern = '^(?<sample>(?<treatment>[A-Za-z]+)(?<patient>\\d+))(?<roi>ROI\\d+)(?<channel>.+?)(?:\\.tiff?)?$'
+  const legacy: Settings = {
+    ...lab,
+    inputs: { ...lab.inputs, pattern, imageKey: ['sample', 'roi'], imageName: '{sample}{roi}' },
+    export: {
+      ...lab.export,
+      columns: {},
+      columnOrder: ['sample', 'roi', 'object', 'channel', 'thresholded_mean', 'patient', 'treatment', 'threshold'],
+      summaries: [{ name: 'Sample summary', by: ['sample'], weight: 'object' }],
+    },
+    samples: NO_SAMPLES,
+    navigator: { groupBy: 'sample' },
+  }
   const renamed = pattern.replace('<treatment>', '<row>').replace('<patient>', '<column>')
 
+  it('starts from valid settings', () => {
+    expect(SettingsSchema.safeParse(legacy).success).toBe(true)
+  })
+
   it('follows fields renamed in the pattern everywhere they are used', () => {
-    const settings = setThresholdScope(lab, 'field', 'patient')
+    const settings = setThresholdScope(legacy, 'field', 'patient')
     const next = setPattern(settings, renamed, fieldsOf(pattern)!)
     expect(SettingsSchema.safeParse(next).success).toBe(true)
     expect(next.measurement.thresholds).toMatchObject({ scope: 'field', field: 'column' })
@@ -225,7 +243,7 @@ describe('pattern edits', () => {
   })
 
   it('follows a name typed over letter by letter, through patterns that cannot be read', () => {
-    let settings = setThresholdScope(lab, 'field', 'patient')
+    let settings = setThresholdScope(legacy, 'field', 'patient')
     let before = fieldsOf(pattern)!
     for (const step of ['<patien>', '<p>', '<>', '<c>', '<column>']) {
       const next = pattern.replace('<patient>', step)
@@ -237,7 +255,7 @@ describe('pattern edits', () => {
   })
 
   it('drops references to fields that are gone', () => {
-    const keyed = { ...lab, inputs: { ...lab.inputs, imageKey: ['sample', 'treatment', 'roi'] } }
+    const keyed = { ...legacy, inputs: { ...legacy.inputs, imageKey: ['sample', 'treatment', 'roi'] } }
     const withSummary = { ...keyed, export: { ...keyed.export, summaries: [{ name: 'Per patient', by: ['patient'], weight: 'object' as const }] } }
     const gone = pattern.replace('(?<treatment>[A-Za-z]+)(?<patient>\\d+)', '[A-Za-z]+\\d+')
     expect(gone).not.toBe(pattern)
@@ -249,8 +267,17 @@ describe('pattern edits', () => {
   })
 
   it('drops a key the pattern already lost when the pattern changes again', () => {
-    const stale = { ...lab, inputs: { ...lab.inputs, pattern: renamed, imageKey: ['sample', 'treatment', 'roi'] } }
+    const stale = { ...legacy, inputs: { ...legacy.inputs, pattern: renamed, imageKey: ['sample', 'treatment', 'roi'] } }
     expect(setPattern(stale, `${renamed} `, fieldsOf(renamed)!).inputs.imageKey).toEqual(['sample', 'roi'])
+  })
+
+  it('keeps references to sample fields and follows the samples key', () => {
+    const settings = setThresholdScope(lab, 'field', 'patient')
+    const next = setPattern(settings, lab.inputs.pattern.replace('<well>', '<position>'), fieldsOf(lab.inputs.pattern)!)
+    expect(next.samples.key).toBe('position')
+    expect(next.measurement.thresholds).toMatchObject({ scope: 'field', field: 'patient' })
+    expect(next.export.columnOrder).toContain('patient')
+    expect(SettingsSchema.safeParse(next).success).toBe(true)
   })
 })
 
@@ -259,6 +286,7 @@ describe('grouping changes', () => {
     expect(changesGrouping(lab, toggleMetric(lab, 'area'))).toBe(false)
     expect(changesGrouping(lab, renameChannel(lab, 'GFP', 'Green'))).toBe(true)
     expect(changesGrouping(lab, { ...lab, inputs: { ...lab.inputs, include: ['ZProj'] } })).toBe(true)
+    expect(changesGrouping(lab, { ...lab, samples: { ...lab.samples, key: null } })).toBe(true)
   })
 })
 

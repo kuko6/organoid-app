@@ -2,15 +2,19 @@ import { IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { groupingProblems, type GroupedImage } from '../../core/grouping/groupFiles'
 import type { ProjectFile } from '../../core/project/projectFile'
+import type { ReconfigureRequest } from '../workspace/Workspace'
 import { changesGrouping } from '../../core/settings/edit'
 import { settingsProblems, type Settings } from '../../core/settings/schema'
 import { callCore, errorText, revealProject } from '../lib/coreClient'
 import { ChannelsStep } from './ChannelsStep'
 import { FilesStep } from './FilesStep'
+import { ImageFolderField } from './ImageFolderField'
 import { MeasurementStep } from './MeasurementStep'
+import { SamplesStep } from './SamplesStep'
 import { SaveTemplate } from './SaveTemplate'
 import { Steps, type Step } from './Steps'
 import { useGrouping } from './useGrouping'
+import { useSampleImages } from './useSampleImages'
 import {
   regroupingSummary,
   renameChannelState,
@@ -19,14 +23,18 @@ import {
   type ChannelRenames,
 } from './settingsChanges'
 
-type Tab = 'files' | 'channels' | 'measurement' | 'template'
+type Tab = 'files' | 'samples' | 'channels' | 'measurement' | 'template'
 
 const TABS: readonly Step<Tab>[] = [
   { id: 'files', label: 'Files' },
+  { id: 'samples', label: 'Samples' },
   { id: 'channels', label: 'Channels' },
   { id: 'measurement', label: 'Measurement' },
   { id: 'template', label: 'Save as template' },
 ]
+
+/** No data folder read yet: one array, so memos keep. */
+const NO_PATHS: string[] = []
 
 /** How many removed image names the dialog lists before "and N more". */
 const LISTED_NAMES = 6
@@ -34,26 +42,28 @@ const LISTED_NAMES = 6
 /**
  * An open project's settings: the wizard's steps over a draft, saved as a
  * whole or dropped. Measurement changes save in place; changes to file
- * grouping or channels reload the project (`onReconfigure`), after saying
- * which images keep their names. A modal <dialog> keeps focus inside and
- * closes on Esc.
+ * grouping or channels, or a new image folder (images that moved), reload
+ * the project (`onReconfigure`), after saying which images keep their names.
+ * It opens on the Files tab while the image folder can't be found. A modal
+ * <dialog> keeps focus inside and closes on Esc.
  */
 export function ProjectSettingsDialog(props: {
   file: ProjectFile
-  /** The data folder, null when it can't be found (files and channels can't be checked then). */
+  /** The data folder, null when it can't be found (until another is chosen, files and channels can't be checked). */
   dataRoot: string | null
   projectDir: string
   /** The images as currently grouped, and their objects per image name. */
   images: readonly GroupedImage[]
   counts: Readonly<Record<string, number>>
   onSave: (settings: Settings) => void
-  onReconfigure: (patch: Pick<ProjectFile, 'settings' | 'thresholds' | 'display'>) => void
+  onReconfigure: (request: ReconfigureRequest) => void
   onClose: () => void
 }) {
   const { file } = props
   const [draft, setDraft] = useState(file.settings)
   const [renames, setRenames] = useState<ChannelRenames>({})
-  const [tab, setTab] = useState<Tab>('measurement')
+  const [dataRoot, setDataRoot] = useState(props.dataRoot)
+  const [tab, setTab] = useState<Tab>(props.dataRoot ? 'measurement' : 'files')
   const [paths, setPaths] = useState<string[] | null>(null)
   const [scanError, setScanError] = useState<string | null>(null)
   const [acknowledged, setAcknowledged] = useState(false)
@@ -64,12 +74,19 @@ export function ProjectSettingsDialog(props: {
     dialog.current?.showModal()
   }, [])
   useEffect(() => {
-    if (!props.dataRoot) return
-    callCore('scanFolder', { root: props.dataRoot, skip: [props.projectDir] }).then(
-      (scan) => setPaths(scan.paths),
-      (cause: unknown) => setScanError(errorText(cause)),
+    if (!dataRoot) return
+    setPaths(null)
+    setScanError(null)
+    // A folder changed again before its scan came back must not show the old one's files.
+    let current = true
+    callCore('scanFolder', { root: dataRoot, skip: [props.projectDir] }).then(
+      (scan) => current && setPaths(scan.paths),
+      (cause: unknown) => current && setScanError(errorText(cause)),
     )
-  }, [props.dataRoot, props.projectDir])
+    return () => {
+      current = false
+    }
+  }, [dataRoot, props.projectDir])
   const listTemplates = () =>
     callCore('listTemplates', {}).then(
       (saved) => setSavedNames(saved.templates.map((template) => template.name)),
@@ -77,9 +94,11 @@ export function ProjectSettingsDialog(props: {
     )
   useEffect(() => void listTemplates(), [])
 
-  const grouping = useGrouping(paths ?? [], draft)
+  const grouping = useGrouping(paths ?? NO_PATHS, draft)
+  const sampleImages = useSampleImages(paths ?? NO_PATHS, draft)
   const problems = useMemo(() => settingsProblems(draft), [draft])
-  const regroups = changesGrouping(file.settings, draft)
+  const moved = dataRoot !== props.dataRoot
+  const regroups = moved || changesGrouping(file.settings, draft)
   const summary =
     regroups && paths && 'result' in grouping
       ? regroupingSummary(props.images, grouping.result.images, { statuses: file.statuses, counts: props.counts })
@@ -91,17 +110,23 @@ export function ProjectSettingsDialog(props: {
   ]
   const notes = settingsChangeNotes(file.settings, draft, file.thresholds)
   const renamed = Object.entries(renames)
-  const changed = JSON.stringify(draft) !== JSON.stringify(file.settings)
+  const changed = moved || JSON.stringify(draft) !== JSON.stringify(file.settings)
   const risky = (summary?.removedWithWork.length ?? 0) > 0
   const canSave = changed && blocking.length === 0 && (!regroups || (summary !== null && (!risky || acknowledged)))
 
   const save = () => {
     if (!regroups) return props.onSave(draft)
-    props.onReconfigure({ settings: draft, ...renameChannelState(file, renames) })
+    props.onReconfigure({
+      patch: { settings: draft, ...renameChannelState(file, renames) },
+      ...(moved && dataRoot ? { dataRoot } : {}),
+    })
   }
 
-  const noFolder = !props.dataRoot ? (
-    <p className="error">The data folder can't be found ({file.dataFolder.absolute}), so files and channels can't be checked.</p>
+  const noFolder = !dataRoot ? (
+    <p className="error">
+      The image folder can't be found, so files, samples and channels can't be checked. Choose where the images are
+      now on the Files tab.
+    </p>
   ) : scanError ? (
     <p className="error">{scanError}</p>
   ) : !paths ? (
@@ -154,10 +179,20 @@ export function ProjectSettingsDialog(props: {
             onSaved={() => void listTemplates()}
           />
         )}
-        {(tab === 'files' || tab === 'channels') &&
+        {tab === 'files' && (
+          <ImageFolderField
+            folder={dataRoot}
+            saved={file.dataFolder.absolute}
+            files={paths && paths.length}
+            onChange={setDataRoot}
+          />
+        )}
+        {(tab === 'files' ? dataRoot !== null : tab === 'samples' || tab === 'channels') &&
           (noFolder ??
             (tab === 'files' ? (
               <FilesStep settings={draft} paths={paths ?? []} grouping={grouping} onChange={setDraft} />
+            ) : tab === 'samples' ? (
+              <SamplesStep settings={draft} images={sampleImages} onUpdate={setDraft} />
             ) : (
               <ChannelsStep
                 settings={draft}
@@ -186,11 +221,15 @@ export function ProjectSettingsDialog(props: {
         {regroups && (
           <div className="regrouping">
             <p>
-              Changing files or channels reloads the project.
+              {moved
+                ? 'Using the images in the new folder reloads the project.'
+                : 'Changing files, samples or channels reloads the project.'}
               {summary &&
-                ` ${summary.kept} of ${props.images.length} images keep their names` +
-                  (summary.added.length > 0 ? `, ${summary.added.length} are new` : '') +
-                  '.'}
+                (props.images.length === 0
+                  ? ` It opens with ${summary.added.length} images; outlines and progress come back for images with the same names.`
+                  : ` ${summary.kept} of ${props.images.length} images keep their names` +
+                    (summary.added.length > 0 ? `, ${summary.added.length} are new` : '') +
+                    '.')}
             </p>
             {summary && summary.removed.length > 0 && (
               <p className={risky ? 'error' : 'muted'}>

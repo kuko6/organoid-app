@@ -123,8 +123,10 @@ export function createHandlers(deps: {
       }
       return file
     },
-    async reconfigureProject({ projectDir, patch }) {
-      await projects.reconfigure(projectDir, patch)
+    async reconfigureProject({ projectDir, patch, dataRoot }) {
+      // Only a folder the person chose: opening the project grants it.
+      const data = dataRoot === undefined ? undefined : await access.resolve(dataRoot)
+      await projects.reconfigure(projectDir, patch, data)
       return openProject(projectDir)
     },
     async loadImage({ projectDir, imageId }) {

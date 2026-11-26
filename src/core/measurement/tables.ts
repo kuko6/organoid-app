@@ -1,5 +1,6 @@
 import { measuredChannels } from '../settings/channelRules'
 import { columnLayout, columnName, measurementColumnIds, rowsPerChannel } from '../settings/columns'
+import { countsInSummaries } from '../settings/samples'
 import { MEASUREMENTS_SHEET, type Metric, type Settings } from '../settings/schema'
 import type { ImageMeasurement } from './measure'
 import { isObjectMetric, isWholeNumberMetric, meanOf, metricOf, objectMetrics, type ObjectMetrics } from './metrics'
@@ -70,8 +71,10 @@ export function measurementTables(
     columns: columnIds.map((id) => ({ name: name(id), kind: columnKind(id, metrics) })),
     rows,
   }
+  // Left-out images that are still measured stay out of summaries unless they count.
+  const summarised = objects.filter((object) => countsInSummaries(settings.samples, object.image.fields))
   const summaries = settings.export.summaries.map((summary) =>
-    summaryTable(summary, objects, { fieldIds, channels, metrics, imageKey, name }),
+    summaryTable(summary, summarised, { fieldIds, channels, metrics, imageKey, name }),
   )
   return { tables: [measurements, ...summaries], warnings: [...warnings] }
 }

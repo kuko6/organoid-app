@@ -1,6 +1,8 @@
 import type { GroupedImage, GroupingResult } from '../../core/grouping/groupFiles'
+import { patternFields } from '../../core/settings/columns'
 import { placeholders, type Settings } from '../../core/settings/schema'
 import { count, listText } from '../lib/words'
+import type { Grouping } from './useGrouping'
 
 // What the Files step says about the grouping: the notice above the image
 // table and the example under the image name.
@@ -66,3 +68,22 @@ export function imageNameExample(settings: Settings, image: GroupedImage | undef
   if (values.length === 0) return null
   return `${listText(values)} ${values.length === 1 ? 'makes' : 'make'} ${image.name}.`
 }
+
+/**
+ * Whether the pattern needs a look: it can't be read, makes no images, or
+ * leaves files unmatched. The "How file names are read" fold opens then.
+ */
+export function needsPattern(grouping: Grouping): boolean {
+  if ('error' in grouping) return true
+  const { result } = grouping
+  return result.images.length === 0 || result.issues.some((issue) => issue.kind === 'unmatched')
+}
+
+/** The fold's line: which fields the names give ("well and roi from each file name"). */
+export function readingSummary(settings: Settings): string {
+  const fields = patternFields(settings)
+  if (fields.length === 0) return 'No fields yet: write a pattern for the file names'
+  const from = settings.inputs.matchOn === 'filename' ? 'each file name' : 'each path in the folder'
+  return `${listText(fields)} from ${from}. Open to change the pattern.`
+}
+

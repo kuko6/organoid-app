@@ -30,8 +30,8 @@ describe('cross-field validation', () => {
     SettingsSchema.safeParse(json).error?.issues.map((issue) => issue.message) ?? []
 
   it('rejects image keys that are not pattern groups', () => {
-    const json = { ...labGen5, inputs: { ...labGen5.inputs, imageKey: ['sample', 'well'] } }
-    expect(errors(json)).toContain('Pattern has no group named "well"')
+    const json = { ...labGen5, inputs: { ...labGen5.inputs, imageKey: ['well', 'plate'] } }
+    expect(errors(json)).toContain('Pattern has no group named "plate"')
   })
 
   it('rejects unknown threshold fields and channels', () => {
@@ -44,7 +44,7 @@ describe('cross-field validation', () => {
     }
     expect(errors(json)).toEqual(
       expect.arrayContaining([
-        'Pick a pattern field for the threshold scope',
+        'Pick a field for the threshold scope',
         'Unknown channel "Cy5"',
       ]),
     )
@@ -103,7 +103,7 @@ describe('cross-field validation', () => {
   it('rejects summary sheet names Excel refuses or that repeat', () => {
     const named = (...names: string[]) => ({
       ...labGen5,
-      export: { ...labGen5.export, summaries: names.map((name) => ({ name, by: ['sample'] })) },
+      export: { ...labGen5.export, summaries: names.map((name) => ({ name, by: ['well'] })) },
     })
     expect(errors(named('Per sample'))).toEqual([])
     expect(errors(named('Per sample', 'Per sample'))).toContain('Another sheet is already called "Per sample"')
@@ -138,10 +138,10 @@ describe('cross-field validation', () => {
   })
 
   it('migrates version 2 summaries, plain field lists, into named sheets', () => {
-    const v2 = { ...labGen5, version: 2, export: { ...labGen5.export, summaries: [['sample', 'roi'], ['sample']] } }
+    const v2 = { ...labGen5, version: 2, export: { ...labGen5.export, summaries: [['well', 'roi'], ['well']] } }
     expect(loadSettings(v2).export.summaries).toEqual([
-      { name: 'sample, roi summary', by: ['sample', 'roi'], weight: 'object' },
-      { name: 'sample summary', by: ['sample'], weight: 'object' },
+      { name: 'well, roi summary', by: ['well', 'roi'], weight: 'object' },
+      { name: 'well summary', by: ['well'], weight: 'object' },
     ])
   })
 })

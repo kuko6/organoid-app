@@ -13,6 +13,7 @@ import {
   showColumn,
 } from '../../core/settings/columns'
 import { toggleMetric } from '../../core/settings/edit'
+import { sampleFieldNames } from '../../core/settings/samples'
 import type { Metric, Settings } from '../../core/settings/schema'
 import { useDismiss } from '../lib/useDismiss'
 import { COLUMN_DESCRIPTIONS, METRIC_GROUPS } from './measurementOptions'
@@ -57,9 +58,12 @@ export function ExportPreview(props: {
     setDrop(null)
   }
   const fields = patternFields(settings)
+  const sampled = sampleFieldNames(settings.samples)
   const metrics = settings.measurement.metrics
   const describe = (id: string) =>
-    COLUMN_DESCRIPTIONS[id] ?? METRIC_INFO.get(id)?.description ?? (fields.includes(id) ? 'From the file names.' : '')
+    COLUMN_DESCRIPTIONS[id] ??
+    METRIC_INFO.get(id)?.description ??
+    (fields.includes(id) ? 'From the file names.' : sampled.includes(id) ? 'From the Samples step.' : '')
 
   return (
     <div className="table-scroll export-preview">

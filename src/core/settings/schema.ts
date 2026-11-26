@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { issueLines } from '../util/zodIssues'
+import { LEFT_OUT_FIELD, sampleFieldNames } from './samples'
 
 // Workflow settings: everything specific to one lab protocol lives here, never
 // in code. A template is a saved Settings object; a project copies one at
@@ -8,7 +9,7 @@ import { issueLines } from '../util/zodIssues'
 // Bump SETTINGS_VERSION on any breaking change and add a step to
 // migrateSettings() so existing projects and shared template files keep
 // opening.
-export const SETTINGS_VERSION = 9
+export const SETTINGS_VERSION = 10
 
 const regexString = z.string().refine(
   (source) => {
@@ -161,6 +162,38 @@ const ExportSchema = z.object({
   summaries: z.array(SummarySchema).default([]),
 })
 
+// What each image holds, given per value of one pattern field (`key`, e.g.
+// the well). Each field adds a field to every image; its values say where
+// they apply (`at`: key values, or well ranges like "A1:H6"), and a field
+// can start from the well's row letter or column number (`from`) where no
+// value is listed. Left-out images are skipped, or still measured with a
+// left_out column and kept out of summary sheets unless `inSummaries`.
+// See samples.ts.
+const SampleFieldSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[^{}]+$/, 'A field name cannot contain { or }'),
+  from: z.enum(['row', 'column']).optional(),
+  values: z.array(z.object({ value: z.string().min(1), at: z.array(z.string().min(1)) })).default([]),
+})
+
+const NO_LEAVE_OUT = { at: [], measure: false, inSummaries: false }
+
+const SamplesSchema = z.object({
+  key: z.string().nullable().default(null),
+  fields: z.array(SampleFieldSchema).default([]),
+  leaveOut: z
+    .object({
+      at: z.array(z.string().min(1)).default([]),
+      measure: z.boolean().default(false),
+      inSummaries: z.boolean().default(false),
+    })
+    .default(NO_LEAVE_OUT),
+})
+
 const NavigatorSchema = z.object({
   groupBy: z.string().optional(),
 })
@@ -174,8 +207,12 @@ const SettingsShape = z.object({
   segmentation: SegmentationSchema,
   measurement: MeasurementSchema,
   export: ExportSchema.default({ columns: {}, columnOrder: [], hidden: [], summaries: [] }),
+  samples: SamplesSchema.default({ key: null, fields: [], leaveOut: NO_LEAVE_OUT }),
   navigator: NavigatorSchema.default({}),
 })
+
+/** Column ids a sample field can't take: the export's own columns and the metrics. */
+const RESERVED_FIELD_NAMES = new Set<string>(['channel', 'object', 'threshold', 'n_images', 'n_objects', LEFT_OUT_FIELD, ...METRICS])
 
 export type Settings = z.infer<typeof SettingsShape>
 export type ChannelSettings = Settings['channels'][number]
@@ -199,19 +236,43 @@ const CurrentSettingsSchema = SettingsShape.superRefine((settings, ctx) => {
   } catch {
     return // The pattern itself already failed validation.
   }
-  const fields = groups.filter((name) => name !== 'channel')
+  const patternFields = groups.filter((name) => name !== 'channel')
+  // Thresholds, summary sheets and the image list may follow sample fields too.
+  const fields = [...patternFields, ...sampleFieldNames(settings.samples)]
   const labels = settings.channels.map((channel) => channel.label)
 
   const issue = (path: (string | number)[], message: string) =>
     ctx.addIssue({ code: 'custom', path, message })
 
+  const { samples } = settings
+  if (samples.key !== null && !patternFields.includes(samples.key)) {
+    issue(['samples', 'key'], `Pattern has no group named "${samples.key}"`)
+  }
+  const sampleNames = samples.fields.map((field) => field.name)
+  samples.fields.forEach((field, index) => {
+    if (sampleNames.indexOf(field.name) !== index) {
+      issue(['samples', 'fields', index, 'name'], `Another field is already called "${field.name}"`)
+    } else if (groups.includes(field.name)) {
+      issue(['samples', 'fields', index, 'name'], `"${field.name}" is already read from the file names`)
+    } else if (RESERVED_FIELD_NAMES.has(field.name)) {
+      issue(['samples', 'fields', index, 'name'], `"${field.name}" is a column of its own; pick another name`)
+    }
+    const values = field.values.map((value) => value.value)
+    field.values.forEach((value, at) => {
+      if (values.indexOf(value.value) !== at) {
+        issue(['samples', 'fields', index, 'values', at], `${field.name} has "${value.value}" twice`)
+      }
+    })
+  })
+
+  // Images are identified and named by the file names alone.
   settings.inputs.imageKey.forEach((name, index) => {
-    if (!fields.includes(name)) {
+    if (!patternFields.includes(name)) {
       issue(['inputs', 'imageKey', index], `Pattern has no group named "${name}"`)
     }
   })
   for (const [index, placeholder] of placeholders(settings.inputs.imageName).entries()) {
-    if (!fields.includes(placeholder)) {
+    if (!patternFields.includes(placeholder)) {
       issue(['inputs', 'imageName'], `Unknown field "{${placeholder}}" (#${index + 1})`)
     }
   }
@@ -234,7 +295,7 @@ const CurrentSettingsSchema = SettingsShape.superRefine((settings, ctx) => {
   }
   const { thresholds } = settings.measurement
   if (thresholds.scope === 'field' && !fields.includes(thresholds.field ?? '')) {
-    issue(['measurement', 'thresholds', 'field'], 'Pick a pattern field for the threshold scope')
+    issue(['measurement', 'thresholds', 'field'], 'Pick a field for the threshold scope')
   }
   thresholds.channels.forEach((label, index) => {
     if (!labels.includes(label)) {
@@ -364,6 +425,11 @@ function migrateSettings(json: unknown): unknown {
     // 9 gave Outline all images its own channels (find.inputs); until then it
     // used Auto-outline's, which withFindInputs copies.
     settings = { ...settings, version: 9 }
+  }
+  if (settings.version === 9) {
+    // 10 added samples (fields given per well or other key value, and
+    // left-out images); none is how 9 grouped.
+    settings = { ...settings, version: 10 }
   }
   return settings
 }

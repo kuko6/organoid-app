@@ -63,11 +63,21 @@ export async function createProject(args: {
     version: PROJECT_VERSION,
     name: args.name,
     createdAt: new Date().toISOString(),
-    dataFolder: { relative: path.relative(projectDir, dataRoot) || '.', absolute: dataRoot },
+    dataFolder: dataFolderOf(projectDir, dataRoot),
     settings: args.settings,
   })
   await saveProject(projectDir, file)
   return file
+}
+
+/**
+ * How project.json names its data folder: relative to the project first, so
+ * a project kept inside its data folder (or moved with it) still finds it,
+ * and absolute for one kept elsewhere (resolveDataRoot).
+ */
+export function dataFolderOf(projectDir: string, dataRoot: string): ProjectFile['dataFolder'] {
+  const absolute = path.resolve(dataRoot)
+  return { relative: path.relative(projectDir, absolute) || '.', absolute }
 }
 
 export async function saveProject(projectDir: string, file: ProjectFile): Promise<void> {

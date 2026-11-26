@@ -5,13 +5,13 @@ import { AppSettingsDialog } from './preferences/AppSettingsDialog'
 import { PreferencesProvider } from './preferences/PreferencesProvider'
 import { StartScreen } from './start/StartScreen'
 import { NewProjectWizard } from './wizard/NewProjectWizard'
-import { Workspace, type ReconfigurePatch } from './workspace/Workspace'
+import { Workspace, type ReconfigureRequest } from './workspace/Workspace'
 
 type Screen =
   | { kind: 'start' }
   | { kind: 'wizard'; saved: SavedTemplates; home: string }
   | { kind: 'workspace'; project: OpenedProject }
-  | { kind: 'reconfiguring'; projectDir: string; patch: ReconfigurePatch }
+  | { kind: 'reconfiguring'; projectDir: string; request: ReconfigureRequest }
 
 export function App() {
   const coreStopped = useSyncExternalStore(coreStatus.subscribe, coreStatus.stopped)
@@ -56,11 +56,11 @@ function Screens(props: { onSettings: () => void }) {
           project={screen.project}
           onClose={home}
           onAppSettings={props.onSettings}
-          onReconfigure={(patch) => setScreen({ kind: 'reconfiguring', projectDir: screen.project.projectDir, patch })}
+          onReconfigure={(request) => setScreen({ kind: 'reconfiguring', projectDir: screen.project.projectDir, request })}
         />
       )
     case 'reconfiguring':
-      return <Reconfiguring projectDir={screen.projectDir} patch={screen.patch} onOpened={open} onCancel={home} />
+      return <Reconfiguring projectDir={screen.projectDir} request={screen.request} onOpened={open} onCancel={home} />
   }
 }
 
@@ -103,14 +103,14 @@ function CoreStopped() {
  */
 function Reconfiguring(props: {
   projectDir: string
-  patch: ReconfigurePatch
+  request: ReconfigureRequest
   onOpened: (project: OpenedProject) => void
   onCancel: () => void
 }) {
-  const { projectDir, patch, onOpened } = props
+  const { projectDir, request, onOpened } = props
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    callCore('reconfigureProject', { projectDir, patch }).then(onOpened, (cause: unknown) => setError(errorText(cause)))
+    callCore('reconfigureProject', { projectDir, ...request }).then(onOpened, (cause: unknown) => setError(errorText(cause)))
     // Once per reload, not on every render (onOpened is a new function each
     // time); the screen is replaced when it finishes.
   }, [])

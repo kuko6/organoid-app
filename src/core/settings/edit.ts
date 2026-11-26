@@ -1,5 +1,6 @@
 import { measuredChannels } from './channelRules'
-import { patternFields } from './columns'
+import { settingsFields } from './columns'
+import { sampleFieldNames } from './samples'
 import { METRICS, patternGroupNames, type Metric, type Settings } from './schema'
 
 // Edits the wizard makes to settings, each keeping them consistent (a
@@ -92,8 +93,11 @@ export function setPattern(settings: Settings, pattern: string, before: readonly
     })
   }
   const follow = (name: string) => renames.get(name) ?? name
-  const kept = (name: string) => after.includes(name)
+  // Sample fields don't come from the pattern: references to them stay.
+  const samples = sampleFieldNames(next.samples)
+  const kept = (name: string) => after.includes(name) || samples.includes(name)
   const { inputs, measurement, export: exported, navigator } = next
+  const key = next.samples.key === null ? null : follow(next.samples.key)
   const { thresholds } = measurement
   const field = thresholds.field === undefined ? undefined : follow(thresholds.field)
   const lost = thresholds.scope === 'field' && (field === undefined || !kept(field))
@@ -119,6 +123,7 @@ export function setPattern(settings: Settings, pattern: string, before: readonly
         .filter((summary) => summary.by.length > 0),
     },
     navigator: { ...navigator, groupBy: groupBy !== undefined && kept(groupBy) ? groupBy : undefined },
+    samples: { ...next.samples, key: key !== null && after.includes(key) ? key : null },
   }
 }
 
@@ -225,12 +230,12 @@ export function removeSummary(settings: Settings, index: number): Settings {
   )
 }
 
-/** Groups a summary by a field, or stops; fields keep the pattern's order. */
+/** Groups a summary by a field, or stops; fields keep their order (the pattern's, then the samples'). */
 export function toggleSummaryField(settings: Settings, index: number, field: string): Settings {
   const summary = settings.export.summaries[index]
   if (!summary) return settings
   const on = summary.by.includes(field)
-  const by = patternFields(settings).filter((each) => (each === field ? !on : summary.by.includes(each)))
+  const by = settingsFields(settings).filter((each) => (each === field ? !on : summary.by.includes(each)))
   return updateSummary(settings, index, { by })
 }
 
@@ -240,12 +245,14 @@ function withSummaries(settings: Settings, summaries: Summary[]): Settings {
 
 /**
  * Whether new settings would group the data folder's files differently, so
- * an open project's image list (and image names) would change.
+ * an open project's image list (and image names, and the fields images
+ * carry from the samples) would change.
  */
 export function changesGrouping(before: Settings, after: Settings): boolean {
   return (
     JSON.stringify(before.inputs) !== JSON.stringify(after.inputs) ||
-    JSON.stringify(before.channels) !== JSON.stringify(after.channels)
+    JSON.stringify(before.channels) !== JSON.stringify(after.channels) ||
+    JSON.stringify(before.samples) !== JSON.stringify(after.samples)
   )
 }
 

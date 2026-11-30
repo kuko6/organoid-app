@@ -8,6 +8,20 @@ microscopy images and measuring them.
 Built with Electron, React, [Viv](https://github.com/hms-dbmi/viv), and
 [ONNX Runtime](https://onnxruntime.ai).
 
+## Install
+
+Outliner runs on Macs with Apple Silicon and macOS 13 or newer.
+
+1. Download the dmg from the
+   [latest release](https://github.com/kuko6/outliner/releases/latest), open it
+   and drag Outliner to Applications.
+2. Open Outliner. macOS blocks it the first time, because the app isn't signed
+   with an Apple Developer ID.
+3. Go to System Settings, Privacy & Security, scroll down and choose **Open
+   Anyway**. This is needed once per version.
+
+The segmentation model is included.
+
 ## What it does
 
 ### Set up a project
@@ -99,8 +113,8 @@ Electron downloads its binary the first time it starts.
 
 ### Segmentation model
 
-Auto-outline and Outline all images need a model package, which is not in this
-repository. Everything else works without it. A package is a folder in
+Auto-outline and Outline all images need a model package. Releases include it,
+but it is not in this repository. Everything else works without it. A package is a folder in
 `models/`, named after the model in the project's settings (`vit_t_lm` in the
 built-in templates):
 
@@ -123,3 +137,23 @@ defined in
 npm run typecheck
 npm test
 ```
+
+### Package
+
+```bash
+npm run pack   # release/mac-arm64/Outliner.app
+npm run dist   # release/Outliner-<version>-arm64.dmg
+```
+
+Pushing a version tag builds the dmg on GitHub and drafts a release; see
+Packaging in [CLAUDE.md](CLAUDE.md).
+
+## License and credits
+
+Outliner is under the [MIT License](LICENSE).
+
+Outliner contains the `vit_t_lm` model from micro-sam, by Anwai Archit and
+Constantin Pape (CC BY 4.0). If you publish results made with Auto-outline,
+please cite [Segment Anything for Microscopy](https://doi.org/10.1101/2023.08.21.554208).
+Everything else the app is built on is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

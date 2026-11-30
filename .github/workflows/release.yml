@@ -1,0 +1,62 @@
+# Builds the macOS arm64 app when a version tag is pushed (git tag v0.1.0 &&
+# git push origin v0.1.0) and attaches the dmg to a draft GitHub release, to be
+# read over and published by hand. Not signed with a Developer ID: the release
+# notes tell people how to open it.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  # Models are git-ignored, so they come from their own release (a zip of
+  # models/, see CLAUDE.md, Packaging). A new model package is a new tag here.
+  MODELS_TAG: models-v1
+
+jobs:
+  mac:
+    runs-on: macos-15 # Apple Silicon
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # the Node major bundled with Electron 44
+          cache: npm
+
+      - name: The tag must match package.json
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json ($version)" >&2
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Download the model packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$MODELS_TAG" --pattern models.zip --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/models.zip" -d models
+
+      - name: Build
+        run: npm run dist
+
+      # An app without a valid signature is "damaged" once downloaded.
+      - name: Check the signature
+        run: codesign --verify --deep --strict --verbose=2 release/mac-arm64/Outliner.app
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/*.dmg \
+            --draft --generate-notes --title "Outliner ${GITHUB_REF_NAME#v}" \
+            --notes-file .github/release-notes.md

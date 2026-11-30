@@ -16,7 +16,7 @@ The full plan lives at
   `if-analysis` runs). Write the script, give the exact command in a `bash`
   block, and wait for the results.
 - Quick checks are fine: `npm run typecheck` and `npm test` (seconds).
-- Build for this Mac (macOS arm64) only. Distribution is the last milestone.
+- Build for this Mac (macOS arm64) only. See Packaging.
 
 ## Universal by design
 
@@ -90,7 +90,7 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
   theme/           tokens.css (generated from the design system) and its generator
 design/            the design system's repo copy (system/), mockup links, icon drafts
 resources/         the app icon: icon.svg, and icon.png / icon.icns made from it by scripts/makeIcon.sh
-scripts/           build-time scripts, run with node (syncTokens.ts) or sh (makeIcon.sh)
+scripts/           build-time scripts, run with node (syncTokens.ts, checkModels.ts) or sh (makeIcon.sh)
 ```
 
 The renderer never touches the filesystem; it asks the core by project and
@@ -161,7 +161,7 @@ imported first) so it never tries `new Function`.
 - A model package is a folder `models/<settings.segmentation.model>/` in
   this repo (git-ignored; e.g. `models/vit_t_lm`) with `manifest.json`,
   `encoder.onnx` and `prompt_decoder.onnx`. Main passes the folder to the core
-  (`--models-dir`); a packaged app will read it from its resources. if-analysis
+  (`--models-dir`); a packaged app reads it from its resources. if-analysis
   writes packages: `uv run --with onnx --with onnxruntime python -m
   model_export.export_sam_onnx --output <folder>`; `model_export.check_sam_onnx`
   compares ONNX with PyTorch.
@@ -476,7 +476,47 @@ npm run dev        # Vite + Electron (the user runs this)
 npm run typecheck
 npm test           # vitest: pure logic in core and renderer (no DOM tests)
 npm run design:tokens  # regenerate src/renderer/theme/tokens.css from design/system/tokens.json
+npm run pack       # unpacked release/mac-arm64/Outliner.app (the user runs this)
+npm run dist       # release/Outliner-<version>-arm64.dmg
 ```
+
+### Packaging
+
+`electron-builder.yml` (macOS arm64, output in `release/`). Vite inlines every
+library into the renderer and core bundles, so `onnxruntime-node` is the only
+runtime `dependency`; the rest are `devDependencies` (otherwise
+electron-builder copies them into the asar for nothing). The native addon is
+`asarUnpack`ed, without its other platforms' binaries and its second copy of
+the macOS library; `models/` ships as an extra resource (`<Resources>/models`,
+which `main.ts` passes as `--models-dir`). `scripts/checkModels.ts` stops a
+build unless every model the built-in templates name is there and intact. The
+built page is loaded from a file, hence `base: './'` in `vite.config.ts`. To
+check a build without packaging: `npm run build && npx electron .`.
+
+- Signing is ad-hoc (`identity: '-'`); there is no Developer ID or
+  notarization, so people allow each version once (Open Anyway). Never
+  `identity: null`: the bundle then has no valid signature, and macOS calls a
+  downloaded copy damaged. Check with
+  `codesign --verify --deep --strict release/mac-arm64/Outliner.app`.
+- `electron-builder` is called with `--publish never`: on a tag in CI it would
+  otherwise try to publish by itself.
+- Licences: the app is MIT (`LICENSE`). `THIRD_PARTY_NOTICES.md` is kept by hand (the model, Electron, ONNX
+  Runtime), the bundled libraries' come from Vite (`build.license`); all ship
+  in `<Resources>/licenses`. `vit_t_lm` is CC BY 4.0 (its checkpoint has the
+  hash micro-sam pins for bioimage.io's `faithful-chicken` 1.1), so it must
+  stay credited there, in the README and in the About panel. A new model needs
+  its licence checked first.
+- The packaged app and `npm run dev` share one data folder, so don't run both
+  at once.
+
+Releases: set `version` in `package.json`, then push the tag `v<version>`.
+`.github/workflows/release.yml` (macos-15) builds the dmg, checks its signature
+and drafts a GitHub release with `.github/release-notes.md` on top of the
+generated notes; it is published by hand. Models come from a separate release
+tagged `models-v1` holding `models.zip`, whose top-level folders are the
+packages (`cd models && zip -rX ../release/models.zip vit_t_lm`); a new package
+means a new tag and a changed `MODELS_TAG`. Models releases are made with
+`--latest=false`, since the README links to the latest release.
 
 ## Toolchain
 

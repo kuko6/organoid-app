@@ -1,7 +1,5 @@
 # Packaging for macOS arm64 (npm run pack: unpacked .app, npm run dist: .dmg).
-# Output goes to release/ (git-ignored). Unsigned for now: electron-builder
-# ad-hoc signs arm64 builds so they run; Developer ID signing and
-# notarization are a later step.
+# Output goes to release/ (git-ignored).
 appId: io.github.kuko6.outliner
 productName: Outliner
 directories:
@@ -15,20 +13,37 @@ files:
   - '!node_modules/onnxruntime-node/bin/napi-v6/linux/**'
   - '!node_modules/onnxruntime-node/bin/napi-v6/win32/**'
   - '!node_modules/onnxruntime-node/bin/napi-v6/darwin/x64/**'
+  # A second copy (44 MB) of libonnxruntime.1.dylib; the addon links the short name.
+  - '!node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.*.dylib'
 # A native addon can't be dlopen'ed from inside the asar.
 asarUnpack:
   - node_modules/onnxruntime-node/**
-# main.ts reads model packages from <Resources>/models when packaged.
 extraResources:
+  # main.ts reads model packages from <Resources>/models when packaged.
   - from: models
     to: models
     filter:
       - '**/*'
       - '!**/.DS_Store'
+  - from: LICENSE
+    to: licenses/LICENSE.txt
+  # What the app is made of, and its licences (the model's asks for attribution).
+  - from: THIRD_PARTY_NOTICES.md
+    to: licenses/THIRD_PARTY_NOTICES.md
+  # Written by the build (vite.config.ts, build.license).
+  - from: dist/licenses.md
+    to: licenses/renderer.md
+  - from: dist-electron/licenses.md
+    to: licenses/core.md
 mac:
   target:
     - dmg
   icon: resources/icon.icns
   category: public.app-category.productivity
-  identity: null
+  # Ad-hoc signed: no Apple Developer ID yet, so macOS asks people to allow the
+  # app once (Open Anyway). Not `null`: that leaves the bundle without a valid
+  # signature, and macOS calls a downloaded copy damaged, with no way to open it.
+  # Library validation, part of the hardened runtime, refuses ad-hoc signed
+  # frameworks, so it is off until there is a Developer ID.
+  identity: '-'
   hardenedRuntime: false

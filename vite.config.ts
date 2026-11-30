@@ -40,6 +40,8 @@ export default defineConfig({
   // The built page is loaded from a file (loadFile), so its assets must be
   // relative; the default '/assets/...' would point at the filesystem root.
   base: './',
+  // The licences of every bundled library, shipped with the app (electron-builder.yml).
+  build: { license: { fileName: 'licenses.md' } },
   plugins: [
     contentSecurityPolicy(),
     react(),
@@ -52,6 +54,7 @@ export default defineConfig({
         },
         vite: {
           build: {
+            license: { fileName: 'licenses.md' },
             rolldownOptions: {
               // Native addon (.node binary + dylib): loaded from node_modules
               // at runtime, never bundled. electron-builder.yml unpacks it

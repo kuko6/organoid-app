@@ -16,7 +16,7 @@ The full plan lives at
   `if-analysis` runs). Write the script, give the exact command in a `bash`
   block, and wait for the results.
 - Quick checks are fine: `npm run typecheck` and `npm test` (seconds).
-- Build for this Mac (macOS arm64) only. Distribution is the last milestone.
+- Build for this Mac (macOS arm64) only. See Packaging.
 
 ## Universal by design
 
@@ -90,7 +90,7 @@ src/renderer/      React UI (browser only, no Node); App.tsx and main.tsx at the
   theme/           tokens.css (generated from the design system) and its generator
 design/            the design system's repo copy (system/), mockup links, icon drafts
 resources/         the app icon: icon.svg, and icon.png / icon.icns made from it by scripts/makeIcon.sh
-scripts/           build-time scripts, run with node (syncTokens.ts) or sh (makeIcon.sh)
+scripts/           build-time scripts, run with node (syncTokens.ts, checkModels.ts) or sh (makeIcon.sh)
 ```
 
 The renderer never touches the filesystem; it asks the core by project and
@@ -482,24 +482,41 @@ npm run dist       # release/Outliner-<version>-arm64.dmg
 
 ### Packaging
 
-`electron-builder.yml` (macOS arm64, unsigned, output in `release/`). Vite
-inlines every library into the renderer and core bundles, so `onnxruntime-node`
-is the only runtime `dependency`; the rest are `devDependencies` (otherwise
+`electron-builder.yml` (macOS arm64, output in `release/`). Vite inlines every
+library into the renderer and core bundles, so `onnxruntime-node` is the only
+runtime `dependency`; the rest are `devDependencies` (otherwise
 electron-builder copies them into the asar for nothing). The native addon is
-`asarUnpack`ed and its linux/win32 binaries left out; `models/` ships as an
-extra resource (`<Resources>/models`, which `main.ts` passes as `--models-dir`).
-`scripts/checkModels.ts` stops a build when models are missing. The built page
-is loaded from a file, hence `base: './'` in `vite.config.ts`. To check a build
-without packaging: `npm run build && npx electron .`. Developer ID signing and
-notarization are not set up.
+`asarUnpack`ed, without its other platforms' binaries and its second copy of
+the macOS library; `models/` ships as an extra resource (`<Resources>/models`,
+which `main.ts` passes as `--models-dir`). `scripts/checkModels.ts` stops a
+build unless every model the built-in templates name is there and intact. The
+built page is loaded from a file, hence `base: './'` in `vite.config.ts`. To
+check a build without packaging: `npm run build && npx electron .`.
 
-Releases: pushing a `v*` tag runs `.github/workflows/release.yml` (macos-14),
-which builds the dmg and drafts a GitHub release; the tag must equal
-`package.json` `version`. Models come from a separate release tagged
-`models-v1` holding `models.zip` (made with `cd models && zip -r ../models.zip .`
-so each package is a top-level folder); a new package means a new tag and a
-changed `MODELS_TAG`. Do not make the repo or that release public before the
-model weights' licence is checked (vit_t_lm is micro-sam's finetuned model).
+- Signing is ad-hoc (`identity: '-'`); there is no Developer ID or
+  notarization, so people allow each version once (Open Anyway). Never
+  `identity: null`: the bundle then has no valid signature, and macOS calls a
+  downloaded copy damaged. Check with
+  `codesign --verify --deep --strict release/mac-arm64/Outliner.app`.
+- `electron-builder` is called with `--publish never`: on a tag in CI it would
+  otherwise try to publish by itself.
+- Licences: the app is MIT (`LICENSE`). `THIRD_PARTY_NOTICES.md` is kept by hand (the model, Electron, ONNX
+  Runtime), the bundled libraries' come from Vite (`build.license`); all ship
+  in `<Resources>/licenses`. `vit_t_lm` is CC BY 4.0 (its checkpoint has the
+  hash micro-sam pins for bioimage.io's `faithful-chicken` 1.1), so it must
+  stay credited there, in the README and in the About panel. A new model needs
+  its licence checked first.
+- The packaged app and `npm run dev` share one data folder, so don't run both
+  at once.
+
+Releases: set `version` in `package.json`, then push the tag `v<version>`.
+`.github/workflows/release.yml` (macos-15) builds the dmg, checks its signature
+and drafts a GitHub release with `.github/release-notes.md` on top of the
+generated notes; it is published by hand. Models come from a separate release
+tagged `models-v1` holding `models.zip`, whose top-level folders are the
+packages (`cd models && zip -rX ../release/models.zip vit_t_lm`); a new package
+means a new tag and a changed `MODELS_TAG`. Models releases are made with
+`--latest=false`, since the README links to the latest release.
 
 ## Toolchain
 

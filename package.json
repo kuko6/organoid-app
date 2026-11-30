@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Outline objects in multichannel microscopy images and measure them",
   "author": "Jakub Povinec",
+  "license": "MIT",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -13,8 +14,8 @@
     "test": "vitest run",
     "design:tokens": "node scripts/syncTokens.ts",
     "models:check": "node scripts/checkModels.ts",
-    "pack": "npm run models:check && npm run build && electron-builder --dir --arm64",
-    "dist": "npm run models:check && npm run build && electron-builder --mac dmg --arm64"
+    "pack": "npm run models:check && npm run build && electron-builder --dir --arm64 --publish never",
+    "dist": "npm run models:check && npm run build && electron-builder --mac dmg --arm64 --publish never"
   },
   "dependencies": {
     "onnxruntime-node": "1.30.0"

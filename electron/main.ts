@@ -260,6 +260,10 @@ app.on('will-quit', (event) => {
  * every Mac app has it. The page opens its Settings dialog when told.
  */
 function setApplicationMenu() {
+  // The model's licence (CC BY 4.0) asks for credit; the rest is in THIRD_PARTY_NOTICES.md.
+  app.setAboutPanelOptions({
+    credits: 'Auto-outline uses the vit_t_lm model from micro-sam by Anwai Archit and Constantin Pape (CC BY 4.0).',
+  })
   const openSettings = () => window?.webContents.send('open-settings')
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([

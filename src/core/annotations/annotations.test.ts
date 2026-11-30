@@ -173,6 +173,13 @@ describe('GeoJSON', () => {
     expect(read.prompts).toEqual({ points: [{ x: 5.12, y: 5, positive: true }], box: [0, 0, 10, 10] })
   })
 
+  it('keeps the mark on an outline Outline all images was unsure of, and only that one', () => {
+    const unsure = { ...object(1), source: 'auto' as const, doubtful: true as const }
+    const file = toFeatureCollection('A1ROI1', [unsure, object(2)])
+    expect(file.features.map((feature) => feature.properties.doubtful)).toEqual([true, undefined])
+    expect(fromFeatureCollection(JSON.parse(JSON.stringify(file)), 'Object')).toEqual([unsure, object(2)])
+  })
+
   it('reads plain polygon features from other tools, dropping holes', () => {
     const foreign = {
       type: 'FeatureCollection',
@@ -265,8 +272,20 @@ describe('annotation files', () => {
     expect(await readdir(path.join(projectDir, 'annotations'))).toEqual(['A1ROI1.geojson'])
 
     await writeFile(path.join(projectDir, 'annotations', 'B1ROI1.geojson'), 'not json')
-    expect(await files.counts(['A1ROI1', 'B1ROI1', 'C1ROI1'], 'Organoid')).toEqual({ A1ROI1: 2 })
+    expect(await files.tally(['A1ROI1', 'B1ROI1', 'C1ROI1'], 'Organoid')).toEqual({ counts: { A1ROI1: 2 }, doubtful: [] })
     await expect(files.read('B1ROI1', 'Organoid')).rejects.toThrow(/B1ROI1.geojson can't be read/)
+  })
+
+  it('names the images with an outline to check, in the order asked', async () => {
+    const files = new AnnotationFiles(projectDir)
+    const unsure = { ...object(1), source: 'auto' as const, doubtful: true as const }
+    await files.write('A1ROI1', [object(1)])
+    await files.write('B1ROI1', [unsure, object(2)])
+    await files.write('C1ROI1', [unsure])
+    expect(await files.tally(['C1ROI1', 'A1ROI1', 'B1ROI1'], 'Organoid')).toEqual({
+      counts: { A1ROI1: 1, B1ROI1: 2, C1ROI1: 1 },
+      doubtful: ['C1ROI1', 'B1ROI1'],
+    })
   })
 
   it('stores what if-analysis reads: a FeatureCollection of closed polygons', async () => {

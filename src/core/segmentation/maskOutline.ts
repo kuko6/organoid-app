@@ -1,5 +1,5 @@
 import { clipOutline } from '../annotations/clip'
-import { offsetToArea, polygonArea, simplifyOutline } from '../annotations/geometry'
+import { offsetToArea, pointInPolygon, polygonArea, simplifyOutline } from '../annotations/geometry'
 import { rasterise } from '../annotations/raster'
 import type { Point } from '../annotations/types'
 
@@ -18,11 +18,15 @@ const OUTLINE_MAX_VERTICES = 160
 /** The traced level: halfway between outside (0) and inside (1). */
 const LEVEL = 0.5
 /**
- * A smoothed outline must keep at least this share of the piece's pixels;
- * otherwise the piece is narrower than the smoothing and keeps its exact
- * outline instead of fading away.
+ * A smoothed outline must enclose the piece's pixel count to within this
+ * share once its area is corrected. Smoothing that costs more (a small object
+ * shrinking, a part pinched off, a piece narrower than the blur) is tried
+ * again weaker, so a strong setting never changes what the object is.
  */
-const MIN_SMOOTHED_SHARE = 0.5
+const SMOOTHED_AREA_TOLERANCE = 0.02
+/** Each further try smooths this much less; below `MIN_SMOOTHING` the exact outline is used. */
+const WEAKER_SMOOTHING = 0.7
+const MIN_SMOOTHING = 0.5
 /** The area correction only makes up for sub-pixel losses (px). */
 const MAX_AREA_OFFSET = 1
 
@@ -58,19 +62,44 @@ export function maskToOutline(
   if (!piece) return null
   fillHoles(piece)
   const pixels = piece.data.reduce((sum, value) => sum + value, 0)
-  const smoothed = radius > 0 ? largestRing(traceIsolines({ ...piece, data: gaussianBlur(piece, options.smoothing) })) : null
-  const outer =
-    smoothed && polygonArea(smoothed) >= MIN_SMOOTHED_SHARE * pixels
-      ? smoothed
-      : largestRing(traceIsolines({ ...piece, data: Float32Array.from(piece.data) }))
-  const simplified = outer && simplifyOutline(outer, { tolerance: OUTLINE_TOLERANCE, maxVertices: OUTLINE_MAX_VERTICES })
-  if (!simplified) return null
   // Simplifying cuts chords inside curves, smoothing rounds corners off, and
   // even the exact trace cuts pixel corners: together 1-2% of a small
   // object. Measurements rasterise the outline, so it gets the mask's area
   // back, without leaving the image (the mask covers the whole image).
-  const grown = offsetToArea(simplified, pixels, MAX_AREA_OFFSET, mask)
-  return avoid.length > 0 ? clipOutline(grown, avoid) : grown
+  const finish = (ring: Point[] | null): Point[] | null => {
+    const simplified = ring && simplifyOutline(ring, { tolerance: OUTLINE_TOLERANCE, maxVertices: OUTLINE_MAX_VERTICES })
+    return simplified && offsetToArea(simplified, pixels, MAX_AREA_OFFSET, mask)
+  }
+  const outline =
+    smoothedOutline(piece, pixels, options.smoothing, finish) ??
+    finish(largestRing(traceIsolines({ ...piece, data: Float32Array.from(piece.data) })))
+  if (!outline) return null
+  return avoid.length > 0 ? clipOutline(outline, avoid) : outline
+}
+
+/**
+ * The piece's outline smoothed by `sigma`, or by less where that much would
+ * change its area (see `SMOOTHED_AREA_TOLERANCE`); null when no smoothing
+ * keeps it, or none was asked for.
+ *
+ * A blur moves a curved edge inwards by about sigma² / 2r, which the area
+ * correction undoes up to `MAX_AREA_OFFSET`. So a small object starts at the
+ * sigma a disc of its area can take: its outline is smoothed less, not drawn
+ * smaller.
+ */
+function smoothedOutline(
+  piece: Crop,
+  pixels: number,
+  sigma: number,
+  finish: (ring: Point[] | null) => Point[] | null,
+): Point[] | null {
+  if (!(sigma > 0)) return null
+  const radius = Math.sqrt(pixels / Math.PI)
+  for (let s = Math.min(sigma, Math.sqrt(2 * MAX_AREA_OFFSET * radius)); s >= MIN_SMOOTHING; s *= WEAKER_SMOOTHING) {
+    const outline = finish(clickedRing(traceIsolines({ ...piece, data: gaussianBlur(piece, s) }), piece.seed))
+    if (outline && Math.abs(polygonArea(outline) - pixels) <= SMOOTHED_AREA_TOLERANCE * pixels) return outline
+  }
+  return null
 }
 
 /** A copy of the mask without the taken pixels. */
@@ -80,7 +109,6 @@ function withoutTaken(mask: BinaryMask, taken: Uint8Array): BinaryMask {
   return { ...mask, data }
 }
 
-/** Blurring can pinch a thin bridge into two loops: keep the largest. */
 function largestRing(rings: Point[][]): Point[] | null {
   return rings.reduce<Point[] | null>(
     (best, ring) => (best === null || polygonArea(ring) > polygonArea(best) ? ring : best),
@@ -89,10 +117,21 @@ function largestRing(rings: Point[][]): Point[] | null {
 }
 
 /**
- * A crop around one piece with an empty border `margin` pixels wide; crop
- * pixel (0, 0) is image pixel (x0, y0).
+ * Blurring can pinch a thin bridge into two loops. The one to keep is the
+ * loop around the click that chose the piece, not simply the largest, which
+ * would leave the click outside its own outline. Null when the blur erased
+ * what was under the click; without a click, the largest loop.
  */
-type Crop = BinaryMask & { x0: number; y0: number }
+function clickedRing(rings: Point[][], seed: Point | null): Point[] | null {
+  return largestRing(seed ? rings.filter((ring) => pointInPolygon(seed, ring)) : rings)
+}
+
+/**
+ * A crop around one piece with an empty border `margin` pixels wide; crop
+ * pixel (0, 0) is image pixel (x0, y0). `seed` is the seed that chose the
+ * piece, null for the largest piece.
+ */
+type Crop = BinaryMask & { x0: number; y0: number; seed: Point | null }
 
 /** The 4-connected piece under a seed, or the largest piece, cropped to its bounds plus `margin`. */
 export function selectComponent(mask: BinaryMask, seeds: readonly Point[], margin = 1): Crop | null {
@@ -133,11 +172,13 @@ export function selectComponent(mask: BinaryMask, seeds: readonly Point[], margi
   }
 
   let chosen: { label: number; minX: number; minY: number; maxX: number; maxY: number } | null = null
+  let seed: Point | null = null
   for (const [x, y] of seeds) {
     const px = Math.floor(x)
     const py = Math.floor(y)
     if (px < 0 || py < 0 || px >= width || py >= height || !data[py * width + px]) continue
     chosen = { label: 1, ...fill(py * width + px, 1) }
+    seed = [x, y]
     break
   }
   if (!chosen) {
@@ -164,7 +205,7 @@ export function selectComponent(mask: BinaryMask, seeds: readonly Point[], margi
       if (labels[y * width + x] === chosen.label) crop[(y - y0) * cropWidth + (x - x0)] = 1
     }
   }
-  return { data: crop, width: cropWidth, height: cropHeight, x0, y0 }
+  return { data: crop, width: cropWidth, height: cropHeight, x0, y0, seed }
 }
 
 /** Fills every background region not 4-connected to the crop's border. */
@@ -205,6 +246,10 @@ function kernelRadius(sigma: number): number {
  * Separable Gaussian blur of a 0/1 crop. Its 0.5 level runs where the edge
  * was on straight stretches, cuts across small bumps and fills small notches.
  * The crop's margin is at least the kernel radius, so nothing leaks off it.
+ *
+ * Only pixels within the kernel's reach of an edge differ from the mask, so
+ * the others are copied instead of summed (a summed-area table tells them
+ * apart): the cost follows the object's perimeter, not its area.
  */
 export function gaussianBlur(crop: BinaryMask, sigma: number): Float32Array {
   const { data, width, height } = crop
@@ -216,9 +261,33 @@ export function gaussianBlur(crop: BinaryMask, sigma: number): Float32Array {
   }
   for (let index = 0; index < kernel.length; index++) kernel[index] /= total
 
+  // table[(y, x)] = mask pixels above and to the left of (x, y).
+  const stride = width + 1
+  const table = new Int32Array(stride * (height + 1))
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      table[(y + 1) * stride + x + 1] = data[y * width + x] + table[y * stride + x + 1] + table[(y + 1) * stride + x] - table[y * stride + x]
+    }
+  }
+  /** Mask pixels in the window reaching `radius` (and `reachY` rows) around (x, y), cut off at the crop. */
+  const inside = (x: number, y: number, reachY: number) => {
+    const x0 = Math.max(0, x - radius)
+    const x1 = Math.min(width, x + radius + 1)
+    const y0 = Math.max(0, y - reachY)
+    const y1 = Math.min(height, y + reachY + 1)
+    return table[y1 * stride + x1] - table[y0 * stride + x1] - table[y1 * stride + x0] + table[y0 * stride + x0]
+  }
+  const span = 2 * radius + 1
+
   const rows = new Float32Array(width * height)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
+      const count = inside(x, y, 0)
+      if (count === 0) continue
+      if (count === span) {
+        rows[y * width + x] = 1
+        continue
+      }
       let sum = 0
       for (let offset = -radius; offset <= radius; offset++) {
         const sx = x + offset
@@ -230,6 +299,12 @@ export function gaussianBlur(crop: BinaryMask, sigma: number): Float32Array {
   const out = new Float32Array(width * height)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
+      const count = inside(x, y, radius)
+      if (count === 0) continue
+      if (count === span * span) {
+        out[y * width + x] = 1
+        continue
+      }
       let sum = 0
       for (let offset = -radius; offset <= radius; offset++) {
         const sy = y + offset

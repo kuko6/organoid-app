@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { imageFileStem } from '../annotations/fileNames'
 import type { AnnotationObject } from '../annotations/types'
 import { writeFileAtomic } from '../io/writeFileAtomic'
+import { SerialTasks } from '../util/serialTasks'
 import type { Conversion } from './conversion'
 import type { ImageMeasurement } from './measure'
 
@@ -50,7 +51,7 @@ export function measurementStamp(
 
 export class MeasurementFiles {
   private readonly folder: string
-  private readonly writes = new Map<string, Promise<void>>()
+  private readonly writes = new SerialTasks()
 
   constructor(projectDir: string) {
     this.folder = path.join(projectDir, MEASUREMENTS_FOLDER)
@@ -59,7 +60,7 @@ export class MeasurementFiles {
   /** The stored measurement if it was made with `stamp`, else null. */
   async read(imageName: string, stamp: string): Promise<ImageMeasurement | null> {
     const file = this.path(imageName)
-    await this.writes.get(file)?.catch(() => {})
+    await this.writes.settled(file)
     try {
       const stored = StoredSchema.parse(JSON.parse(await readFile(file, 'utf8')))
       return stored.stamp === stamp ? stored.measurement : null
@@ -72,9 +73,7 @@ export class MeasurementFiles {
   async write(imageName: string, stamp: string, measurement: ImageMeasurement): Promise<void> {
     const file = this.path(imageName)
     const text = `${JSON.stringify({ version: FILE_VERSION, image: imageName, stamp, measurement })}\n`
-    const write = (this.writes.get(file) ?? Promise.resolve()).catch(() => {}).then(() => writeFileAtomic(file, text))
-    this.writes.set(file, write)
-    await write
+    await this.writes.run(file, () => writeFileAtomic(file, text))
   }
 
   private path(imageName: string): string {

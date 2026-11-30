@@ -2,12 +2,14 @@ import { COORDINATE_SYSTEM, type Layer } from '@deck.gl/core'
 import { PathStyleExtension, type PathStyleExtensionProps } from '@deck.gl/extensions'
 import { IconLayer, PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers'
 import { useMemo } from 'react'
+import { sweptDisc } from '../../core/annotations/brush'
 import type { AnnotationObject, Point } from '../../core/annotations/types'
 import type { PromptPoint } from '../../core/segmentation/prompts'
-import { stageOutline } from '../preferences/accentColours'
 import { usePreferences } from '../preferences/usePreferences'
 import { overlayLayerId, type InteractionEvent, type PointerInfo } from '../viewer/overlay'
 import type { Draft } from './annotationDocument'
+import type { BrushCursor } from './useBrushEditing'
+import type { OutlineLook } from './useOutlineLook'
 import type { InsertionHandle, VertexHandle } from './useShapeEditing'
 
 // Annotation overlays. Images hold a handful of objects, so every outline is
@@ -17,13 +19,20 @@ import type { InsertionHandle, VertexHandle } from './useShapeEditing'
 
 type Rgba = [number, number, number, number]
 
-// Kept outlines and the click tool's box are in the outline colour (stageOutline):
-// 90% opaque, 100% when selected.
+// Kept outlines and the click tool's box are in the outline colour (OutlineLook):
+// 90% opaque, 100% when selected. Filled outlines also tint their inside,
+// lightly enough for the image to show through.
 const OUTLINE_ALPHA = 230
+const FILL_ALPHA = 46
+const FILL_ALPHA_SELECTED = 77
 const DRAFT: Rgba = [255, 214, 10, 255]
 const HANDLE_FILL: Rgba = [250, 250, 250, 250]
 const HANDLE_OUTLINE: Rgba = [20, 158, 255, 255]
 const TRANSPARENT: Rgba = [0, 0, 0, 0]
+// The brush's ring: light on a dark casing, so it shows on any image. It is
+// dashed while the brush takes away, so the two don't differ by colour alone.
+const BRUSH_RING: Rgba = [250, 250, 250, 255]
+const BRUSH_CASING: Rgba = [10, 10, 12, 200]
 const PROMPT_POSITIVE: Rgba = [61, 220, 132, 255]
 const PROMPT_NEGATIVE: Rgba = [255, 90, 90, 255]
 // Colour-blind mode (the tokens' Colour-blind safe prompt colours): white and
@@ -95,9 +104,12 @@ export function useAnnotationLayers(args: {
   objects: readonly AnnotationObject[]
   draft: Draft | null
   selectedId: string | null
+  /** Colour and style of the kept outlines. Hidden ones leave only the selected object, so it can still be found and edited. */
+  look: OutlineLook
   /** The outline being drawn, and the polygon's next-edge preview point. */
   live: { tool: 'freehand' | 'polygon' | null; points: Point[]; hover: Point | null }
-  onPolygonVertexClick: (info: PointerInfo<{ index: number }>, event: InteractionEvent) => boolean
+  /** A click on the drawing's first point (true when it closed the outline). */
+  onStartPointClick: (info: PointerInfo<{ index: number }>, event: InteractionEvent) => boolean
   /**
    * Click-tool prompts, the box being dragged, and (while the tool is
    * active) the hovered point and handlers that make points editable.
@@ -109,6 +121,8 @@ export function useAnnotationLayers(args: {
     hovered: number | null
     handlers: PromptPointHandlers | null
   }
+  /** Where the Brush tool would reshape an outline, else null. */
+  brush: BrushCursor | null
   /** Present while the selected outline is editable (Edit tool). */
   editing: {
     shape: { id: string; points: Point[] }
@@ -117,17 +131,33 @@ export function useAnnotationLayers(args: {
     handlers: EditLayerHandlers
   } | null
 }): Layer[] {
-  const { objects, draft, selectedId, live, editing, onPolygonVertexClick, prompts } = args
-  const { colourBlind, accent, outline: outlineChoice } = usePreferences()
-  const outline = useMemo(() => stageOutline({ accent, outline: outlineChoice }).outline, [accent, outlineChoice])
+  const { objects, draft, selectedId, live, editing, onStartPointClick, prompts, look, brush } = args
+  const { colourBlind } = usePreferences()
+  const { colour: outline, filled, hidden } = look
 
   const outlines = useMemo(() => {
-    const paths: (Path & { selected: boolean })[] = objects.map((object) => {
-      const selected = object.id === selectedId
-      return { path: closed(object.points), color: [...outline, selected ? 255 : OUTLINE_ALPHA], selected }
-    })
-    const layers: Layer[] = [
-      new PathLayer<Path & { selected: boolean }>({
+    type Outline = Path & { selected: boolean }
+    const paths: Outline[] = objects
+      .filter((object) => !hidden || object.id === selectedId)
+      .map((object) => {
+        const selected = object.id === selectedId
+        return { path: closed(object.points), color: [...outline, selected ? 255 : OUTLINE_ALPHA], selected }
+      })
+    const layers: Layer[] = []
+    if (filled) {
+      layers.push(
+        new PolygonLayer<Outline>({
+          ...OVERLAY_LAYER_PROPS,
+          id: overlayLayerId('annotation-fills'),
+          data: paths,
+          stroked: false,
+          getPolygon: (datum) => datum.path,
+          getFillColor: (datum) => [...outline, datum.selected ? FILL_ALPHA_SELECTED : FILL_ALPHA],
+        }),
+      )
+    }
+    layers.push(
+      new PathLayer<Outline>({
         ...OVERLAY_LAYER_PROPS,
         id: overlayLayerId('annotation-outlines'),
         data: paths,
@@ -136,7 +166,7 @@ export function useAnnotationLayers(args: {
         getWidth: (datum) => (datum.selected ? 2.5 : 1.5),
         widthUnits: 'pixels',
       }),
-    ]
+    )
     if (draft) {
       layers.push(
         new PathLayer<Path, PathStyleExtensionProps<Path>>({
@@ -154,7 +184,7 @@ export function useAnnotationLayers(args: {
       )
     }
     return layers
-  }, [objects, draft, selectedId, outline])
+  }, [objects, draft, selectedId, outline, filled, hidden])
 
   const drawing = useMemo(() => {
     const { tool, points, hover } = live
@@ -171,15 +201,35 @@ export function useAnnotationLayers(args: {
         widthUnits: 'pixels',
       }),
     ]
-    if (tool === 'polygon') {
+    // A freehand outline closes with a straight line back to its start:
+    // dashed, it shows where Enter would close it.
+    if (tool === 'freehand' && points.length >= 2) {
+      layers.push(
+        new PathLayer<{ path: Point[] }, PathStyleExtensionProps<{ path: Point[] }>>({
+          ...OVERLAY_LAYER_PROPS,
+          id: overlayLayerId('annotation-drawing-closing'),
+          data: [{ path: [points[points.length - 1], points[0]] }],
+          getPath: (datum) => datum.path,
+          getColor: DRAFT,
+          getWidth: 1.5,
+          widthUnits: 'pixels',
+          getDashArray: [5, 3],
+          extensions: dashed,
+        }),
+      )
+    }
+    if (tool !== null) {
+      // Every polygon point; of a freehand outline only its start, which
+      // closes it when clicked.
+      const handles = (tool === 'polygon' ? points : points.slice(0, 1)).map((position, index) => ({ index, position }))
       layers.push(
         new ScatterplotLayer<{ index: number; position: Point }>({
           ...OVERLAY_LAYER_PROPS,
-          id: overlayLayerId('annotation-polygon-points'),
-          data: points.map((position, index) => ({ index, position })),
+          id: overlayLayerId('annotation-drawing-points'),
+          data: handles,
           pickable: true,
           getPosition: (datum) => datum.position,
-          // The first point grows once clicking it would close the polygon.
+          // The first point grows once clicking it would close the outline.
           getRadius: (datum) => (datum.index === 0 && points.length >= 3 ? 5 : 3),
           radiusUnits: 'pixels',
           stroked: true,
@@ -187,13 +237,13 @@ export function useAnnotationLayers(args: {
           getLineColor: DRAFT,
           lineWidthUnits: 'pixels',
           getLineWidth: 1.5,
-          onClick: onPolygonVertexClick,
+          onClick: onStartPointClick,
           updateTriggers: { getRadius: points.length },
         }),
       )
     }
     return layers
-  }, [live, onPolygonVertexClick])
+  }, [live, onStartPointClick])
 
   const edit = useMemo(() => {
     if (!editing) return []
@@ -339,8 +389,31 @@ export function useAnnotationLayers(args: {
     return layers
   }, [promptPoints, promptBox, liveBox, hoveredPrompt, promptHandlers, colourBlind, outline])
 
+  const brushRing = useMemo(() => {
+    if (!brush) return []
+    const ring = closed(sweptDisc(brush.position, brush.position, brush.radius))
+    type Ring = Path & { width: number }
+    return [
+      new PathLayer<Ring, PathStyleExtensionProps<Ring>>({
+        ...OVERLAY_LAYER_PROPS,
+        id: overlayLayerId('annotation-brush'),
+        data: [
+          { path: ring, color: BRUSH_CASING, width: 3.5 },
+          { path: ring, color: BRUSH_RING, width: 1.5 },
+        ],
+        getPath: (datum) => datum.path,
+        getColor: (datum) => datum.color,
+        getWidth: (datum) => datum.width,
+        widthUnits: 'pixels',
+        // [0, 0] draws a solid line.
+        getDashArray: brush.mode === 'remove' ? [3, 2] : [0, 0],
+        extensions: dashed,
+      }),
+    ]
+  }, [brush])
+
   return useMemo(
-    () => [...outlines, ...edit, ...drawing, ...promptLayers],
-    [outlines, edit, drawing, promptLayers],
+    () => [...outlines, ...edit, ...drawing, ...promptLayers, ...brushRing],
+    [outlines, edit, drawing, promptLayers, brushRing],
   )
 }

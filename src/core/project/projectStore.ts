@@ -5,7 +5,9 @@ import { fileNameClashes, groupFiles, type GroupedImage, type GroupingResult } f
 import { scanFolder } from '../grouping/scanFolder'
 import { changesGrouping } from '../settings/edit'
 import type { Settings } from '../settings/schema'
+import { SerialTasks } from '../util/serialTasks'
 import { ProjectFileSchema, readProject, saveProject, type ProjectFile } from './projectFile'
+import type { ProjectPatch, ReconfigurePatch } from './projectParts'
 
 export type OpenedProject = {
   projectDir: string
@@ -15,22 +17,14 @@ export type OpenedProject = {
   grouping: GroupingResult | null
   /** Committed object count per image name, for images that have an annotation file. */
   annotationCounts: Record<string, number>
+  /** Names of the images with an outline Outline all images wasn't sure of. */
+  doubtfulImages: string[]
 }
-
-/**
- * The parts of project.json the workspace changes while working. Each key
- * present replaces that whole value (e.g. the full `display` record).
- * `settings` may not change file grouping or channels (see update());
- * reconfigure() does, and the project is opened again.
- */
-export type ProjectPatch = Partial<Pick<ProjectFile, 'display' | 'statuses' | 'lastImage' | 'thresholds' | 'settings'>>
 
 type OpenProject = OpenedProject & {
   images: Map<string, GroupedImage>
   /** Images whose names give one file name, by id: the other images' names. */
   clashes: Map<string, string[]>
-  /** Saves run one after another so an older state never lands last. */
-  saving: Promise<void>
 }
 
 /** Projects opened in this core process, keyed by their resolved folder. */
@@ -39,12 +33,14 @@ export class ProjectStore {
   // Kept across reopening a project, so a pending annotation write is still
   // awaited by the next read.
   private readonly annotationFiles = new Map<string, AnnotationFiles>()
+  /** Saves of each project.json, by project folder; kept across reopening like the annotation files. */
+  private readonly saves = new SerialTasks()
 
   /** Reads project.json and groups the data folder's files with its settings. */
   async open(projectDir: string): Promise<OpenedProject> {
     const dir = path.resolve(projectDir)
     // Reopening right after closing must see the workspace's last save.
-    await this.projects.get(dir)?.saving.catch(() => {})
+    await this.saves.settled(dir)
     const { file, dataRoot } = await readProject(dir)
     const grouping = dataRoot
       ? groupFiles(await scanFolder(dataRoot, { skip: [dir] }), file.settings)
@@ -56,7 +52,7 @@ export class ProjectStore {
       }
     }
     // A shared file's count would show on every image that shares it.
-    const annotationCounts = await this.files(dir).counts(
+    const { counts: annotationCounts, doubtful: doubtfulImages } = await this.files(dir).tally(
       (grouping?.images ?? []).filter((image) => !clashes.has(image.id)).map((image) => image.name),
       defaultClass(file.settings),
     )
@@ -66,11 +62,11 @@ export class ProjectStore {
       file,
       grouping,
       annotationCounts,
+      doubtfulImages,
       images: new Map((grouping?.images ?? []).map((image) => [image.id, image])),
       clashes,
-      saving: Promise.resolve(),
     })
-    return { projectDir: dir, dataRoot, file, grouping, annotationCounts }
+    return { projectDir: dir, dataRoot, file, grouping, annotationCounts, doubtfulImages }
   }
 
   /** The files and settings needed to decode one image of an open project. */
@@ -117,20 +113,14 @@ export class ProjectStore {
     return { projectDir: project.projectDir, file: project.file, images: [...project.images.values()] }
   }
 
-  /** Applies a patch, validates the result and saves it atomically. */
+  /** Saves the workspace's changes to project.json; returns the saved file. */
   async update(projectDir: string, patch: ProjectPatch): Promise<ProjectFile> {
     const project = this.get(projectDir)
     if (patch.settings && changesGrouping(project.file.settings, patch.settings)) {
       // The open project's image list was grouped with the old settings.
       throw new Error('Changing file grouping or channels needs the project settings, not the workspace.')
     }
-    const next = ProjectFileSchema.parse({ ...project.file, ...patch })
-    project.file = next
-    project.saving = project.saving
-      .catch(() => {}) // A failed save is reported to its caller; later saves still run.
-      .then(() => saveProject(project.projectDir, next))
-    await project.saving
-    return next
+    return this.save(project, patch)
   }
 
   /**
@@ -139,12 +129,16 @@ export class ProjectStore {
    * renamed channels. Open the project again afterwards: its image list is
    * the old grouping's.
    */
-  async reconfigure(projectDir: string, patch: Pick<ProjectFile, 'settings' | 'thresholds' | 'display'>): Promise<void> {
-    const project = this.get(projectDir)
+  async reconfigure(projectDir: string, patch: ReconfigurePatch): Promise<void> {
+    await this.save(this.get(projectDir), patch)
+  }
+
+  /** Applies a patch, validates the result and saves it atomically, after the saves before it. */
+  private async save(project: OpenProject, patch: ProjectPatch | ReconfigurePatch): Promise<ProjectFile> {
     const next = ProjectFileSchema.parse({ ...project.file, ...patch })
     project.file = next
-    project.saving = project.saving.catch(() => {}).then(() => saveProject(project.projectDir, next))
-    await project.saving
+    await this.saves.run(project.projectDir, () => saveProject(project.projectDir, next))
+    return next
   }
 
   private groupedImage(project: OpenProject, imageId: string): GroupedImage {

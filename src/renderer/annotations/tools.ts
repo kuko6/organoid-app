@@ -28,12 +28,18 @@ export const TOOLS: ToolDefinition[] = [
     id: 'freehand',
     label: 'Freehand',
     key: { code: 'KeyF' },
-    hint: 'Draw around the object; hold Space to pan',
+    hint: 'Draw around the object and let go where you started. Let go anywhere else to pause: hold Space to pan, then draw on. Enter or a double-click closes the outline, C closes and keeps it, Backspace takes back the last stroke',
   },
   {
     id: 'polygon',
     label: 'Polygon',
     key: { code: 'KeyP' },
     hint: 'Click to place points; double-click, Enter or the first point finishes',
+  },
+  {
+    id: 'brush',
+    label: 'Brush',
+    key: { code: 'KeyB' },
+    hint: 'Reshape an outline: drag from inside it to push its edge out, from outside to push it in. Its size is beside the button (⇧[ and ⇧]); hold Space to pan',
   },
 ]

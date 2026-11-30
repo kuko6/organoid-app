@@ -58,14 +58,14 @@ The artifact is where design happens; `design/system/` is a snapshot of it. Neve
 
 | Design system | App today |
 |---|---|
-| Topbar | `workspace/Topbar.tsx` |
-| ImageRail | `workspace/ImageRail.tsx` |
-| Dock | `workspace/Dock.tsx` (`dockState.ts`), `workspace/ModelInputPicker.tsx`; its menus are `lib/Menu.tsx` |
+| Topbar | `workspace/Topbar.tsx` (`exportSummary.ts`, `saveProblem.ts`) |
+| ImageRail | `workspace/ImageRail.tsx` (`railView.ts`), `workspace/OutlineAllControl.tsx` (`outlineAllSummary.ts`) |
+| Dock | `workspace/Dock.tsx` (`dockState.ts`), `workspace/ModelInputPicker.tsx`, `workspace/BrushSizePicker.tsx`; its menus are `lib/Menu.tsx` |
 | StageHint | `workspace/StageHint.tsx` (texts in `dockState.ts`) |
 | ChannelList | `workspace/ChannelList.tsx`, `lib/ColourField.tsx`, `workspace/ContrastPlot.tsx` (`contrastWindow.ts`) |
 | ThresholdPanel | `measurement/ThresholdPanel.tsx`, `measurement/ThresholdHistogram.tsx` |
 | MeasurementsPanel | `measurement/MeasurementsPanel.tsx` (`objectScores.ts`) |
-| AnnotationStyles | `annotations/useAnnotationLayers.ts`, `annotations/useObjectLabelLayer.ts` (object numbers) |
+| AnnotationStyles | `annotations/useAnnotationLayers.ts`, `annotations/useObjectLabelLayer.ts` (object numbers), `annotations/useOutlineLook.ts` (outline colour and style) |
 | ProjectList | `start/StartScreen.tsx` (`recentProjects.ts`) |
 | Steps | `settings/Steps.tsx` (wizard and Project settings dialog) |
 | Choice | `wizard/StartingPoint.tsx` (starting-point cards) |

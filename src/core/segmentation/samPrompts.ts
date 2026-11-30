@@ -1,3 +1,6 @@
+import { distance, nearestEdge, pointInPolygon } from '../annotations/geometry'
+import type { Point } from '../annotations/types'
+import type { CoarseMask } from './objectCandidates'
 import type { PromptPoint, Prompts } from './prompts'
 
 // SAM's prompt handling, as SamPredictor and if-analysis' sam_prompt_worker
@@ -7,6 +10,19 @@ import type { PromptPoint, Prompts } from './prompts'
 type Size = { width: number; height: number }
 
 const PIXEL_CENTRE = 0.5
+/** Side of the decoder's low-resolution masks, which it also takes back as `mask_input`. */
+export const LOW_RES_SIDE = 256
+
+/**
+ * How many image px one pixel of the model's mask covers. The decoder draws
+ * every mask on a `LOW_RES_SIDE` grid over the image's longest side and only
+ * interpolates it up to the image, so an outline's detail below this size is
+ * the grid's, not the object's: on a 1960 px image, 7.7 px. Never under one
+ * image pixel, which is the grid the mask is finally cut on.
+ */
+export function maskCell(original: Size): number {
+  return Math.max(1, Math.max(original.width, original.height) / LOW_RES_SIDE)
+}
 /** SAM's point labels. */
 const LABEL = { negative: 0, positive: 1, boxTopLeft: 2, boxBottomRight: 3, padding: -1 } as const
 
@@ -63,6 +79,43 @@ export function candidateOrder(
 }
 
 /**
+ * Every token, the mask agreeing best with `references` first (their mean
+ * IoU; ties keep the given order). For prompts made without clicks (Outline
+ * all images) the located shapes say which of SAM's readings is meant: the
+ * dark core, the whole spheroid or more. IoU on each reference's grid, each
+ * cell judged by the mask at its centre pixel.
+ */
+export function overlapOrder(
+  masks: Float32Array,
+  tokens: readonly number[],
+  options: { threshold: number; width: number; height: number; references: readonly CoarseMask[] },
+): number[] {
+  const { threshold, width, height, references } = options
+  const plane = width * height
+  const overlap = (token: number, reference: CoarseMask) => {
+    let both = 0
+    let either = 0
+    for (let gy = 0; gy < reference.height; gy++) {
+      const y = Math.min(height - 1, Math.floor((gy + 0.5) * reference.scale))
+      for (let gx = 0; gx < reference.width; gx++) {
+        const x = Math.min(width - 1, Math.floor((gx + 0.5) * reference.scale))
+        const inside = masks[token * plane + y * width + x] > threshold
+        const expected = reference.data[gy * reference.width + gx] === 1
+        if (inside && expected) both += 1
+        if (inside || expected) either += 1
+      }
+    }
+    return either === 0 ? 0 : both / either
+  }
+  const agreement = (token: number) =>
+    references.reduce((sum, reference) => sum + overlap(token, reference), 0) / Math.max(1, references.length)
+  return tokens
+    .map((token) => ({ token, agreement: agreement(token) }))
+    .sort((a, b) => b.agreement - a.agreement)
+    .map(({ token }) => token)
+}
+
+/**
  * The first candidate that agrees with every point (positives inside,
  * negatives outside); failing that, the one that disagrees with the fewest,
  * so a click the model can't honour yields the closest outline instead of
@@ -86,6 +139,34 @@ export function chooseMask(
     if (disagreements === 0) break
   }
   return best
+}
+
+/**
+ * A click this close to the outline (px) counts as honoured either way: the
+ * outline is the mask's edge simplified (1 px) and moved to its area (≤1 px),
+ * and masks often end right at a − click.
+ */
+const CLICK_TOLERANCE = 2
+
+/** Clicks an outline doesn't honour: + points left outside it, − points inside it. */
+export type UnmetPoints = { positive: number; negative: number }
+
+/**
+ * Counted on the finished outline, not the model's mask, so it says what the
+ * person sees: the outline keeps one piece of the mask, has no holes and
+ * stays out of other objects, each of which can drop or swallow a click the
+ * mask itself agreed with.
+ */
+export function unmetPoints(points: readonly PromptPoint[], outline: readonly Point[]): UnmetPoints {
+  const unmet: UnmetPoints = { positive: 0, negative: 0 }
+  for (const { x, y, positive } of points) {
+    const point: Point = [x, y]
+    if (pointInPolygon(point, outline) === positive) continue
+    const edge = nearestEdge(point, outline)
+    if (edge && distance(point, edge.projected) <= CLICK_TOLERANCE) continue
+    unmet[positive ? 'positive' : 'negative'] += 1
+  }
+  return unmet
 }
 
 /** The chosen token's plane as a binary mask. */

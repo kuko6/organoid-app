@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { AUTO_CONTRAST_PERCENTILES } from '../../core/images/pixels'
 import type { ImageChannel } from '../../core/images/types'
 import { DIGIT_CODES, keyLabel } from '../lib/commands'
+import { KEYS } from './workspaceCommands'
 import { Kbd } from '../lib/Kbd'
 import { NumberField } from '../lib/NumberField'
 import { useDismiss } from '../lib/useDismiss'
@@ -15,6 +16,11 @@ import { ContrastPlot } from './ContrastPlot'
  * shows or hides a channel (number keys too; Shift+number shows only that
  * one), and its colour square opens its colour and contrast in a panel to
  * the left. The list never moves when the editor opens.
+ *
+ * Below the channels, one more row shows or hides the outlines (H): they are
+ * drawn over the image like another layer, so they are switched off in the
+ * same place. Its square shows how they are drawn; the colour and style are
+ * the person's own (Settings, ⌘,), not this project's.
  */
 export function ChannelList(props: {
   channels: ChannelView[]
@@ -22,12 +28,15 @@ export function ChannelList(props: {
   planes: readonly ImageChannel[]
   onToggle: (index: number) => void
   onChange: (label: string, patch: ChannelPatch) => void
+  /** The kept outlines: whether they show, and the colour (CSS) and style they are drawn in. */
+  outlines: { shown: boolean; colour: string; filled: boolean; onToggle: () => void }
 }) {
   const [editing, setEditing] = useState<string | null>(null)
   // Kept while switching channels: it's how someone likes to read the plot.
   const [log, setLog] = useState(false)
   const edited = props.channels.find((channel) => channel.label === editing) ?? null
   const plane = props.planes.find((candidate) => candidate.label === editing)
+  const { outlines } = props
 
   return (
     <div className="channels-anchor">
@@ -71,6 +80,32 @@ export function ChannelList(props: {
             </div>
           )
         })}
+        <div className="channel-list-separator" role="separator" />
+        <div className={`channel-row${outlines.shown ? '' : ' hidden'}`} onMouseDown={(event) => event.preventDefault()}>
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={outlines.shown}
+            className="channel-toggle"
+            title={`${outlines.shown ? 'Hide' : 'Show'} the outlines (${keyLabel(KEYS.outlines)}). A selected object and the outline you are making always show`}
+            onClick={outlines.onToggle}
+          >
+            <span className={`channel-check${outlines.shown ? ' on' : ''}`} aria-hidden="true">
+              <IconCheck size={12} stroke={3} />
+            </span>
+            <span className="channel-name">Outlines</span>
+            <Kbd binding={KEYS.outlines} />
+          </button>
+          <span className="outline-sample" aria-hidden="true">
+            <span
+              className="swatch square outline"
+              style={{
+                borderColor: outlines.colour,
+                background: outlines.filled ? `color-mix(in srgb, ${outlines.colour} 30%, transparent)` : 'none',
+              }}
+            />
+          </span>
+        </div>
       </div>
       {edited && plane && (
         <ChannelEditor

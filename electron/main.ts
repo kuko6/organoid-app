@@ -40,6 +40,8 @@ let window: BrowserWindow | null = null
 let core: UtilityProcess | null = null
 /** Set on quit, when the core is stopped on purpose. */
 let quitting = false
+/** How long a quit waits for the core to finish its saves before stopping it anyway (ms). */
+const CORE_STOP_TIMEOUT_MS = 5000
 /** The person's theme as the page last reported it (appearance.ts); read once the app is ready. */
 let appearance: Appearance = DEFAULT_APPEARANCE
 const appearanceFile = () => path.join(app.getPath('userData'), 'appearance.json')
@@ -58,7 +60,7 @@ function startCore() {
     serviceName: 'Outliner core',
   })
   core.on('exit', (code) => {
-    console.error(`Core process exited with code ${code}`)
+    if (!quitting) console.error(`Core process exited with code ${code}`)
     core = null
     // The page's calls in flight would never be answered: tell it, so it can
     // fail them and offer a reload (which starts a new core, see below).
@@ -230,12 +232,27 @@ app.on('window-all-closed', () => {
 })
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  if (!quitting && BrowserWindow.getAllWindows().length === 0) createWindow()
 })
 
 app.on('before-quit', () => {
   quitting = true
-  core?.kill()
+})
+
+// The windows are closed by now, and each page sent its last saves as it
+// closed (useProjectFile.ts). The core is asked to stop, which it does once
+// those are written (coreProcess.ts), and only then the app quits. A core
+// that takes too long (an export under way) is stopped as before.
+app.on('will-quit', (event) => {
+  const running = core
+  if (!running) return
+  event.preventDefault()
+  const timeout = setTimeout(() => running.kill(), CORE_STOP_TIMEOUT_MS)
+  running.once('exit', () => {
+    clearTimeout(timeout)
+    app.quit()
+  })
+  sendToCore({ type: 'shutdown' })
 })
 
 /**

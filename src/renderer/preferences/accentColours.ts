@@ -6,6 +6,8 @@ import type { NamedColour } from '../lib/channelColours'
 // light), so a chosen colour is a hue: each theme gets it as light or as dark
 // as its grounds need for the design system's contrast (4.5:1 for text, 3:1
 // for rings and fills), and the tokens that derive from the accent follow.
+// The outline colour on the image is chosen the same way, or picked from the
+// channels on show.
 
 /** The design system's own accent, as the Dark theme has it; choosing it keeps the tokens as designed. */
 export const DEFAULT_ACCENT = '#8ee2fa'
@@ -38,8 +40,20 @@ export type AccentTokens = Record<(typeof ACCENT_TOKEN_NAMES)[number], string>
 /** The image's accent tokens as designed: kept outlines, and the text on them (the tests check them). */
 export const DESIGNED_STAGE_ACCENT = { outline: DEFAULT_ACCENT, 'float-on-accent': '#04131a' }
 
-/** Offered for outlines on the image: the accent colours, and white, which reads on any channel colour. */
-export const OUTLINE_PALETTE: NamedColour[] = [...ACCENT_PALETTE, { name: 'White', hex: '#ffffff' }]
+/**
+ * Offered for outlines on the image: the accent colours, white, which reads
+ * on any channel colour, and two vivid ones for images the pale ones get
+ * lost on (brightfield, several channels at once).
+ */
+export const OUTLINE_PALETTE: NamedColour[] = [
+  ...ACCENT_PALETTE,
+  { name: 'White', hex: '#ffffff' },
+  { name: 'Magenta', hex: '#ff4de1' },
+  { name: 'Lime', hex: '#b8f23c' },
+]
+
+/** The `outline` preference that picks the colour from the channels on show (`autoOutline`). */
+export const AUTO_OUTLINE = 'auto'
 
 /**
  * The colour on the image: kept outlines, the click tool's box and the
@@ -54,9 +68,57 @@ export function stageAccent(hex: string | null): { outline: Rgb; onOutline: Rgb 
   return { outline: hexToRgb(tokens.accent), onOutline: hexToRgb(tokens['float-on-accent']) }
 }
 
-/** The outline colour's choice (null: the accent's) as drawn on the image. */
-export function stageOutline(preferences: { accent: string | null; outline: string | null }): { outline: Rgb; onOutline: Rgb } {
-  return stageAccent(preferences.outline ?? preferences.accent)
+type Lab = [number, number, number]
+
+function oklab(rgb: Rgb): Lab {
+  const [L, C, H] = rgbToOklch(rgb)
+  return [L, C * Math.cos((H * Math.PI) / 180), C * Math.sin((H * Math.PI) / 180)]
+}
+
+/** How far a colour is from every shade between black and `colour`: a channel shows all of them. */
+function distanceFromShades(point: Lab, colour: Lab): number {
+  const along = point[0] * colour[0] + point[1] * colour[1] + point[2] * colour[2]
+  const length = colour[0] ** 2 + colour[1] ** 2 + colour[2] ** 2
+  const t = length === 0 ? 0 : Math.min(1, Math.max(0, along / length))
+  return Math.hypot(point[0] - t * colour[0], point[1] - t * colour[1], point[2] - t * colour[2])
+}
+
+/**
+ * The outline colour that stands out most on an image showing channels in
+ * these colours: the palette colour (as drawn on the image) farthest, in
+ * OKLab, from anything the image can show there, which is every shade of each
+ * channel and of each pair of channels added together, as the viewer blends
+ * them. With no channel on show there is nothing to stand out from: null.
+ */
+export function autoOutline(shown: readonly Rgb[]): string | null {
+  if (shown.length === 0) return null
+  const grounds = shown.map(oklab)
+  for (let i = 0; i < shown.length; i++) {
+    for (let j = i + 1; j < shown.length; j++) {
+      grounds.push(oklab(shown[i].map((value, channel) => Math.min(255, value + shown[j][channel])) as Rgb))
+    }
+  }
+  let best: { hex: string; score: number } | null = null
+  for (const { hex } of OUTLINE_PALETTE) {
+    const colour = oklab(stageAccent(hex).outline)
+    // Every shade of a channel includes black, the stage itself.
+    const score = Math.min(...grounds.map((ground) => distanceFromShades(colour, ground)))
+    if (!best || score > best.score) best = { hex, score }
+  }
+  return best!.hex
+}
+
+/**
+ * The outline colour's choice as drawn on the image: a chosen colour, the
+ * accent's (null), or the one picked for the channels on show (`AUTO_OUTLINE`;
+ * the accent's while no channel shows).
+ */
+export function stageOutline(
+  preferences: { accent: string | null; outline: string | null },
+  shown: readonly Rgb[] = [],
+): { outline: Rgb; onOutline: Rgb } {
+  const chosen = preferences.outline === AUTO_OUTLINE ? autoOutline(shown) : preferences.outline
+  return stageAccent(chosen ?? preferences.accent)
 }
 
 /** The accent a choice shows in a theme: the design system's own for the default. */

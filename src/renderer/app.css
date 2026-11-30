@@ -188,9 +188,12 @@ h3 {
   overflow: auto;
 }
 
+/* Where the workspace's top bar has its gear (centred in the bar above its
+   1 px bottom border, its padding from the right), so the gear stays put
+   when a project opens. */
 .start-settings {
   position: absolute;
-  top: var(--space-3);
+  top: calc((var(--topbar-height) - 1px - var(--control-md)) / 2);
   right: var(--space-3);
   display: grid;
   height: var(--control-md);
@@ -1337,56 +1340,6 @@ button.switch[aria-checked='true']::after {
   background: var(--on-accent);
 }
 
-/* The clicks with the setting off and on, on the stage's black. Both are
-   shown at once while only one mode is active, so the colours are the tokens'
-   prompt-include and prompt-exclude values for each mode, written out. */
-.click-compare {
-  display: flex;
-  gap: var(--space-4);
-  justify-self: start;
-  margin-top: 6px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  color: var(--on-stage-muted);
-  background: var(--stage);
-  font: var(--type-label);
-  font-weight: 400;
-}
-
-.click-sample {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.click-sample circle {
-  stroke: var(--prompt-ring);
-  stroke-width: 1.5;
-}
-
-.click-sample path {
-  fill: none;
-  stroke: var(--prompt-ring);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.click-sample.off .include circle {
-  fill: #3ddc84;
-}
-
-.click-sample.off .exclude circle {
-  fill: #ff5a5a;
-}
-
-.click-sample.on .include circle {
-  fill: #ffffff;
-}
-
-.click-sample.on .exclude circle {
-  fill: #e65c00;
-}
-
 /* The core process stopped: over everything until the page reloads. */
 .core-stopped {
   width: min(460px, calc(100vw - 48px));
@@ -1487,7 +1440,31 @@ button.switch[aria-checked='true']::after {
   color: var(--text-muted);
   font: var(--type-label);
   font-weight: 400;
+  white-space: nowrap;
+}
+
+/* Text in a flex row only ends in an ellipsis inside an element of its own. */
+.topbar-status-text {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* What was exported gives way first, so the warnings stay readable. */
+.topbar-status > .topbar-status-text {
+  flex-shrink: 4;
+}
+
+.topbar-status-warning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--warning);
+}
+
+.topbar-status svg {
+  flex: none;
 }
 
 .topbar-status.error {
@@ -1539,6 +1516,34 @@ button.switch[aria-checked='true']::after {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+}
+
+/* Outline all images: under the progress it adds to, above the filter. */
+.rail-outline-all {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 var(--space-1);
+}
+
+.rail-outline-all > button {
+  justify-content: center;
+  height: var(--control-md);
+  padding-block: 0;
+  font-weight: 500;
+}
+
+/* One sentence per line; the rail is narrow, so they wrap rather than cut. */
+.rail-outline-status {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-weight: 400;
+}
+
+.rail-outline-status > .warning {
+  color: var(--warning);
 }
 
 .search {
@@ -1675,6 +1680,14 @@ button.switch[aria-checked='true']::after {
 
 .rail-item.incomplete .rail-name {
   color: var(--text-muted);
+}
+
+/* An outline Outline all images wasn't sure of: to check, not an error. */
+.rail-check {
+  flex: none;
+  color: var(--warning);
+  font: var(--type-label);
+  font-weight: 700;
 }
 
 .rail-item .count {
@@ -1962,10 +1975,26 @@ button.switch[aria-checked='true']::after {
   opacity: 0.3;
 }
 
-.dock-button.dock-channel {
+.dock-button.dock-channel,
+.dock-button.dock-brush-size {
   gap: 6px;
   padding: 0 var(--space-2);
   color: var(--float-accent);
+}
+
+/* The brush's size as a ring like the one on the image, in a box that keeps labels aligned. */
+.swatch.brush-size {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 0;
+}
+
+.swatch.brush-size > span {
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-full);
 }
 
 .dock-button.dock-chevron {
@@ -2329,6 +2358,32 @@ button.switch[aria-checked='true']::after {
 .channel-toggle:focus-visible,
 .channel-colour:focus-visible {
   outline-offset: 2px;
+}
+
+/* The outlines' row sits apart from the channels. */
+.channel-list-separator {
+  grid-column: 1 / -1;
+  height: 1px;
+  margin: 3px var(--space-2);
+  background: var(--float-hairline);
+}
+
+/* How outlines are drawn, on the stage's black as they are on the image. */
+.outline-sample {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  place-items: center;
+  justify-self: center;
+  border-radius: 4px;
+  background: var(--stage);
+}
+
+.swatch.square.outline {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid;
+  border-radius: 2px;
 }
 
 .channel-row.hidden .channel-name {

@@ -11,13 +11,17 @@ import type { StagePanel } from './panelToggles'
 export const KEYS = {
   thresholds: { code: 'KeyT' },
   measurements: { code: 'KeyM' },
+  outlines: { code: 'KeyH' },
   outline: { code: 'KeyS' },
   keep: { code: 'KeyC' },
-  finishPolygon: { code: 'Enter' },
+  finishOutline: { code: 'Enter' },
   delete: { code: 'Backspace' },
   doneAndNext: { code: 'KeyN' },
   undo: { code: 'KeyZ', mod: true },
   redo: { code: 'KeyZ', mod: true, shift: true },
+  // Painting apps size their brush with [ and ]; here those step through images.
+  brushSmaller: { code: 'BracketLeft', shift: true },
+  brushLarger: { code: 'BracketRight', shift: true },
 } satisfies Record<string, KeyBinding>
 
 /** What the workspace's keyboard commands do. Actions returning false had nothing to do. */
@@ -28,16 +32,19 @@ export type WorkspaceActions = {
   toggleChannel: (index: number) => void
   soloChannel: (index: number) => void
   setTool: (tool: AnnotationTool) => void
+  /** Only while the Brush tool is in use. */
+  resizeBrush: (step: -1 | 1) => boolean
   segment: () => boolean
   commit: () => boolean
   doneAndNext: () => void
   toggleDone: () => void
   cancel: () => boolean
   removeLast: () => boolean
-  finishPolygon: () => boolean
+  finishOutline: () => boolean
   undo: () => boolean
   redo: () => boolean
   togglePanel: (panel: StagePanel) => void
+  toggleOutlines: () => void
   exportAll: () => void
   focusImageFilter: () => void
   exportImage: () => void
@@ -58,16 +65,18 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
     ...TOOLS.filter((tool) => !tool.unavailable).map(
       (tool): Command => ({ id: `tool.${tool.id}`, label: tool.label, keys: [tool.key], run: () => actions.setTool(tool.id) }),
     ),
+    { id: 'brush.smaller', label: 'Smaller brush', keys: [KEYS.brushSmaller], run: () => actions.resizeBrush(-1) },
+    { id: 'brush.larger', label: 'Larger brush', keys: [KEYS.brushLarger], run: () => actions.resizeBrush(1) },
     { id: 'edit.cancel', label: 'Cancel drawing, discard draft or deselect', keys: [{ code: 'Escape' }], run: actions.cancel },
     {
       id: 'edit.delete',
-      label: 'Remove the last point or delete the selection',
+      label: 'Remove the last point or stroke, or delete the selection',
       keys: [KEYS.delete, { code: 'Delete' }],
       run: actions.removeLast,
     },
     { id: 'prompt.segment', label: 'Outline the object from the clicks', keys: [KEYS.outline], run: actions.segment },
-    // Enter finishes a polygon in progress; otherwise it falls through to commit.
-    { id: 'polygon.finish', label: 'Finish polygon', keys: [KEYS.finishPolygon, { code: 'NumpadEnter' }], run: actions.finishPolygon },
+    // Enter closes an outline being drawn; otherwise it falls through to commit.
+    { id: 'drawing.finish', label: 'Close the outline being drawn', keys: [KEYS.finishOutline, { code: 'NumpadEnter' }], run: actions.finishOutline },
     {
       id: 'draft.commit',
       label: 'Keep the outline',
@@ -93,6 +102,7 @@ export function workspaceCommands(actions: WorkspaceActions): Command[] {
       keys: [KEYS.measurements],
       run: () => actions.togglePanel('measurements'),
     },
+    { id: 'view.outlines', label: 'Show or hide the outlines', keys: [KEYS.outlines], run: actions.toggleOutlines },
     { id: 'image.filter', label: 'Filter images', keys: [{ code: 'KeyF', mod: true }], run: actions.focusImageFilter },
     { id: 'export.project', label: 'Export annotations and measurements…', keys: [{ code: 'KeyE', mod: true }], run: actions.exportAll },
     {

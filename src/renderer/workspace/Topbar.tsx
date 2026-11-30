@@ -20,7 +20,7 @@ export function Topbar(props: {
   fields: Record<string, string> | null
   onProjects: () => void
   onStep: (by: number) => void
-  /** Why the last save failed; null while saving works. */
+  /** What isn't saved and why (saveProblem.ts); null while everything is. */
   saveProblem: string | null
   panels: Record<StagePanel, PanelToggle>
   /** The open image's threshold scope in words ("patient 5"). */
@@ -50,9 +50,13 @@ export function Topbar(props: {
       <span className="spacer" />
       <ExportStatus {...props.export} />
       {props.saveProblem && (
-        <span className="topbar-status error" role="alert">
+        <span
+          className="topbar-status error"
+          role="alert"
+          title="The app keeps trying to save this. If you quit while this shows, these changes are lost."
+        >
           <IconAlertTriangle aria-hidden="true" size={14} stroke={1.8} />
-          Not saved: {props.saveProblem}
+          <span className="topbar-status-text">Not saved: {props.saveProblem}</span>
         </span>
       )}
       <span className="topbar-panels" role="group" aria-label="Panels">
@@ -106,16 +110,25 @@ function PanelButton(props: { panel: StagePanel; toggle: PanelToggle; scope: str
 
 function ExportStatus(props: { busy: boolean; summary: ExportSummary | null; error: string | null }) {
   if (props.busy) return <span className="topbar-status">Exporting…</span>
-  if (props.error) return <span className="topbar-status error">Export failed: {props.error}</span>
+  if (props.error) {
+    return (
+      <span className="topbar-status error" title={`Export failed: ${props.error}`}>
+        <span className="topbar-status-text">Export failed: {props.error}</span>
+      </span>
+    )
+  }
   if (!props.summary) return null
+  const { text, warnings, details } = props.summary
+  // The bar has room for counts only; the tooltip names every image behind them.
   return (
-    <span className="topbar-status" title={props.summary.warnings.join('\n')}>
-      {props.summary.text}
-      {props.summary.warnings.map((warning) => (
-        <span key={warning} className="error">
-          . {warning}
+    <span className="topbar-status" role="status" title={[text, details].filter(Boolean).join('\n')}>
+      <span className="topbar-status-text">{text}</span>
+      {warnings.length > 0 && (
+        <span className="topbar-status-warning">
+          <IconAlertTriangle aria-hidden="true" size={14} stroke={1.8} />
+          <span className="topbar-status-text">{warnings.join(', ')}</span>
         </span>
-      ))}
+      )}
     </span>
   )
 }

@@ -1,11 +1,15 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { writeFileAtomic } from '../io/writeFileAtomic'
+import { SerialTasks } from '../util/serialTasks'
 import { annotationFileName } from './fileNames'
 import { fromFeatureCollection, toFeatureCollection } from './geojson'
 import type { AnnotationObject } from './types'
 
 export const ANNOTATIONS_FOLDER = 'annotations'
+
+/** Per image name: committed objects, and the images with an outline to check (AnnotationObject.doubtful). */
+export type AnnotationTally = { counts: Record<string, number>; doubtful: string[] }
 
 /**
  * One project's `annotations/` folder: one GeoJSON per image, written
@@ -14,7 +18,7 @@ export const ANNOTATIONS_FOLDER = 'annotations'
  */
 export class AnnotationFiles {
   private readonly folder: string
-  private readonly writes = new Map<string, Promise<void>>()
+  private readonly writes = new SerialTasks()
 
   constructor(projectDir: string) {
     this.folder = path.join(projectDir, ANNOTATIONS_FOLDER)
@@ -23,7 +27,7 @@ export class AnnotationFiles {
   /** The image's objects; an image without a file has none. */
   async read(imageName: string, defaultClass: string): Promise<AnnotationObject[]> {
     const file = this.path(imageName)
-    await this.writes.get(file)?.catch(() => {})
+    await this.writes.settled(file)
     let text: string
     try {
       text = await readFile(file, 'utf8')
@@ -43,37 +47,38 @@ export class AnnotationFiles {
     // Compact: indentation puts every coordinate on its own lines and more
     // than doubles the file. Any JSON viewer pretty-prints it when needed.
     const text = `${JSON.stringify(toFeatureCollection(imageName, objects))}\n`
-    const write = (this.writes.get(file) ?? Promise.resolve())
-      .catch(() => {}) // A failed write is reported to its caller; later writes still run.
-      .then(() => writeFileAtomic(file, text))
-    this.writes.set(file, write)
-    await write
+    await this.writes.run(file, () => writeFileAtomic(file, text))
   }
 
   /**
-   * Object count per image name, for every image with a readable file.
+   * What the image list shows of each image with a readable file: its object
+   * count, and whether it has an outline Outline all images wasn't sure of.
    * Unreadable files are left out here; opening that image reports them.
    */
-  async counts(imageNames: readonly string[], defaultClass: string): Promise<Record<string, number>> {
+  async tally(imageNames: readonly string[], defaultClass: string): Promise<AnnotationTally> {
     let present: Set<string>
     try {
       present = new Set(await readdir(this.folder))
     } catch {
-      return {}
+      return { counts: {}, doubtful: [] }
     }
     const counts: Record<string, number> = {}
+    const doubtful = new Set<string>()
     await Promise.all(
       imageNames
         .filter((name) => present.has(annotationFileName(name)))
         .map(async (name) => {
           try {
-            counts[name] = (await this.read(name, defaultClass)).length
+            const objects = await this.read(name, defaultClass)
+            counts[name] = objects.length
+            if (objects.some((object) => object.doubtful)) doubtful.add(name)
           } catch {
             // Reported when the image is opened.
           }
         }),
     )
-    return counts
+    // In the order asked, not the order the reads finished.
+    return { counts, doubtful: imageNames.filter((name) => doubtful.has(name)) }
   }
 
   private path(imageName: string): string {

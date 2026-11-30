@@ -1,11 +1,16 @@
-// The person's own settings (Settings, ⌘,): how the app looks to them, never
-// what a project measures. Kept in the page's localStorage, so they are read
-// synchronously before the first render (no flash of the wrong theme) and
-// stay on this Mac's user profile. Pure, apart from the storage helpers.
+// The person's own settings (Settings, ⌘,, and the brush size in the dock):
+// how the app looks and handles for them, never what a project measures.
+// Kept in the page's localStorage, so they are read synchronously before the
+// first render (no flash of the wrong theme) and stay on this Mac's user
+// profile. Pure, apart from the storage helpers.
 
-import { ACCENT_TOKEN_NAMES, accentTokens } from './accentColours'
+import { DEFAULT_BRUSH_SIZE, isBrushSize, type BrushSize } from '../annotations/brushSize'
+import { ACCENT_TOKEN_NAMES, AUTO_OUTLINE, accentTokens } from './accentColours'
 
 export type ThemeChoice = 'system' | 'dark' | 'light'
+
+/** How kept outlines are drawn: their edge only, or with the inside tinted too. */
+export type OutlineStyle = 'line' | 'filled'
 
 export type Preferences = {
   theme: ThemeChoice
@@ -15,15 +20,30 @@ export type Preferences = {
   hints: boolean
   /** "#rrggbb" for the chrome's accent (made lighter or darker per theme); null keeps the design system's. */
   accent: string | null
-  /** "#rrggbb" for outlines on the image; null follows the accent. */
+  /**
+   * "#rrggbb" for outlines on the image; null follows the accent, and
+   * `AUTO_OUTLINE` picks the colour that stands out from the channels on show.
+   */
   outline: string | null
+  outlineStyle: OutlineStyle
+  /** The Brush tool's width in image px, chosen in the dock. */
+  brushSize: BrushSize
 }
 
 /** Dark until someone chooses otherwise: the workspace is designed dark first. */
-export const DEFAULT_PREFERENCES: Preferences = { theme: 'dark', colourBlind: false, hints: true, accent: null, outline: null }
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: 'dark',
+  colourBlind: false,
+  hints: true,
+  accent: null,
+  outline: null,
+  outlineStyle: 'line',
+  brushSize: DEFAULT_BRUSH_SIZE,
+}
 
 const STORAGE_KEY = 'organoid.preferences'
 const THEMES: readonly ThemeChoice[] = ['system', 'dark', 'light']
+const OUTLINE_STYLES: readonly OutlineStyle[] = ['line', 'filled']
 
 /** Stored text back to preferences; anything unreadable falls back to the defaults, field by field. */
 export function parsePreferences(text: string | null): Preferences {
@@ -34,13 +54,17 @@ export function parsePreferences(text: string | null): Preferences {
     return DEFAULT_PREFERENCES
   }
   if (typeof stored !== 'object' || stored === null) return DEFAULT_PREFERENCES
-  const { theme, colourBlind, hints, accent, outline } = stored as Record<string, unknown>
+  const { theme, colourBlind, hints, accent, outline, outlineStyle, brushSize } = stored as Record<string, unknown>
   return {
     theme: THEMES.includes(theme as ThemeChoice) ? (theme as ThemeChoice) : DEFAULT_PREFERENCES.theme,
     colourBlind: typeof colourBlind === 'boolean' ? colourBlind : DEFAULT_PREFERENCES.colourBlind,
     hints: typeof hints === 'boolean' ? hints : DEFAULT_PREFERENCES.hints,
     accent: hexOr(accent, DEFAULT_PREFERENCES.accent),
-    outline: hexOr(outline, DEFAULT_PREFERENCES.outline),
+    outline: outline === AUTO_OUTLINE ? AUTO_OUTLINE : hexOr(outline, DEFAULT_PREFERENCES.outline),
+    outlineStyle: OUTLINE_STYLES.includes(outlineStyle as OutlineStyle)
+      ? (outlineStyle as OutlineStyle)
+      : DEFAULT_PREFERENCES.outlineStyle,
+    brushSize: isBrushSize(brushSize) ? brushSize : DEFAULT_PREFERENCES.brushSize,
   }
 }
 

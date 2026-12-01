@@ -1,6 +1,6 @@
 # Outliner
 
-A desktop app for outlining objects (organoids, spheroids, …) in multichannel
+A desktop app for outlining objects (organoids, spheroids, ...) in multichannel
 microscopy images and measuring them. 
 
 ![The Outliner workspace: the image list on the left, a brightfield image with an outline found from three clicks inside the object and one outside, and the channel list on the right](docs/images/screenshot.webp)
@@ -10,25 +10,14 @@ Built with Electron, React, [Viv](https://github.com/hms-dbmi/viv), and
 
 ## Install
 
-Outliner runs on Macs with Apple Silicon and macOS 13 or newer.
-
-1. Download the dmg from the
-   [latest release](https://github.com/kuko6/outliner/releases/latest), open it
-   and drag Outliner to Applications.
-2. Open Outliner. macOS blocks it the first time, because the app isn't signed
-   with an Apple Developer ID.
-3. Go to System Settings, Privacy & Security, scroll down and choose **Open
-   Anyway**. This is needed once per version.
-
-The segmentation model is included.
+As of now, Outliner only runs on Macs with Apple Silicon and macOS 13 or newer. Just download the dmg from [latest release](https://github.com/kuko6/outliner/releases/latest). The segmentation model is included.
 
 ## What it does
 
 ### Set up a project
 
-- Choose an image folder; a pattern on the file names groups the files into images and reads fields from them (such as well, patient, or treatment).
-- Start from a built-in template (BioTek Gen5, one file per channel, or
-  multichannel OME-TIFF), or save your own settings as a template and share it as a json file.
+- Choose an image folder; a pattern on the file names groups the files into images and reads different fields from them, such as well, patient, or treatment.
+- Start from a built-in template (BioTek Gen5, one file per channel, or multichannel OME-TIFF), or save your own settings as a template and share it as a json file.
 
 ### Outline
 
@@ -66,14 +55,11 @@ Column names, their order, and the summaries are part of the project settings.
 
 TIFF files (`.tif`, `.tiff`, `.ome.tif`, `.ome.tiff`), either with one channel
 per file or with several channels in one file. Channel names are read from
-OME or ImageJ metadata when the file has them. Only the first z-slice and time
-point are used, so make projections of z-stacks first. Images are loaded whole
+OME or ImageJ metadata when the file has them. Images are loaded whole
 rather than in tiles; for whole-slide images, use
 [WSI Viewer](https://github.com/kuko6/wsi-viewer).
 
 ## Keyboard shortcuts
-
-Shortcuts follow the position of the key, so they work on any keyboard layout.
 
 | Key | Action |
 | --- | --- |
@@ -98,8 +84,6 @@ tool or the brush is active.
 
 ### Requirements
 
-- A Mac with Apple Silicon, the only platform the app is built for and tested
-  on.
 - Node.js 22.18 or newer.
 
 ### Run
@@ -113,7 +97,7 @@ Electron downloads its binary the first time it starts.
 
 ### Segmentation model
 
-Auto-outline and Outline all images need a model package. Releases include it,
+"Auto-outline" and "Outline all images" need a model package. Releases include it,
 but it is not in this repository. Everything else works without it. A package is a folder in
 `models/`, named after the model in the project's settings (`vit_t_lm` in the
 built-in templates):
@@ -128,8 +112,7 @@ models/vit_t_lm/
 `vit_t_lm` is an ONNX export of the light microscopy model of the same name from
 [micro-sam](https://github.com/computational-cell-analytics/micro-sam), a
 Segment Anything model with a ViT-Tiny image encoder. The manifest's format is
-defined in
-[src/core/segmentation/modelPackage.ts](src/core/segmentation/modelPackage.ts).
+defined in [src/core/segmentation/modelPackage.ts](src/core/segmentation/modelPackage.ts).
 
 ### Check
 
@@ -144,9 +127,6 @@ npm test
 npm run pack   # release/mac-arm64/Outliner.app
 npm run dist   # release/Outliner-<version>-arm64.dmg
 ```
-
-Pushing a version tag builds the dmg on GitHub and drafts a release; see
-Packaging in [CLAUDE.md](CLAUDE.md).
 
 ## License and credits
 
